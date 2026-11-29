@@ -21,7 +21,10 @@ lint:
 test-unit-all:
 	$(MAKE) -C server test-unit
 	$(MAKE) -C client test-coverage
+	# test-api-coverage runs test-unit-webui-chromium to record Web UI API requests.
 	$(MAKE) test-api-coverage
+	$(MAKE) -C server test-unit-webui-firefox
+	$(MAKE) -C server test-unit-webui-webkit
 
 # The API request test also runs in client test-coverage; it runs again here to record CLI requests.
 test-api-coverage:

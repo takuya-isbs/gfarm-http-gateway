@@ -455,7 +455,7 @@ function ListView({
                                     />
                                 );
                             }
-                            const item = sortedItems[index];
+                            const item = _item;
                             const isSelected = selectedSet.has(item.path);
                             const isLastSelected = active && lastSelectedItem?.path === item.path;
                             const refCb =

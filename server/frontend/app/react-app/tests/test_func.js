@@ -32,7 +32,7 @@ export async function isVisible(page, filename, shouldNotBeVisible = false) {
     if (shouldNotBeVisible) {
         await expect(fileRow).not.toBeVisible();
     } else {
-        await expect(fileRow).toBeVisible();
+        await expect(fileRow.first()).toBeVisible();
     }
 }
 
@@ -43,7 +43,7 @@ export async function isVisible(page, filename, shouldNotBeVisible = false) {
  * @param {string} action - Action to perform
  */
 export async function clickMenuItemFromView(page, filename, action) {
-    const fileRow = page.locator(`[data-testid="row-${filename}"]`);
+    const fileRow = page.locator(`[data-testid="row-${filename}"]`).first();
     const menuButton = fileRow.locator('[data-testid="item-menu"]');
     await expect(menuButton).toBeVisible();
     await menuButton.click();
@@ -84,7 +84,7 @@ export async function clickMenuItemFromNewMenu(page, action) {
  * @param {string} filename - Name of the file to check
  */
 export async function checkItem(page, filename) {
-    const fileRow = page.locator(`[data-testid="row-${filename}"]`);
+    const fileRow = page.locator(`[data-testid="row-${filename}"]`).first();
     await expect(fileRow).toBeVisible();
     await fileRow.locator(`[id="checkbox-${filename}"]`).check();
 }

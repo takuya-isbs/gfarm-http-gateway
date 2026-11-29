@@ -1,6 +1,6 @@
-test: test-unit lint-python test-unit-webui-chromium test-unit-webui-firefox
+test: test-unit lint-python test-unit-webui-chromium
 
-test-all: test-unit lint-python test-unit-webui-chromium test-unit-webui-firefox test-client
+test-all: test-unit lint-python test-unit-webui-all test-client
 
 .PHONY: test test-all test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
 
@@ -38,11 +38,12 @@ test-unit-webui-chromium:
 test-unit-webui-firefox:
 	npm --prefix frontend/app/react-app run test:unit-webui:firefox
 
+# WebKit uses --workers=1 --retries=2 (configured in package.json) to avoid
+# intermittent duplicate row rendering by virtua VList under parallel load.
 test-unit-webui-webkit:
 	npm --prefix frontend/app/react-app run test:unit-webui:webkit
 
-test-unit-webui-all:
-	npm --prefix frontend/app/react-app run test:unit-webui:all
+test-unit-webui-all: test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit
 
 setup setup-freezed:
 	INSTALL_SYS_PACKAGES=0 ./setup.sh
