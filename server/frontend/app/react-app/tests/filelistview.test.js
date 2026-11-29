@@ -4,6 +4,10 @@ const { openItemAction, scrollToItem } = require("./filelistview-helpers");
 const {
     setupApiMocks,
     isVisible,
+    checkItem,
+    isMobileViewport,
+    getListViewLocator,
+    getRowLocator,
     findChildrenByPath,
     getSize,
     getTimeStr,
@@ -13,6 +17,48 @@ const {
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
+
+function getRowListSelector(page) {
+    return isMobileViewport(page) ? '[data-testid^="row-list-sm-"]' : '[data-testid^="row-list-"]';
+}
+
+async function selectSortOption(page, fieldLabel, directionLabel) {
+    const mobile = isMobileViewport(page);
+    if (!mobile) {
+        const headerTestId = {
+            Name: "header-name",
+            Size: "header-size",
+            Modified: "header-date",
+        }[fieldLabel];
+        await page.locator(`[data-testid="${headerTestId}"]`).click();
+        return;
+    }
+
+    const listview = getListViewLocator(page);
+    const sortDropdown = page.getByTestId("sort-menu-dropdown");
+    if (fieldLabel) {
+        await sortDropdown.click();
+        await listview.locator(".dropdown-menu").getByText(fieldLabel, { exact: true }).click();
+    }
+    if (directionLabel) {
+        await sortDropdown.click();
+        await listview.locator(".dropdown-menu").getByText(directionLabel, { exact: true }).click();
+    }
+}
+
+async function expectSortIndicator(page, fieldLabel, direction) {
+    const iconTestId = `[data-testid="sort-icon-${direction}"]`;
+    if (isMobileViewport(page)) {
+        await expect(page.getByTestId("sort-menu-dropdown").locator(iconTestId)).toBeVisible();
+        return;
+    }
+    const headerTestId = {
+        Name: "header-name",
+        Size: "header-size",
+        Modified: "header-date",
+    }[fieldLabel];
+    await expect(page.locator(`[data-testid="${headerTestId}"]`).locator(iconTestId)).toBeVisible();
+}
 
 let mockState = null;
 
@@ -50,25 +96,31 @@ test.afterEach(() => {
 test("Should display the file list when accessing an existing path", async ({ page }) => {
     const targetPath = "/";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
+    const mobile = isMobileViewport(page);
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
 
     await expect(page.locator('[data-testid="storage-view"]')).toBeVisible();
 
-    const checkboxHeader = page.locator('[data-testid="header-checkbox"]');
+    const checkboxHeader = page.locator(
+        `[data-testid="${mobile ? "header-checkbox-sm" : "header-checkbox"}"]`
+    );
     await expect(checkboxHeader).toBeVisible();
     await expect(checkboxHeader).not.toBeChecked();
 
-    await expect(page.locator('[data-testid="header-name"]')).toBeVisible();
-    await expect(page.locator('[data-testid="header-size"]')).toBeVisible();
-    await expect(page.locator('[data-testid="header-date"]')).toBeVisible();
+    if (mobile) {
+        await expect(page.locator('[data-testid="sort-menu-dropdown"]')).toBeVisible();
+        await expect(page.locator('[data-testid="header-viewmode-sm"]')).toBeVisible();
+    } else {
+        await expect(page.locator('[data-testid="header-name"]')).toBeVisible();
+        await expect(page.locator('[data-testid="header-size"]')).toBeVisible();
+        await expect(page.locator('[data-testid="header-date"]')).toBeVisible();
+    }
 
-    const listview = page.locator('[data-testid="listview"]');
-    await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(
-        expectedChildren.length
-    );
+    const listview = getListViewLocator(page);
+    await expect(listview.locator(getRowListSelector(page))).toHaveCount(expectedChildren.length);
 
     for (const expectedFile of expectedChildren) {
-        const rowLocator = listview.locator(`[data-testid="row-${expectedFile.name}"]`);
+        const rowLocator = getRowLocator(page, expectedFile.name);
         await expect(rowLocator).toBeVisible();
 
         const ext = expectedFile.name.split(".").pop();
@@ -89,10 +141,15 @@ test("Should display the file list when accessing an existing path", async ({ pa
 test("Should display files in icon view", async ({ page }) => {
     const targetPath = "/";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
-    await page.setViewportSize({ width: 1280, height: 800 });
+    const mobile = isMobileViewport(page);
+    if (!mobile) {
+        await page.setViewportSize({ width: 1280, height: 800 });
+    }
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
     await expect(page.locator('[data-testid="storage-view"]')).toBeVisible();
-    await page.locator('[data-testid="header-viewmode"]').click();
+    await page
+        .locator(`[data-testid="${mobile ? "header-viewmode-sm" : "header-viewmode"}"]`)
+        .click();
 
     const iconRows = page.locator('[data-testid^="row-icon-"]');
     await expect(iconRows.first()).toBeVisible();
@@ -131,11 +188,14 @@ test("Should display a long file list correctly", async ({ page }) => {
 
     await page.goto(FRONTEND_URL);
 
-    const listview = page.locator('[data-testid="listview"]');
+    const mobile = isMobileViewport(page);
+    const listview = getListViewLocator(page);
     await expect(listview).toBeVisible({ timeout: 30_000 });
 
-    await listview.locator('[data-testid="row-list-0"]').click();
-    const scroller = page.getByTestId("listview-scroll-desktop");
+    await listview.locator(`[data-testid="${mobile ? "row-list-sm-0" : "row-list-0"}"]`).click();
+    const scroller = page.getByTestId(
+        mobile ? "listview-scroll-mobile" : "listview-scroll-desktop"
+    );
     const lastRow = listview.getByText(`large_file_${numberOfFiles - 1}.txt`, { exact: true });
     await expect(lastRow).not.toBeInViewport();
 
@@ -152,11 +212,15 @@ test("Should display a long file list correctly", async ({ page }) => {
 });
 
 test("Should scroll to a deeply virtualized row", async ({ page }) => {
-    test.setTimeout(20_000);
+    test.setTimeout(35_000);
 
     const numberOfFiles = 300;
     const targetFileName = `file-${String(numberOfFiles - 1).padStart(4, "0")}.txt`;
-    await page.setViewportSize({ width: 1280, height: 480 });
+    const viewport = page.viewportSize();
+    await page.setViewportSize({
+        width: isMobileViewport(page) ? viewport.width : 1280,
+        height: 480,
+    });
 
     await mockCustomDirList(page, (requestedPath) =>
         Array.from({ length: numberOfFiles }, (_, index) => {
@@ -186,7 +250,11 @@ test("Should rename an off-screen virtualized row and refresh the list", async (
     const numberOfFiles = 40;
     const targetFileName = "zz-rename-source.txt";
     const renamedFileName = "renamed-by-webui.txt";
-    await page.setViewportSize({ width: 1280, height: 480 });
+    const viewport = page.viewportSize();
+    await page.setViewportSize({
+        width: isMobileViewport(page) ? viewport.width : 1280,
+        height: 480,
+    });
     let fileList = [];
 
     await mockCustomDirList(page, (requestedPath) => {
@@ -225,8 +293,8 @@ test("Should rename an off-screen virtualized row and refresh the list", async (
     });
 
     await page.goto(FRONTEND_URL);
-    await expect(page.getByTestId("row-file-000.txt")).toBeVisible();
-    await expect(page.getByTestId(`row-${targetFileName}`)).toHaveCount(0);
+    await expect(getRowLocator(page, "file-000.txt")).toBeVisible();
+    await expect(getRowLocator(page, targetFileName)).toHaveCount(0);
 
     await openItemAction(page, targetFileName, "rename");
     const renameModal = page.getByTestId("rename-modal");
@@ -256,15 +324,14 @@ test("Should sort files by name (ascending and descending)", async ({ page }) =>
 
     const initialFiles = findChildrenByPath(mockState.fileStructure, targetPath);
 
-    const nameHeader = page.locator('[data-testid="header-name"]');
-    const fileNamesLocator = page.locator('[data-testid^="row-list-"]');
+    const fileNamesLocator = page.locator(getRowListSelector(page));
 
     const expectedAscendingNames = [...initialFiles].sort((a, b) => {
         if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
         return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
     });
 
-    await expect(nameHeader.locator('[data-testid="sort-icon-asc"]')).toBeVisible();
+    await expectSortIndicator(page, "Name", "asc");
     for (let i = 0; i < expectedAscendingNames.length; i++) {
         await expect(fileNamesLocator.nth(i)).toContainText(expectedAscendingNames[i].name);
     }
@@ -274,8 +341,8 @@ test("Should sort files by name (ascending and descending)", async ({ page }) =>
         return b.name.toLowerCase().localeCompare(a.name.toLowerCase());
     });
 
-    await nameHeader.click();
-    await expect(nameHeader.locator('[data-testid="sort-icon-desc"]')).toBeVisible();
+    await selectSortOption(page, "Name", "Desc");
+    await expectSortIndicator(page, "Name", "desc");
     for (let i = 0; i < expectedDescendingNames.length; i++) {
         await expect(fileNamesLocator.nth(i)).toContainText(expectedDescendingNames[i].name);
     }
@@ -287,16 +354,15 @@ test("Should sort files by size (ascending and descending)", async ({ page }) =>
 
     const initialFiles = findChildrenByPath(mockState.fileStructure, targetPath);
 
-    const sizeHeader = page.locator('[data-testid="header-size"]');
-    const fileNamesLocator = page.locator('[data-testid^="row-list-"]');
+    const fileNamesLocator = page.locator(getRowListSelector(page));
 
     const expectedAscendingSizes = [...initialFiles].sort((a, b) => {
         if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
         return a.size - b.size;
     });
 
-    await sizeHeader.click();
-    await expect(sizeHeader.locator('[data-testid="sort-icon-asc"]')).toBeVisible();
+    await selectSortOption(page, "Size", "Asc");
+    await expectSortIndicator(page, "Size", "asc");
     for (let i = 0; i < expectedAscendingSizes.length; i++) {
         await expect(fileNamesLocator.nth(i)).toContainText(expectedAscendingSizes[i].name);
     }
@@ -306,8 +372,8 @@ test("Should sort files by size (ascending and descending)", async ({ page }) =>
         return b.size - a.size;
     });
 
-    await sizeHeader.click();
-    await expect(sizeHeader.locator('[data-testid="sort-icon-desc"]')).toBeVisible();
+    await selectSortOption(page, "Size", "Desc");
+    await expectSortIndicator(page, "Size", "desc");
     for (let i = 0; i < expectedDescendingSizes.length; i++) {
         await expect(fileNamesLocator.nth(i)).toContainText(expectedDescendingSizes[i].name);
     }
@@ -319,16 +385,15 @@ test("Should sort files by updated date (ascending and descending)", async ({ pa
 
     const initialFiles = findChildrenByPath(mockState.fileStructure, targetPath);
 
-    const updatedDateHeader = page.locator('[data-testid="header-date"]');
-    const fileNamesLocator = page.locator('[data-testid^="row-list-"]');
+    const fileNamesLocator = page.locator(getRowListSelector(page));
 
     const expectedAscendingTimes = [...initialFiles].sort((a, b) => {
         if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
         return a.mtime - b.mtime;
     });
 
-    await updatedDateHeader.click();
-    await expect(updatedDateHeader.locator('[data-testid="sort-icon-asc"]')).toBeVisible();
+    await selectSortOption(page, "Modified", "Asc");
+    await expectSortIndicator(page, "Modified", "asc");
     for (let i = 0; i < expectedAscendingTimes.length; i++) {
         await expect(fileNamesLocator.nth(i)).toContainText(expectedAscendingTimes[i].name);
     }
@@ -338,8 +403,8 @@ test("Should sort files by updated date (ascending and descending)", async ({ pa
         return b.mtime - a.mtime;
     });
 
-    await updatedDateHeader.click();
-    await expect(updatedDateHeader.locator('[data-testid="sort-icon-desc"]')).toBeVisible();
+    await selectSortOption(page, "Modified", "Desc");
+    await expectSortIndicator(page, "Modified", "desc");
     for (let i = 0; i < expectedDescendingTimes.length; i++) {
         await expect(fileNamesLocator.nth(i)).toContainText(expectedDescendingTimes[i].name);
     }
@@ -371,10 +436,9 @@ test("Should filter files by extension (.txt)", async ({ page }) => {
 
     await filterToggleButton.click();
 
-    const listview = page.locator('[data-testid="listview"]');
-    await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(
-        expectedTxtFiles.length
-    );
+    const listview = getListViewLocator(page);
+    const rowListSelector = getRowListSelector(page);
+    await expect(listview.locator(rowListSelector)).toHaveCount(expectedTxtFiles.length);
 
     for (const expectedFile of expectedTxtFiles) {
         await isVisible(page, expectedFile.name);
@@ -391,7 +455,7 @@ test("Should filter files by extension (.txt)", async ({ page }) => {
     await filterToggleButton.click();
     await clearButton.click();
 
-    await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(initialFiles.length);
+    await expect(listview.locator(rowListSelector)).toHaveCount(initialFiles.length);
     for (const expectedFile of initialFiles) {
         await isVisible(page, expectedFile.name);
     }
@@ -405,7 +469,8 @@ test("Should filter folders alone and together with a file extension", async ({ 
     const folders = initialFiles.filter((file) => !file.is_file);
     const txtFiles = initialFiles.filter((file) => file.is_file && file.name.endsWith(".txt"));
     const filterToggleButton = page.locator('[data-testid="file-filter-dropdown"]');
-    const listview = page.locator('[data-testid="listview"]');
+    const listview = getListViewLocator(page);
+    const rowListSelector = getRowListSelector(page);
 
     await filterToggleButton.click();
     const folderFilter = page.locator("#HomePage-dropdown-filter-folder");
@@ -413,7 +478,7 @@ test("Should filter folders alone and together with a file extension", async ({ 
     await folderFilter.check();
     await filterToggleButton.click();
 
-    await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(folders.length);
+    await expect(listview.locator(rowListSelector)).toHaveCount(folders.length);
     for (const folder of folders) {
         await isVisible(page, folder.name);
     }
@@ -425,9 +490,7 @@ test("Should filter folders alone and together with a file extension", async ({ 
     await page.locator("#HomePage-dropdown-filter-txt").check();
     await filterToggleButton.click();
 
-    await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(
-        folders.length + txtFiles.length
-    );
+    await expect(listview.locator(rowListSelector)).toHaveCount(folders.length + txtFiles.length);
     for (const folder of folders) {
         await isVisible(page, folder.name);
     }
@@ -515,7 +578,8 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
             { label: "This Year", value: "this_year" },
         ];
 
-        const listview = page.locator('[data-testid="listview"]');
+        const listview = getListViewLocator(page);
+        const rowListSelector = getRowListSelector(page);
 
         for (const { label, value } of filtersToTest) {
             await dateFilterToggleButton.click();
@@ -526,9 +590,7 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
             await expect(dateFilterToggleButton).toHaveText(label);
 
             const expectedNames = expectedByFilter[value];
-            await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(
-                expectedNames.length
-            );
+            await expect(listview.locator(rowListSelector)).toHaveCount(expectedNames.length);
 
             for (const name of expectedNames) {
                 await isVisible(page, name);
@@ -544,7 +606,7 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
         await page.locator('[data-testid="date-filter-clear-button"]').click();
 
         await expect(dateFilterToggleButton).toHaveText("Filter by Modified");
-        await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(datedItems.length);
+        await expect(listview.locator(rowListSelector)).toHaveCount(datedItems.length);
     });
 });
 
@@ -588,7 +650,7 @@ test("Should display the current directory path in breadcrumb navigation", async
     await expect(homebutton).toBeVisible();
     await homebutton.click();
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
-    await expect(page.getByTestId("row-report.docx")).toBeVisible();
+    await isVisible(page, "report.docx");
 });
 
 test("Should open a file in a new tab when double-clicked", async ({ page, context }) => {
@@ -598,7 +660,7 @@ test("Should open a file in a new tab when double-clicked", async ({ page, conte
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
 
-    const fileRow = page.locator(`[data-testid="row-${testFileName}"]`);
+    const fileRow = getRowLocator(page, testFileName);
     await expect(fileRow).toBeVisible();
 
     const newPagePromise = context.waitForEvent("page");
@@ -620,18 +682,18 @@ test("Should navigate into a directory when double-clicked", async ({ page }) =>
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
 
-    const directoryRow = page.locator(`[data-testid="row-${testDirectoryName}"]`);
+    const directoryRow = getRowLocator(page, testDirectoryName);
     await expect(directoryRow).toBeVisible();
     await directoryRow.dblclick();
 
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${expectedNewPath}`);
 
     const expectedChildrenInNewDir = findChildrenByPath(mockState.fileStructure, expectedNewPath);
-    const listview = page.locator('[data-testid="listview"]');
-    await expect(listview.locator('[data-testid^="row-list-"]')).toHaveCount(
+    const listview = getListViewLocator(page);
+    await expect(listview.locator(getRowListSelector(page))).toHaveCount(
         expectedChildrenInNewDir.length
     );
-    await expect(page.locator(`[data-testid="row-${expectedFileName}"]`)).toBeVisible();
+    await isVisible(page, expectedFileName);
     await expect(
         page.locator("ol.breadcrumb li button", { hasText: testDirectoryName })
     ).toBeVisible();
@@ -643,7 +705,7 @@ test("Should resolve symbolic links to files, directories, and report broken lin
 }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
 
-    const fileLinkRow = page.getByTestId("row-link_to_file");
+    const fileLinkRow = getRowLocator(page, "link_to_file");
     await expect(fileLinkRow).toBeVisible();
     const newPagePromise = context.waitForEvent("page");
     await fileLinkRow.dblclick();
@@ -655,13 +717,13 @@ test("Should resolve symbolic links to files, directories, and report broken lin
     );
     await newPage.close();
 
-    const dirLinkRow = page.getByTestId("row-link_to_dir");
+    const dirLinkRow = getRowLocator(page, "link_to_dir");
     await dirLinkRow.dblclick();
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
-    await expect(page.getByTestId("row-report.docx")).toBeVisible();
+    await isVisible(page, "report.docx");
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
-    await page.getByTestId("row-broken_link").dblclick();
+    await getRowLocator(page, "broken_link").dblclick();
     const errorNotification = page.locator('[data-testid^="notification-"]');
     await expect(errorNotification).toBeVisible();
     await expect(errorNotification).toContainText("404");
@@ -675,19 +737,19 @@ test("Should navigate back and forward between directories and render list conte
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${firstPath}`);
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${firstPath}`);
-    await expect(page.getByTestId("row-report.docx")).toBeVisible();
+    await isVisible(page, "report.docx");
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${secondPath}`);
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${secondPath}`);
-    await expect(page.getByTestId("row-q1_review.pptx")).toBeVisible();
+    await isVisible(page, "q1_review.pptx");
 
     await page.goBack();
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${firstPath}`);
-    await expect(page.getByTestId("row-report.docx")).toBeVisible();
+    await isVisible(page, "report.docx");
 
     await page.goForward();
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${secondPath}`);
-    await expect(page.getByTestId("row-q1_review.pptx")).toBeVisible();
+    await isVisible(page, "q1_review.pptx");
 });
 
 test("Should select all items via header checkbox and keyboard shortcuts", async ({ page }) => {
@@ -695,9 +757,11 @@ test("Should select all items via header checkbox and keyboard shortcuts", async
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
-    await expect(page.getByTestId("row-report.docx")).toBeVisible();
+    await isVisible(page, "report.docx");
 
-    const headerCheckbox = page.getByTestId("header-checkbox");
+    const headerCheckbox = page.getByTestId(
+        isMobileViewport(page) ? "header-checkbox-sm" : "header-checkbox"
+    );
     await headerCheckbox.check();
     await expect(page.getByTestId("action-menu")).toContainText(
         `${expectedChildren.length} selected`
@@ -714,7 +778,13 @@ test("Should select all items via header checkbox and keyboard shortcuts", async
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("action-menu")).not.toBeVisible();
 
-    await page.getByTestId("row-report.docx").click();
+    if (isMobileViewport(page)) {
+        // Touch rows open items on row click, so select via checkbox and move focus off the input.
+        await checkItem(page, "report.docx");
+        await page.evaluate(() => document.activeElement?.blur());
+    } else {
+        await getRowLocator(page, "report.docx").click();
+    }
     await page.keyboard.press("F2");
     await expect(page.getByTestId("rename-modal")).toBeVisible();
     await page.getByTestId("rename-modal").getByTestId("modal-button-cancel").click();

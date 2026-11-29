@@ -2,7 +2,7 @@ const { test, expect, trackApiRequests } = require("./api-coverage-fixture");
 const fs = require("fs");
 const path = require("path");
 
-const { FRONTEND_URL, API_URL, toNDJSON, mockFileIcons } = require("./test_func");
+const { FRONTEND_URL, API_URL, toNDJSON, mockFileIcons, isVisible } = require("./test_func");
 
 const DIR_LIST = path.resolve(__dirname, "data/datalist.json");
 const LOGIN_HTML = path.resolve(__dirname, "../../../../templates/login.html");
@@ -200,8 +200,7 @@ test("Should log in via OIDC and show the file list", async ({ page }) => {
 
     await page.click("text=Login with OpenID provider");
 
-    const fileRow = page.locator(`[data-testid="row-${expectedFilename}"]`);
-    await expect(fileRow).toBeVisible();
+    await isVisible(page, expectedFilename);
 });
 
 test("Should log out and redirect to the login screen", async ({ browser }) => {
@@ -296,7 +295,8 @@ test("[iOS] Should show instructions modal when A2HS button is clicked", async (
     }
 });
 
-test("[Desktop] Should hide A2HS button", async ({ page }) => {
+test("[Desktop] Should hide A2HS button", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Desktop-only A2HS test");
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
 

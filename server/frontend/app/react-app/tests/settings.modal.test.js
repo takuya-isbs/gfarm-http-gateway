@@ -5,6 +5,9 @@ const {
     mockEndpoint,
     findChildrenByPath,
     getTimeStr,
+    getListViewLocator,
+    getRowLocator,
+    isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
@@ -46,8 +49,8 @@ test("Should toggle show hidden files and update directory listing query", async
     });
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
-    await expect(page.getByTestId("row-report.docx")).toBeVisible();
-    await expect(page.getByTestId("row-.hidden_note.txt")).not.toBeVisible();
+    await isVisible(page, "report.docx");
+    await isVisible(page, ".hidden_note.txt", true);
 
     const modal = await openSettingsModal(page);
     const dirOnResponse = page.waitForResponse((res) => {
@@ -60,7 +63,7 @@ test("Should toggle show hidden files and update directory listing query", async
     });
     await modal.locator("#show-hidden-input").check();
     expect((await dirOnResponse).status()).toBe(200);
-    await expect(page.getByTestId("row-.hidden_note.txt")).toBeVisible();
+    await isVisible(page, ".hidden_note.txt");
 
     const dirOffResponse = page.waitForResponse((res) => {
         const url = new URL(res.url());
@@ -72,14 +75,14 @@ test("Should toggle show hidden files and update directory listing query", async
     });
     await modal.locator("#show-hidden-input").uncheck();
     expect((await dirOffResponse).status()).toBe(200);
-    await expect(page.getByTestId("row-.hidden_note.txt")).not.toBeVisible();
+    await isVisible(page, ".hidden_note.txt", true);
 });
 
 test("Should change date format, view mode, and upload parallel limit in Settings", async ({
     page,
 }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
-    const reportRow = page.getByTestId("row-report.docx");
+    const reportRow = getRowLocator(page, "report.docx").first();
     await expect(reportRow).toBeVisible();
 
     const reportNode = findChildrenByPath(mockState.fileStructure, "/documents").find(
@@ -94,7 +97,7 @@ test("Should change date format, view mode, and upload parallel limit in Setting
     await expect(page.locator('[data-testid^="row-icon-"]').first()).toBeVisible();
 
     await modal.locator('label[for="view-mode-select-list"]').click();
-    await expect(page.getByTestId("listview")).toBeVisible();
+    await expect(getListViewLocator(page)).toBeVisible();
 
     const parallelInput = modal.locator("#parallel-limit-input");
     await expect(parallelInput).toHaveValue("1");

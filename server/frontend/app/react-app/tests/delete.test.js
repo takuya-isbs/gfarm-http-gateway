@@ -7,6 +7,7 @@ const {
     clickMenuItemFromView,
     clickMenuItemFromMenu,
     checkItem,
+    isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
@@ -99,7 +100,7 @@ test("Should delete multiple files from the actions menu", async ({ page }) => {
         new Set(filesToDelete.map((f) => `/file${currentDirectory}/${f}`))
     );
     for (const fileName of filesToDelete) {
-        await expect(page.getByTestId(`row-${fileName}`)).not.toBeVisible();
+        await isVisible(page, fileName, true);
     }
 });
 

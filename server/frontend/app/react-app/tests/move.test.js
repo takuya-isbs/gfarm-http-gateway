@@ -8,6 +8,7 @@ const {
     clickMenuItemFromView,
     clickMenuItemFromMenu,
     checkItem,
+    isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
@@ -29,7 +30,7 @@ test("Should move a single file from the context menu", async ({ page }) => {
     const testFileName = "meeting_notes.txt";
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-    await expect(page.getByTestId(`row-${testFileName}`)).toBeVisible();
+    await isVisible(page, testFileName);
 
     await clickMenuItemFromView(page, testFileName, "move");
 
@@ -55,7 +56,7 @@ test("Should move a single file from the context menu", async ({ page }) => {
     });
     expect((await moveResponse).status()).toBe(200);
     await expect(moveModal).not.toBeVisible();
-    await expect(page.getByTestId(`row-${testFileName}`)).not.toBeVisible();
+    await isVisible(page, testFileName, true);
 });
 
 test("Should move multiple files from the actions menu", async ({ page }) => {
@@ -153,8 +154,8 @@ test("Should show name conflict prompt when destination has duplicate files", as
     });
     expect((await moveResponse).status()).toBe(200);
     await expect(overwriteModal).not.toBeVisible();
-    await expect(page.getByTestId(`row-${filesToMove[0]}`)).toBeVisible();
-    await expect(page.getByTestId(`row-${filesToMove[1]}`)).not.toBeVisible();
+    await isVisible(page, filesToMove[0]);
+    await isVisible(page, filesToMove[1], true);
 });
 
 test("Should display an error notification when move operation fails", async ({ page }) => {

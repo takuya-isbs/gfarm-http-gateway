@@ -4,6 +4,7 @@ const {
     setupApiMocks,
     mockMoveRoute,
     clickMenuItemFromView,
+    isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
@@ -25,7 +26,7 @@ test("Should rename a file from the context menu", async ({ page }) => {
     const newName = "newname.py";
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-    await expect(page.getByTestId(`row-${testName}`)).toBeVisible();
+    await isVisible(page, testName);
 
     await clickMenuItemFromView(page, testName, "rename");
 
@@ -52,8 +53,8 @@ test("Should rename a file from the context menu", async ({ page }) => {
     });
     expect((await moveResponse).status()).toBe(200);
     await expect(renameModal).not.toBeVisible();
-    await expect(page.getByTestId(`row-${newName}`)).toBeVisible();
-    await expect(page.getByTestId(`row-${testName}`)).not.toBeVisible();
+    await isVisible(page, newName);
+    await isVisible(page, testName, true);
 });
 
 test("Should display an error notification when file rename fails", async ({ page }) => {
@@ -69,7 +70,7 @@ test("Should display an error notification when file rename fails", async ({ pag
     });
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-    await expect(page.getByTestId(`row-${testName}`)).toBeVisible();
+    await isVisible(page, testName);
 
     await clickMenuItemFromView(page, testName, "rename");
 
@@ -102,7 +103,7 @@ test("Should warn and skip API request for invalid rename input", async ({ page 
     const calls = await mockMoveRoute(page);
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
-    await expect(page.getByTestId("row-python_code.py")).toBeVisible();
+    await isVisible(page, "python_code.py");
 
     await clickMenuItemFromView(page, "python_code.py", "rename");
 

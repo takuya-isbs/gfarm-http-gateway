@@ -2,7 +2,7 @@ test: test-unit lint-python test-unit-webui-chromium
 
 test-all: test-unit lint-python test-unit-webui-all test-client
 
-.PHONY: test test-all test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
+.PHONY: test test-all test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
 
 lint: lint-python lint-frontend
 
@@ -43,7 +43,11 @@ test-unit-webui-firefox:
 test-unit-webui-webkit:
 	npm --prefix frontend/app/react-app run test:unit-webui:webkit
 
-test-unit-webui-all: test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit
+# mobile-safari runs on WebKit and also uses --workers=1 --retries=2 (configured in package.json).
+test-unit-webui-mobile:
+	npm --prefix frontend/app/react-app run test:unit-webui:mobile
+
+test-unit-webui-all: test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile
 
 setup setup-freezed:
 	INSTALL_SYS_PACKAGES=0 ./setup.sh

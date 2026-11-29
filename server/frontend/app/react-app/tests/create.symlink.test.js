@@ -5,6 +5,7 @@ const {
     mockEndpoint,
     clickMenuItemFromNewMenu,
     clickMenuItemFromView,
+    isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
@@ -27,7 +28,7 @@ test("Should create a symbolic link to a file from the New menu", async ({ page 
     const expectedSource = `${currentDirectory}/${testFileName}`;
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-    await expect(page.getByTestId(`row-${testFileName}`)).toBeVisible();
+    await isVisible(page, testFileName);
 
     await clickMenuItemFromNewMenu(page, "create-symlink");
 
@@ -54,7 +55,7 @@ test("Should create a symbolic link to a file from the New menu", async ({ page 
     });
     expect((await symlinkResponse).status()).toBe(200);
     await expect(newsymModal).not.toBeVisible();
-    await expect(page.getByTestId("row-symlink")).toBeVisible();
+    await isVisible(page, "symlink");
 });
 
 test("Should create a symbolic link to a directory from the context menu", async ({ page }) => {
@@ -64,7 +65,7 @@ test("Should create a symbolic link to a directory from the context menu", async
     const expectedSource = `${currentDirectory}/${testDirName}`;
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-    await expect(page.getByTestId(`row-${testDirName}`)).toBeVisible();
+    await isVisible(page, testDirName);
 
     await clickMenuItemFromView(page, testDirName, "symlink");
 
@@ -90,7 +91,7 @@ test("Should create a symbolic link to a directory from the context menu", async
     });
     expect((await symlinkResponse).status()).toBe(200);
     await expect(newsymModal).not.toBeVisible();
-    await expect(page.getByTestId("row-symlink")).toBeVisible();
+    await isVisible(page, "symlink");
 });
 
 test("Should display an error notification when symlink creation fails", async ({ page }) => {
@@ -108,7 +109,7 @@ test("Should display an error notification when symlink creation fails", async (
     });
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-    await expect(page.getByTestId(`row-${testDirName}`)).toBeVisible();
+    await isVisible(page, testDirName);
 
     await clickMenuItemFromView(page, testDirName, "symlink");
 

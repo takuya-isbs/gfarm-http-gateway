@@ -4,6 +4,7 @@ const {
     setupApiMocks,
     mockEndpoint,
     clickMenuItemFromNewMenu,
+    isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
 } = require("./test_func");
@@ -44,7 +45,7 @@ test("Should create a new directory from the New menu", async ({ page }) => {
     await confirmButton.click();
     expect((await creationResponse).status()).toBe(200);
     await expect(newdirModal).not.toBeVisible();
-    await expect(page.getByTestId(`row-${testDirName}`)).toBeVisible();
+    await isVisible(page, testDirName);
 });
 
 test("Should display an error notification when directory creation fails", async ({ page }) => {

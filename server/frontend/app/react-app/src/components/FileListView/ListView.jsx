@@ -488,6 +488,7 @@ function ListView({
                 {MobileHeader}
                 <div ref={mobileListRef} className="flex-grow-1 min-vh-0">
                     <VList
+                        data-testid="listview-scroll-mobile"
                         style={{ height: "100%" }}
                         data={mobileListData}
                         bufferSize={BUFFER_SIZE_PX}

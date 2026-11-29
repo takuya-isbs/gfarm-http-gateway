@@ -19,6 +19,26 @@ export const ROUTE_STORAGE = "/ui";
 export const ROUTE_DOWNLOAD = "/dl";
 
 // ===== UTILITY FUNCTIONS =====
+export function isMobileViewport(page) {
+    return (page.viewportSize()?.width ?? 1280) < 576;
+}
+
+export function isCompactActionMenuViewport(page) {
+    return (page.viewportSize()?.width ?? 1280) < 768;
+}
+
+export function getListViewLocator(page) {
+    const mobile = isMobileViewport(page);
+    return page.locator(`[data-testid="${mobile ? "listview-sm" : "listview"}"]`);
+}
+
+export function getRowLocator(page, filename) {
+    const mobile = isMobileViewport(page);
+    return getListViewLocator(page).locator(
+        `[data-testid="${mobile ? `row-sm-${filename}` : `row-${filename}`}"]`
+    );
+}
+
 /**
  * Checks if a file is visible in the listview
  * @param {Object} page - Playwright page object
@@ -26,8 +46,7 @@ export const ROUTE_DOWNLOAD = "/dl";
  * @param {boolean} shouldNotBeVisible - If true, expects the file to NOT be visible
  */
 export async function isVisible(page, filename, shouldNotBeVisible = false) {
-    const listview = page.locator('[data-testid="listview"]');
-    const fileRow = listview.locator(`[data-testid="row-${filename}"]`);
+    const fileRow = getRowLocator(page, filename);
 
     if (shouldNotBeVisible) {
         await expect(fileRow).not.toBeVisible();
@@ -43,7 +62,7 @@ export async function isVisible(page, filename, shouldNotBeVisible = false) {
  * @param {string} action - Action to perform
  */
 export async function clickMenuItemFromView(page, filename, action) {
-    const fileRow = page.locator(`[data-testid="row-${filename}"]`).first();
+    const fileRow = getRowLocator(page, filename).first();
     const menuButton = fileRow.locator('[data-testid="item-menu"]');
     await expect(menuButton).toBeVisible();
     await menuButton.click();
@@ -62,6 +81,13 @@ export async function clickMenuItemFromView(page, filename, action) {
  */
 export async function clickMenuItemFromMenu(page, action) {
     const actionMenu = page.locator('[data-testid="action-menu"]');
+    if (isCompactActionMenuViewport(page)) {
+        const dropdownButton = actionMenu.locator('[data-testid="action-menu-dropdown"]');
+        await dropdownButton.click();
+        const actionButton = actionMenu.locator(`[data-testid="action-menu-${action}-sm"]`);
+        await actionButton.click();
+        return;
+    }
     const actionButton = actionMenu.locator(`[data-testid="action-menu-${action}"]`);
     await actionButton.click();
 }
@@ -84,9 +110,11 @@ export async function clickMenuItemFromNewMenu(page, action) {
  * @param {string} filename - Name of the file to check
  */
 export async function checkItem(page, filename) {
-    const fileRow = page.locator(`[data-testid="row-${filename}"]`).first();
+    const mobile = isMobileViewport(page);
+    const fileRow = getRowLocator(page, filename).first();
     await expect(fileRow).toBeVisible();
-    await fileRow.locator(`[id="checkbox-${filename}"]`).check();
+    const checkboxId = mobile ? `checkbox-${filename}-sm` : `checkbox-${filename}`;
+    await fileRow.locator(`[id="${checkboxId}"]`).check();
 }
 
 // ===== DATA TRANSFORMATION UTILITIES =====
