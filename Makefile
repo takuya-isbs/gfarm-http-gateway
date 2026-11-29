@@ -10,8 +10,42 @@ API_COVERAGE_ANALYZER ?= $(ROOT_DIR)/server/api/test/api_route_coverage.py
 .PHONY: ci lint test-unit-all test-api-coverage
 
 ci:
-	$(MAKE) lint
-	CI=true $(MAKE) test-unit-all
+	@set -u; \
+	summary=""; \
+	failed=0; \
+	run_phase() { \
+		label="$$1"; shift; \
+		echo ""; \
+		echo "============================================================"; \
+		echo "[CI] START: $$label"; \
+		echo "============================================================"; \
+		start_ts=$$(date +%s); \
+		if "$$@"; then \
+			elapsed=$$(( $$(date +%s) - start_ts )); \
+			echo "[CI] PASS: $$label ($${elapsed}s)"; \
+			summary="$${summary}  PASS  $${label} ($${elapsed}s)\n"; \
+		else \
+			rc=$$?; \
+			elapsed=$$(( $$(date +%s) - start_ts )); \
+			echo "[CI] FAIL: $$label (exit $$rc, $${elapsed}s)"; \
+			summary="$${summary}  FAIL  $${label} (exit $$rc, $${elapsed}s)\n"; \
+			failed=1; \
+			return $$rc; \
+		fi; \
+	}; \
+	run_phase "1/6 Lint (client + server)" $(MAKE) lint && \
+	run_phase "2/6 Server unit tests (pytest)" env CI=true $(MAKE) -C server test-unit && \
+	run_phase "3/6 Client tests (go test)" env CI=true $(MAKE) -C client test-coverage && \
+	run_phase "4/6 API coverage & WebUI (Chromium)" env CI=true $(MAKE) test-api-coverage && \
+	run_phase "5/6 WebUI tests (Firefox)" env CI=true $(MAKE) -C server test-unit-webui-firefox && \
+	run_phase "6/6 WebUI tests (WebKit)" env CI=true $(MAKE) -C server test-unit-webui-webkit; \
+	echo ""; \
+	echo "============================================================"; \
+	echo "[CI] SUMMARY"; \
+	echo "============================================================"; \
+	printf "%b" "$$summary"; \
+	echo "============================================================"; \
+	exit $$failed
 
 lint:
 	$(MAKE) -C client lint
