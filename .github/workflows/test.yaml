@@ -10,6 +10,7 @@ on:
 
 env:
   PYTHON_REQUIREMENTS_BASELINE: "3.11"
+  NODE_VERSION: "26"
 
 jobs:
   # Resolve the latest Python dependencies once; every later job installs this exact set.
@@ -30,7 +31,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Install latest Python dependencies and freeze requirements
         working-directory: server
@@ -75,7 +76,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: ${{ env.NODE_VERSION }}
 
       - name: Cache Dependencies
         uses: actions/cache@v5
@@ -106,6 +107,42 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
+          path: ./server/frontend/app/react-app/playwright-report/
+
+  unit-test-webkit:
+    name: unit test (WebKit)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install React dependencies
+        working-directory: server/frontend/app/react-app
+        run: npm ci
+
+      - name: Install Playwright WebKit browser
+        working-directory: server/frontend/app/react-app
+        run: npx playwright install --with-deps webkit
+
+      - name: Run WebKit WebUI tests
+        env:
+          CI: "true"
+        run: |
+          make -C server test-unit-webui-webkit
+          make -C server test-unit-webui-mobile-safari
+
+      - name: Upload WebKit test report on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-webkit
           path: ./server/frontend/app/react-app/playwright-report/
 
   e2e-test-python3_11:

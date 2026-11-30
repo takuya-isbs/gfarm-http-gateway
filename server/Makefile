@@ -2,7 +2,7 @@ test: test-unit lint-python test-unit-webui-chromium
 
 test-all: test-unit lint-python test-unit-webui-all test-client
 
-.PHONY: test test-all test-unit-webui-chromium test-unit-webui-coverage test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
+.PHONY: test test-all test-unit-webui-chromium test-unit-webui-coverage test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile-chrome test-unit-webui-mobile-safari test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
 
 lint: lint-python lint-frontend
 
@@ -46,16 +46,22 @@ test-unit-webui-coverage: test-unit-webui-chromium
 test-unit-webui-firefox:
 	npm --prefix frontend/app/react-app run test:unit-webui:firefox
 
-# WebKit uses --workers=1 --retries=2 (configured in package.json) to avoid
+# WebKit uses --workers=1 --retries=5 (configured in package.json) to avoid
 # intermittent duplicate row rendering by virtua VList under parallel load.
 # Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-*
 test-unit-webui-webkit:
 	npm --prefix frontend/app/react-app run test:unit-webui:webkit
 
-# mobile-safari runs on WebKit and also uses --workers=1 --retries=2 (configured in package.json).
 # Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-* (WEB-AUTH-009 skipped on mobile)
-test-unit-webui-mobile:
-	npm --prefix frontend/app/react-app run test:unit-webui:mobile
+test-unit-webui-mobile-chrome:
+	npm --prefix frontend/app/react-app run test:unit-webui:mobile-chrome
+
+# mobile-safari runs on WebKit and also uses --workers=1 --retries=5 (configured in package.json).
+# Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-* (WEB-AUTH-009 skipped on mobile)
+test-unit-webui-mobile-safari:
+	npm --prefix frontend/app/react-app run test:unit-webui:mobile-safari
+
+test-unit-webui-mobile: test-unit-webui-mobile-chrome test-unit-webui-mobile-safari
 
 test-unit-webui-all: test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile
 

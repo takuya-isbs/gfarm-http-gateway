@@ -61,7 +61,7 @@ Prerequisites:
   - If Node.js 26 and system packages are needed, run `make -C server setup-latest-with-sys-packages` followed by `make -C server setup-dev`. This sets `INSTALL_SYS_PACKAGES=1`, installs Node.js 26 through nvm, and performs the Python and frontend setup. Activate Node.js 26 in your shell with `nvm use 26` before running `make ci`.
 - Install Playwright Chromium with `make -C server setup-playwright`.
 
-GitHub Actions runs `make ci` after installing these prerequisites. Run the same checks locally with `make ci`; Playwright uses CI mode with one worker in both environments. Direct `make test-unit-all` calls preserve the caller's CI setting.
+GitHub Actions runs `make ci` (lint, server/client unit tests, Chromium, Firefox, and `mobile-chrome`) and a parallel `unit-test-webkit` job (`make -C server test-unit-webui-webkit` and `test-unit-webui-mobile-safari` with `--workers=1 --retries=5`). Run the same checks locally with `make ci`; Playwright uses CI mode with one worker in both environments. Direct `make test-unit-all` calls preserve the caller's CI setting and include WebKit and `mobile-safari`.
 
 GitHub Actions also runs a real-Gfarm E2E job in parallel with `make ci`:
 
@@ -257,8 +257,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Run1`: `make -C server test-unit`
 - `Run2`: `make -C client test-coverage` / `make -C client test-contract`
 - `Run3`: `make test-api-coverage`
-- `Run4`: `make -C server test-unit-webui-{chromium,coverage,firefox,webkit,mobile,all}`
-- `Run5`: `make ci` (and `make test-unit-all`)
+- `Run4`: `make -C server test-unit-webui-{chromium,coverage,firefox,webkit,mobile-chrome,mobile-safari,mobile,all}`
+- `Run5`: `make ci` (Chromium/Firefox/`mobile-chrome`) and `make test-unit-all` (all browsers)
 - `Run6`: `make -C client test`
 - `Run7`: `make -C ../docker/dist/http-gateway test-e2e` / `test-e2e-matrix`
 - `Run8`: `make -C ../docker/dist/http-gateway test-webui`

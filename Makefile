@@ -9,7 +9,7 @@ API_COVERAGE_ANALYZER ?= $(ROOT_DIR)/server/api/test/api_route_coverage.py
 
 .PHONY: ci lint test-unit-all test-api-coverage
 
-# Runs lint + API-{CORE,AUTH,LIST,FILE,ARCH,ACL,INFRA}-*, CLI-{UNIT,SPEC}-*, WEB-{AUTH,LIST,FILE,XFER,PERM}-* across all browsers.
+# Runs lint + API-{CORE,AUTH,LIST,FILE,ARCH,ACL,INFRA}-*, CLI-{UNIT,SPEC}-*, WEB-{AUTH,LIST,FILE,XFER,PERM}-* on Chromium, Firefox, and mobile-chrome.
 ci:
 	@set -u; \
 	summary=""; \
@@ -34,13 +34,12 @@ ci:
 			return $$rc; \
 		fi; \
 	}; \
-	run_phase "1/7 Lint (client + server)" $(MAKE) lint && \
-	run_phase "2/7 Server unit tests (pytest)" env CI=true $(MAKE) -C server test-unit && \
-	run_phase "3/7 Client tests (go test)" env CI=true $(MAKE) -C client test-coverage && \
-	run_phase "4/7 API coverage & WebUI (Chromium)" env CI=true $(MAKE) test-api-coverage && \
-	run_phase "5/7 WebUI tests (Firefox)" env CI=true $(MAKE) -C server test-unit-webui-firefox && \
-	run_phase "6/7 WebUI tests (WebKit)" env CI=true $(MAKE) -C server test-unit-webui-webkit && \
-	run_phase "7/7 WebUI tests (Mobile)" env CI=true $(MAKE) -C server test-unit-webui-mobile; \
+	run_phase "1/6 Lint (client + server)" $(MAKE) lint && \
+	run_phase "2/6 Server unit tests (pytest)" env CI=true $(MAKE) -C server test-unit && \
+	run_phase "3/6 Client tests (go test)" env CI=true $(MAKE) -C client test-coverage && \
+	run_phase "4/6 API coverage & WebUI (Chromium)" env CI=true $(MAKE) test-api-coverage && \
+	run_phase "5/6 WebUI tests (Firefox)" env CI=true $(MAKE) -C server test-unit-webui-firefox && \
+	run_phase "6/6 WebUI tests (Mobile Chrome)" env CI=true $(MAKE) -C server test-unit-webui-mobile-chrome; \
 	echo ""; \
 	echo "============================================================"; \
 	echo "[CI] SUMMARY"; \
