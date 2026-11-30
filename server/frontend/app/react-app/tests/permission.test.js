@@ -133,3 +133,66 @@ test("Should display an error notification when permission update fails", async 
     await expect(errorNotification).toContainText("500");
     await expect(errorNotification).toContainText("error test");
 });
+
+test("Should normalize leading zeros in Mode returned by GET /attr after updating permissions", async ({
+    page,
+}) => {
+    const currentDirectory = "/documents";
+    const targetFile = "report.docx";
+    const filepath = `${currentDirectory}/${targetFile}`;
+    let currentMode = "0644";
+
+    await page.route(`**/attr${filepath}*`, async (route, request) => {
+        if (request.method() === "GET") {
+            return await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({
+                    File: filepath,
+                    Filetype: "regular file",
+                    Size: 1228800,
+                    Mode: currentMode,
+                    Ncopy: 1,
+                    Access: "2025-05-15T10:30:00Z",
+                    AccessSeconds: 1747305000,
+                    AccessNanos: 0,
+                    Modify: "2025-05-15T10:30:00Z",
+                    ModifySeconds: 1747305000,
+                    ModifyNanos: 0,
+                    Change: "2025-05-15T10:30:00Z",
+                    ChangeSeconds: 1747305000,
+                    ChangeNanos: 0,
+                    Uid: "user1",
+                    Gid: "users",
+                    MetadataHost: "test-host.local",
+                    MetadataPort: "601",
+                    MetadataUser: "testuser",
+                    Cksum: "123456",
+                    CksumType: "test",
+                }),
+            });
+        }
+        if (request.method() === "PUT") {
+            const payload = request.postDataJSON();
+            currentMode = payload.Mode.padStart(4, "0");
+            return await route.fulfill({
+                status: 200,
+                contentType: "text/plain",
+                body: "",
+            });
+        }
+        return await route.fallback();
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, targetFile, "permissions");
+
+    const permstab = page.getByTestId("perms-tab");
+    const octalInput = permstab.locator("#perms-octal-input");
+    await expect(octalInput).toHaveValue("644");
+
+    await octalInput.fill("640");
+    await permstab.getByTestId("update-perms-button").click();
+    await expect(octalInput).toHaveValue("640");
+    await expect(permstab.locator("#perm-other-r")).not.toBeChecked();
+});

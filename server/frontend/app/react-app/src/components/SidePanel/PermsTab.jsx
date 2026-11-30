@@ -41,10 +41,12 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl }) {
 
     useEffect(() => {
         if (detailContent) {
-            setOctal(detailContent.Mode);
             const parsed = parseOctal(detailContent.Mode);
             if (parsed) {
                 setPermissions(parsed);
+                setOctal(permissionsToOctal(parsed));
+            } else {
+                setOctal(detailContent.Mode);
             }
         }
     }, [detailContent]);
