@@ -2,7 +2,7 @@ test: test-unit lint-python test-unit-webui-chromium
 
 test-all: test-unit lint-python test-unit-webui-all test-client
 
-.PHONY: test test-all test-unit-webui-chromium test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
+.PHONY: test test-all test-unit-webui-chromium test-unit-webui-coverage test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
 
 lint: lint-python lint-frontend
 
@@ -39,6 +39,8 @@ test-mypy:
 # Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-*
 test-unit-webui-chromium:
 	npm --prefix frontend/app/react-app run test:unit-webui:chromium
+
+test-unit-webui-coverage: test-unit-webui-chromium
 
 # Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-*
 test-unit-webui-firefox:

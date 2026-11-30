@@ -140,6 +140,7 @@ A single Web UI case reuses a valid credential or refreshes it if needed. Each t
 - Server Python tests: `make -C server test-unit`.
 - Complete Go test suite with OpenAPI request checks: `make -C client test-contract`.
 - Go client statement coverage: `make -C client test-coverage`.
+- Web UI JavaScript coverage (Chromium V8 -> `coverage/` HTML + stdout summary): `make -C server test-unit-webui-coverage` (also runs automatically during `make -C server test-unit-webui-chromium` and `make ci`; pass `GFARM_HTTP_UI_COVERAGE=0` to disable).
 - CLI and Web UI API coverage: `make test-api-coverage` from the repository root.
 - Go, Python, React source, and JavaScript test lint: `make lint` from the repository root.
 
@@ -256,7 +257,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Run1`: `make -C server test-unit`
 - `Run2`: `make -C client test-coverage` / `make -C client test-contract`
 - `Run3`: `make test-api-coverage`
-- `Run4`: `make -C server test-unit-webui-{chromium,firefox,webkit,mobile,all}`
+- `Run4`: `make -C server test-unit-webui-{chromium,coverage,firefox,webkit,mobile,all}`
 - `Run5`: `make ci` (and `make test-unit-all`)
 - `Run6`: `make -C client test`
 - `Run7`: `make -C ../docker/dist/http-gateway test-e2e` / `test-e2e-matrix`

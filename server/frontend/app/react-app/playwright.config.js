@@ -12,9 +12,15 @@ import { defineConfig, devices } from "@playwright/test";
 /**
  * @see https://playwright.dev/docs/test-configuration
  */
-const reporters = [["html", { outputFolder: "playwright-report", open: "on-failure" }]];
+const reporters = [
+    [process.env.CI ? "dot" : "list"],
+    ["html", { outputFolder: "playwright-report", open: "on-failure" }],
+];
 if (process.env.GFARM_HTTP_API_COVERAGE_FILE) {
     reporters.push(["./tests/openapi-coverage-reporter.js", {}]);
+}
+if (process.env.GFARM_HTTP_UI_COVERAGE !== "0") {
+    reporters.push(["./tests/ui-coverage-reporter.js", {}]);
 }
 
 export default defineConfig({
