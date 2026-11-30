@@ -34,13 +34,13 @@ function SidePanel({ show, item, onHide, showTab = "detail" }) {
             console.error("getAttribute failed:", getAttrError);
             addNotification("Detail", getAttrError, "error");
         }
-    }, [getAttrError]);
+    }, [getAttrError, addNotification]);
 
     useEffect(() => {
         if (aclError) {
             addNotification("ACL", aclError, "error");
         }
-    }, [aclError]);
+    }, [aclError, addNotification]);
 
     return (
         <div

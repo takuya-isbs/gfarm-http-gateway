@@ -8,7 +8,8 @@ function ProgressView({ show, onHide, tasks, removeDoneTasks, removeTasks }) {
     const instanceRef = useRef(null);
 
     useEffect(() => {
-        if (!canvasRef.current) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
 
         const handleHide = () => {
             console.debug("debug handleHide");
@@ -17,16 +18,14 @@ function ProgressView({ show, onHide, tasks, removeDoneTasks, removeTasks }) {
         };
 
         if (!instanceRef.current) {
-            instanceRef.current = Offcanvas.getOrCreateInstance(canvasRef.current);
-            canvasRef.current.addEventListener("hidden.bs.offcanvas", handleHide);
+            instanceRef.current = Offcanvas.getOrCreateInstance(canvas);
         }
+        canvas.addEventListener("hidden.bs.offcanvas", handleHide);
 
         return () => {
-            if (canvasRef.current) {
-                canvasRef.current.removeEventListener("hidden.bs.offcanvas", handleHide);
-            }
+            canvas.removeEventListener("hidden.bs.offcanvas", handleHide);
         };
-    }, []);
+    }, [onHide, removeDoneTasks]);
 
     useEffect(() => {
         if (!instanceRef.current) return;
@@ -68,7 +67,7 @@ function ProgressView({ show, onHide, tasks, removeDoneTasks, removeTasks }) {
                         {tasks.map((task, index) => (
                             <div
                                 className="card shadow-sm"
-                                key={`${task.taskId}-${index}`}
+                                key={task.taskId}
                                 data-testid={`progress-card-${task.taskId}-${index}`}
                             >
                                 <div className="card-body">

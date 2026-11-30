@@ -1,11 +1,11 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, use, useState, useEffect } from "react";
 import { get_login_status } from "@utils/getUserInfo";
 import PropTypes from "prop-types";
 
 const UserInfoContext = createContext();
 
 export function useUserInfo() {
-    return useContext(UserInfoContext);
+    return use(UserInfoContext);
 }
 
 export function UserInfoProvider({ children }) {

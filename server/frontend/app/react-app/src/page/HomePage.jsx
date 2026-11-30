@@ -76,7 +76,7 @@ function HomePage() {
                 navigate(pathHead + path);
             }
         },
-        [currentDir, pathHead, navigate]
+        [currentDir, pathHead, navigate, refreshItems]
     );
 
     useEffect(() => {
@@ -91,7 +91,7 @@ function HomePage() {
                 setShowSidePanel({ show: true, tab: "detail" });
             }
         }
-    }, [currentItems]);
+    }, [currentItems, currentDir, jumpDirectory]);
 
     useEffect(() => {
         if (itemsToDelete.length > 0) {
@@ -104,6 +104,10 @@ function HomePage() {
             setShowMoveModal(true);
         }
     }, [itemsToMove]);
+
+    const handleHideProgressView = useCallback(() => {
+        setShowProgressView(false);
+    }, [setShowProgressView]);
 
     const handleDisplayFile = useCallback((path) => {
         displayFile(path);
@@ -301,9 +305,7 @@ function HomePage() {
             />
             <ProgressView
                 show={showProgressView}
-                onHide={() => {
-                    setShowProgressView(false);
-                }}
+                onHide={handleHideProgressView}
                 tasks={tasks}
                 removeDoneTasks={removeDoneTasks}
                 removeTasks={removeTasks}

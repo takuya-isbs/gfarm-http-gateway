@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, use, useState, useEffect } from "react";
 import PropTypes from "prop-types";
 
 const DateFormatContext = createContext();
 
 export function useDateFormat() {
-    return useContext(DateFormatContext);
+    return use(DateFormatContext);
 }
 
 export function DateFormatProvider({ children }) {

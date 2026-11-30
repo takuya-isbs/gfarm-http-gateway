@@ -52,7 +52,7 @@ function CurrentDirView({ currentDir, onNavigate }) {
                 {parts.map((part, index) => {
                     const path = "/" + parts.slice(0, index + 1).join("/");
                     return (
-                        <li key={index} className="breadcrumb-item">
+                        <li key={path} className="breadcrumb-item">
                             <button
                                 type="button"
                                 className="btn p-0"

@@ -19,7 +19,7 @@ function useGetAttr(item, getSymlinkPath = false, Checksum = false) {
         } finally {
             setLoading(false);
         }
-    }, [item]);
+    }, [item, Checksum, getSymlinkPath]);
 
     useEffect(() => {
         fetchAttr();

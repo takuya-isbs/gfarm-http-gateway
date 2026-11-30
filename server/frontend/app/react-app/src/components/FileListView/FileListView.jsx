@@ -55,7 +55,7 @@ function FileListView({
 
     useEffect(() => {
         setSelectedItems([]);
-    }, [filterTypes, dateFilter]);
+    }, [filterTypes, dateFilter, setSelectedItems]);
 
     useEffect(() => {
         if (headerCheckboxRef.current) {

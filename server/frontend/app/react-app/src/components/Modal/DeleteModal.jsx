@@ -15,7 +15,7 @@ function DeleteModal({ hideModalComponent, itemsToDelete, clearItemsToDelete, re
         if (!visible) {
             hideModalComponent();
         }
-    }, [visible]);
+    }, [visible, hideModalComponent]);
 
     const handleDelete = () => {
         const deleteFile = async () => {
@@ -51,8 +51,8 @@ function DeleteModal({ hideModalComponent, itemsToDelete, clearItemsToDelete, re
             >
                 <div>
                     <ul>
-                        {itemsToDelete.map((file, idx) => (
-                            <li key={idx}>
+                        {itemsToDelete.map((file) => (
+                            <li key={file.path ?? file.name}>
                                 &quot;{file.name}&quot; {file.is_dir && "and its contents"}
                             </li>
                         ))}

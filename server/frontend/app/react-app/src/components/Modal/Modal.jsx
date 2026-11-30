@@ -14,13 +14,13 @@ function ModalWindow({
     size,
 }) {
     const modalRef = useRef(null);
-    const modalInstance = useRef(null);
+    const modalInstanceRef = useRef(null);
     const size_class = size == "large" ? "modal-lg" : "";
 
     useEffect(() => {
         if (!modalRef.current) return;
-        if (!modalInstance.current) {
-            modalInstance.current = new Modal(modalRef.current, {
+        if (!modalInstanceRef.current) {
+            modalInstanceRef.current = new Modal(modalRef.current, {
                 backdrop: "static",
                 keyboard: false,
             });
@@ -28,13 +28,13 @@ function ModalWindow({
     }, []);
 
     useEffect(() => {
-        if (!modalInstance.current) return;
+        if (!modalInstanceRef.current) return;
 
         if (show) {
-            modalInstance.current.show();
+            modalInstanceRef.current.show();
             console.debug("Modal show");
         } else {
-            modalInstance.current.hide();
+            modalInstanceRef.current.hide();
             console.debug("Modal hide");
         }
     }, [show]);

@@ -1,4 +1,4 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import React, { createContext, useState, use, useEffect } from "react";
 import { normalizeParallelLimit } from "@utils/func";
 import { PARALLEL_LIMIT } from "@utils/config";
 import PropTypes from "prop-types";
@@ -6,7 +6,7 @@ import PropTypes from "prop-types";
 const UploadParallelLimitContext = createContext();
 
 export function useUploadParallelLimit() {
-    return useContext(UploadParallelLimitContext);
+    return use(UploadParallelLimitContext);
 }
 
 export function UploadParallelLimitProvider({ children }) {

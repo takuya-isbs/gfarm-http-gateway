@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, use, useState, useEffect } from "react";
 import PropTypes from "prop-types";
 
 const ShowHiddenContext = createContext();
 
 export function useShowHidden() {
-    return useContext(ShowHiddenContext);
+    return use(ShowHiddenContext);
 }
 
 export function ShowHiddenProvider({ children }) {

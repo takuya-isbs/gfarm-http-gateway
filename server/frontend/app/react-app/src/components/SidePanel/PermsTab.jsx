@@ -42,39 +42,38 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl }) {
     useEffect(() => {
         if (detailContent) {
             setOctal(detailContent.Mode);
+            const parsed = parseOctal(detailContent.Mode);
+            if (parsed) {
+                setPermissions(parsed);
+            }
         }
     }, [detailContent]);
 
-    useEffect(() => {
-        const parsed = parseOctal(octal);
+    const handleOctalChange = (rawValue) => {
+        const nextOctal = rawValue.replace(/[^\d]/g, "").slice(0, 4);
+        setOctal(nextOctal);
+        const parsed = parseOctal(nextOctal);
         if (parsed) {
-            setPermissions((prev) => {
-                const currentOct = permissionsToOctal(prev);
-                if (currentOct === octal) return prev;
-                return parsed;
-            });
+            setPermissions(parsed);
         }
-    }, [octal]);
-
-    useEffect(() => {
-        const oct = permissionsToOctal(permissions);
-        if (oct !== octal) {
-            setOctal(oct);
-        }
-    }, [permissions]);
+    };
 
     const toggle = (who, perm) => {
-        setPermissions((prev) => ({
-            ...prev,
-            [who]: { ...prev[who], [perm]: !prev[who][perm] },
-        }));
+        const next = {
+            ...permissions,
+            [who]: { ...permissions[who], [perm]: !permissions[who][perm] },
+        };
+        setPermissions(next);
+        setOctal(permissionsToOctal(next));
     };
 
     const toggleSpecial = (bit) => {
-        setPermissions((prev) => ({
-            ...prev,
-            special: { ...prev.special, [bit]: !prev.special[bit] },
-        }));
+        const next = {
+            ...permissions,
+            special: { ...permissions.special, [bit]: !permissions.special[bit] },
+        };
+        setPermissions(next);
+        setOctal(permissionsToOctal(next));
     };
 
     const handleApply = async () => {
@@ -96,7 +95,7 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl }) {
                     id="perms-octal-input"
                     type="text"
                     value={octal}
-                    onChange={(e) => setOctal(e.target.value.replace(/[^\d]/g, "").slice(0, 4))}
+                    onChange={(e) => handleOctalChange(e.target.value)}
                     className="form-control form-control-sm"
                     placeholder="e.g. 755"
                 />

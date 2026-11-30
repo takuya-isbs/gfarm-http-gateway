@@ -29,7 +29,7 @@ function NewSymlinkModal({ hideModalComponent, currentDir, targetItem, refresh }
         if (!visible && !isCreating) {
             hideModalComponent();
         }
-    }, [visible, isCreating]);
+    }, [visible, isCreating, hideModalComponent]);
 
     useEffect(() => {
         setUploadDir(currentDir);
@@ -58,9 +58,9 @@ function NewSymlinkModal({ hideModalComponent, currentDir, targetItem, refresh }
             }
             setLinkPath(fullpath);
             const parent = getParentPath(fullpath);
-            if (uploadDir !== parent) setUploadDir(parent);
+            setUploadDir((prev) => (prev !== parent ? parent : prev));
         }
-    }, [linkName]);
+    }, [linkName, currentDir]);
 
     useEffect(() => {
         if (linkPath) {

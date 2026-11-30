@@ -97,7 +97,7 @@ function SuggestInput({ id, value, onChange, suggestions, placeholder = null, di
                 >
                     {filtered.map((s, i) => (
                         <li
-                            key={i}
+                            key={s.value}
                             className={`list-group-item list-group-item-action text-break ${
                                 i === highlight ? "active" : ""
                             }`}

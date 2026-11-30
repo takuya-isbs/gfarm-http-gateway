@@ -29,7 +29,7 @@ function ConflictResolutionModal({
         if (!visible) {
             hideModalComponent();
         }
-    }, [visible]);
+    }, [visible, hideModalComponent]);
 
     const handleResolve = () => {
         const filtered = incomingItems.filter((item) => {
@@ -154,9 +154,12 @@ function ConflictResolutionModal({
 
                 <ul className="list-group mt-2 shadow-sm">
                     {showItems.map(
-                        (item, i) =>
+                        (item) =>
                             item.is_conflicted && (
-                                <li key={i} className="list-group-item list-group-item-action">
+                                <li
+                                    key={item.destPath || item.path || item.name}
+                                    className="list-group-item list-group-item-action"
+                                >
                                     <div className="d-flex justify-content-between align-items-center mb-2">
                                         <div>
                                             {item.parent_is_conflicted || item.is_dir ? (

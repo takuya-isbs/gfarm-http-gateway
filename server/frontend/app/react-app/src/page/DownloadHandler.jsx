@@ -13,7 +13,7 @@ function DownloadHandler() {
         if (!loading && userInfo) {
             displayFile(gfarmPath, true);
         }
-    }, [loading]);
+    }, [loading, userInfo, gfarmPath]);
 
     if (loading) return <p>...</p>;
     if (!userInfo) return <LoginPage />;

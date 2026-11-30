@@ -16,7 +16,7 @@ function NewDirModal({ hideModalComponent, currentDir, refresh }) {
         if (!visible) {
             hideModalComponent();
         }
-    }, [visible]);
+    }, [visible, hideModalComponent]);
 
     const handleCreateDir = useCallback(() => {
         console.debug("handleCreateDir dirname", dirname);
@@ -51,7 +51,7 @@ function NewDirModal({ hideModalComponent, currentDir, refresh }) {
         };
         create();
         return true;
-    }, [dirname]);
+    }, [dirname, addNotification, currentDir, refresh]);
 
     return (
         <ModalWindow

@@ -1,29 +1,33 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import FileIcon from "@components/FileListView/FileIcon";
 import PropTypes from "prop-types";
 
 function MiniFileListView({ currentItems, selectedItems, setSelectedItems }) {
+    // Sort pre-selected items to the top once on mount so user clicks do not reorder rows.
+    const [initialSelectedPaths] = useState(
+        () => new Set(selectedItems.map((item) => item.path))
+    );
     const sortedItems = useMemo(() => {
         return [...currentItems].sort((a, b) => {
-            const aSelected = selectedItems.some((item) => item.path === a.path);
-            const bSelected = selectedItems.some((item) => item.path === b.path);
+            const aSelected = initialSelectedPaths.has(a.path);
+            const bSelected = initialSelectedPaths.has(b.path);
 
             if (aSelected && !bSelected) return -1;
             if (!aSelected && bSelected) return 1;
             return 0;
         });
-    }, [currentItems]);
+    }, [currentItems, initialSelectedPaths]);
 
     return (
         <div>
             <ul className="list-group small">
-                {sortedItems.map((item, i) => {
+                {sortedItems.map((item) => {
                     const isSelected = selectedItems.some(
                         (selectedItem) => selectedItem.path === item.path
                     );
                     return (
                         <li
-                            key={i}
+                            key={item.path}
                             className={`list-group-item list-group-item-action text-break ${isSelected ? "active" : ""}`}
                             onClick={() => {
                                 setSelectedItems((prev) =>

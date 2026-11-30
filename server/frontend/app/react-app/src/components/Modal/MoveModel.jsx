@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import ModalWindow from "@components/Modal/Modal";
 import SuggestInput from "@components/SuggestInput";
 import ConflictResolutionModal from "@components/Modal/ConflictResolutionModal";
@@ -36,7 +36,7 @@ function MoveModal({ hideModalComponent, currentDir, itemsToMove, clearItemsToMo
         if (itemsToMove.length < 1 && pendingItems.length < 1) {
             hideModalComponent();
         }
-    }, [itemsToMove, pendingItems]);
+    }, [itemsToMove, pendingItems, hideModalComponent]);
 
     useEffect(() => {
         if (listGetError) {
@@ -45,7 +45,7 @@ function MoveModal({ hideModalComponent, currentDir, itemsToMove, clearItemsToMo
             setLoadingText("Loading suggestions...");
             setLoading(false);
         }
-    }, [currentItems]);
+    }, [currentItems, listGetError]);
 
     useEffect(() => {
         if (targetPath.endsWith("/")) {
@@ -54,20 +54,26 @@ function MoveModal({ hideModalComponent, currentDir, itemsToMove, clearItemsToMo
         }
     }, [targetPath]);
 
-    const setError = (error) => {
-        console.debug("error", error);
-        addNotification(title, error, "error");
-    };
+    const setError = useCallback(
+        (error) => {
+            console.debug("error", error);
+            addNotification(title, error, "error");
+        },
+        [addNotification]
+    );
 
-    const handleMove = async (items) => {
-        showOverlay("Moving files... please wait");
-        await moveItems(items, setError);
-        hideOverlay();
-        setTargetPath("");
-        setPendingItems([]);
-        clearItemsToMove();
-        refresh();
-    };
+    const handleMove = useCallback(
+        async (items) => {
+            showOverlay("Moving files... please wait");
+            await moveItems(items, setError);
+            hideOverlay();
+            setTargetPath("");
+            setPendingItems([]);
+            clearItemsToMove();
+            refresh();
+        },
+        [showOverlay, setError, hideOverlay, clearItemsToMove, refresh]
+    );
 
     useEffect(() => {
         if (!loading && !listLoading && pendingConfirm) {
@@ -82,7 +88,7 @@ function MoveModal({ hideModalComponent, currentDir, itemsToMove, clearItemsToMo
             setPendingConfirm(false);
             handleMove(pendingItems);
         }
-    }, [loading, listLoading, pendingConfirm]);
+    }, [loading, listLoading, pendingConfirm, pendingItems, currentItems, handleMove]);
 
     const handleChange = (input) => {
         setTargetPath(input);
@@ -206,10 +212,10 @@ function MoveModal({ hideModalComponent, currentDir, itemsToMove, clearItemsToMo
                                 )}
                                 {currentItems.length > 0 &&
                                     suggestions.map(
-                                        (item, i) =>
+                                        (item) =>
                                             item.is_dir && (
                                                 <li
-                                                    key={i}
+                                                    key={item.path}
                                                     className="list-group-item list-group-item-action"
                                                     onClick={() =>
                                                         handleSelectSuggestion(item.path)

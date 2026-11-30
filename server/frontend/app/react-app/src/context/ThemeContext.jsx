@@ -1,15 +1,15 @@
-import React, { createContext, useState, useContext, useEffect } from "react";
+import React, { createContext, useState, use, useEffect } from "react";
 import PropTypes from "prop-types";
 
 const ThemeContext = createContext();
+const THEMES = ["light", "dark"];
 
 export function useTheme() {
-    return useContext(ThemeContext);
+    return use(ThemeContext);
 }
 
 export function ThemeProvider({ children }) {
     const [theme, setTheme] = useState("");
-    const themes = ["light", "dark"];
 
     useEffect(() => {
         const savedTheme = localStorage.getItem("theme");
@@ -22,7 +22,7 @@ export function ThemeProvider({ children }) {
     }, []);
 
     useEffect(() => {
-        if (themes.includes(theme)) {
+        if (THEMES.includes(theme)) {
             console.debug("useEffect", theme);
             localStorage.setItem("theme", theme);
             document.body.setAttribute("data-bs-theme", theme);

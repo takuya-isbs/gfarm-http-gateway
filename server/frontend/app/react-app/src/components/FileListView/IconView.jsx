@@ -325,9 +325,10 @@ function IconView({
                     {/* Fill empty columns for the last row so alignment stays consistent */}
                     {end === sortedItems.length &&
                         end - start < colCount &&
-                        Array.from({ length: colCount - (end - start) }).map((_, i) => (
-                            <div key={`__empty_${i}`} />
-                        ))}
+                        Array.from(
+                            { length: colCount - (end - start) },
+                            (_, i) => `__empty_${start + colCount}_${i}`
+                        ).map((emptyKey) => <div key={emptyKey} />)}
                 </div>
             </div>
         );

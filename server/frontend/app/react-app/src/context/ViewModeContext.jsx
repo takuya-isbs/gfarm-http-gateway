@@ -1,10 +1,10 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, use, useState, useEffect } from "react";
 import PropTypes from "prop-types";
 
 const ViewModeContext = createContext();
 
 export function useViewMode() {
-    return useContext(ViewModeContext);
+    return use(ViewModeContext);
 }
 
 export function ViewModeProvider({ children }) {

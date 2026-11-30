@@ -6,6 +6,19 @@ import { ErrorCodes, get_ui_error } from "@utils/error";
 import { useNotifications } from "@context/NotificationContext";
 import PropTypes from "prop-types";
 
+const aclEntryKeyMap = new WeakMap();
+let nextAclEntryKey = 0;
+
+function getAclEntryKey(entry) {
+    let key = aclEntryKeyMap.get(entry);
+    if (!key) {
+        nextAclEntryKey += 1;
+        key = `acinfo-${nextAclEntryKey}`;
+        aclEntryKeyMap.set(entry, key);
+    }
+    return key;
+}
+
 function ACLTab({ item, active, aclData, refreshAcl, refreshAttr }) {
     const title = "ACL";
     const { addNotification } = useNotifications();
@@ -104,7 +117,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr }) {
             <div className="d-flex flex-column mt-4" style={{ maxHeight: "70vh" }}>
                 <div className="flex-grow-1 overflow-auto pe-1" style={{ minHeight: 0 }}>
                     {entries.map((entry, i) => (
-                        <div key={`acinfo-${i}`} className="border rounded p-2 mb-2">
+                        <div key={getAclEntryKey(entry)} className="border rounded p-2 mb-2">
                             {!entry.base && (
                                 <div className="text-end">
                                     <button

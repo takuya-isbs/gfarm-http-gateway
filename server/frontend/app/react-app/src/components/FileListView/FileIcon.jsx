@@ -17,7 +17,7 @@ function FileIcon({ filename, is_dir, is_sym, size, onClick, onDoubleClick }) {
         return () => {
             active = false;
         };
-    }, []);
+    }, [extension, is_dir, is_sym]);
 
     return (
         <i

@@ -1,10 +1,10 @@
-import React, { createContext, useState, useContext, useRef, useCallback, useEffect } from "react";
+import React, { createContext, useState, use, useRef, useCallback, useEffect } from "react";
 import PropTypes from "prop-types";
 
 const NotificationContext = createContext();
 
 export function useNotifications() {
-    return useContext(NotificationContext);
+    return use(NotificationContext);
 }
 
 export function NotificationProvider({ children }) {
@@ -45,9 +45,10 @@ export function NotificationProvider({ children }) {
     );
 
     useEffect(() => {
+        const timeouts = timeoutsRef.current;
         return () => {
-            timeoutsRef.current.forEach((timeoutId) => clearTimeout(timeoutId));
-            timeoutsRef.current.clear();
+            timeouts.forEach((timeoutId) => clearTimeout(timeoutId));
+            timeouts.clear();
         };
     }, []);
 

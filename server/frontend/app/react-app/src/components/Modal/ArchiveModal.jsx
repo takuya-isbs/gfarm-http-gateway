@@ -24,11 +24,15 @@ function ArchiveModal({
     const [visible, setVisible] = useState(true);
     const [activeTab, setActiveTab] = useState("archive");
     const [compressMode, setCompressMode] = useState("create");
-    const [suggestDir, setSuggestDir] = useState("");
-    const [destDir, setDestDir] = useState("");
+    const [suggestDir, setSuggestDir] = useState(currentDir);
+    const [destDir, setDestDir] = useState(() =>
+        selectedItems.length > 0
+            ? currentDir.replace(/\/$/, "") + "/" + selectedItems[0]?.name + ".gfptar"
+            : ""
+    );
     const { currentItems } = useFileList(suggestDir, showHidden);
     const [error, setError] = useState(null);
-    const [targetDir, setTargetDir] = useState("");
+    const [targetDir, setTargetDir] = useState(currentDir);
     const [targetItems, setTargetItems] = useState(selectedItems);
     const [options, setOptions] = useState("");
     const [indirList, setIndirList] = useState([]);
@@ -37,18 +41,10 @@ function ArchiveModal({
     const { addNotification } = useNotifications();
 
     useEffect(() => {
-        if (selectedItems.length > 0) {
-            setDestDir(currentDir.replace(/\/$/, "") + "/" + selectedItems[0]?.name + ".gfptar");
-        }
-        setSuggestDir(currentDir);
-        setTargetDir(currentDir);
-    }, []);
-
-    useEffect(() => {
         if (!visible) {
             hideModalComponent();
         }
-    }, [visible]);
+    }, [visible, hideModalComponent]);
 
     useEffect(() => {
         setTargetItems(selectedItems);
@@ -63,10 +59,10 @@ function ArchiveModal({
         } else {
             setError(null);
         }
-        if (suggestDir !== destDir && destDir.endsWith("/")) {
-            setSuggestDir(destDir);
+        if (destDir.endsWith("/")) {
+            setSuggestDir((prev) => (prev !== destDir ? destDir : prev));
         }
-    }, [destDir, suggestions]);
+    }, [activeTab, compressMode, currentItems, destDir]);
 
     const handleChange = (input) => {
         setDestDir(input);

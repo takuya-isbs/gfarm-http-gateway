@@ -16,7 +16,7 @@ function RenameModal({ hideModalComponent, renameItem, refresh }) {
         if (!visible) {
             hideModalComponent();
         }
-    }, [visible]);
+    }, [visible, hideModalComponent]);
 
     const setError = (error) => {
         console.debug("error", error);

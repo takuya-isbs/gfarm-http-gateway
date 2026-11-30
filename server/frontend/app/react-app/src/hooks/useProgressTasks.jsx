@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { upload, checkPermission } from "@utils/upload";
 import download from "@utils/download";
 import copyFile from "@utils/copy";
@@ -20,9 +20,9 @@ function useProgressTasks(refreshItems, addNotification) {
     const isDownloadingRef = useRef(false);
     const { parallelLimit } = useUploadParallelLimit();
 
-    const removeDoneTasks = () => {
+    const removeDoneTasks = useCallback(() => {
         setTasks((prev) => prev.filter((t) => !t.done || t.status === "error"));
-    };
+    }, []);
 
     const removeTasks = (taskId) => {
         setTasks((prev) => prev.filter((t) => t.taskId !== taskId));
@@ -288,12 +288,15 @@ function useProgressTasks(refreshItems, addNotification) {
         setDownloading(true);
     };
 
-    const setError = (title, error) => {
-        console.debug("error", error);
-        addNotification(title, error, "error");
-    };
+    const setError = useCallback(
+        (title, error) => {
+            console.debug("error", error);
+            addNotification(title, error, "error");
+        },
+        [addNotification]
+    );
 
-    const handleDownload = async () => {
+    const handleDownload = useCallback(async () => {
         if (isDownloadingRef.current) {
             console.debug("handleDownload is already running");
             return;
@@ -307,14 +310,14 @@ function useProgressTasks(refreshItems, addNotification) {
             isDownloadingRef.current = false;
         };
         await worker();
-    };
+    }, [setError]);
 
     useEffect(() => {
         if (downloading) {
             setDownloading(false);
             handleDownload();
         }
-    }, [downloading]);
+    }, [downloading, handleDownload]);
 
     const setItemToCopy = async (item, existingNames) => {
         removeDoneTasks();

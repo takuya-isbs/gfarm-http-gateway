@@ -1,5 +1,5 @@
 // OverlayContext.jsx
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, use, useState, useCallback } from "react";
 import PropTypes from "prop-types";
 
 const OverlayContext = createContext(null);
@@ -42,5 +42,5 @@ OverlayProvider.propTypes = {
 };
 
 export function useOverlay() {
-    return useContext(OverlayContext);
+    return use(OverlayContext);
 }
