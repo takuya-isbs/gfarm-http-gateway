@@ -30,6 +30,7 @@ req_headers_basic_auth = {"Authorization": "Basic " + userpass_b64_str}
 req_headers_anon_auth: dict[str, str] = {}
 
 
+# ID: API-CORE-001
 def test_openapi_documents_streaming_response_content_types() -> None:
     openapi = client.get("/openapi.json").json()
 
@@ -42,6 +43,7 @@ def test_openapi_documents_streaming_response_content_types() -> None:
     assert set(file_content) == {"*/*"}
 
 
+# ID: API-CORE-002
 @pytest.mark.parametrize(
     "value, expected",
     [(True, True), (False, False), ("yes", True), ("on", True),
@@ -51,6 +53,7 @@ def test_str2bool(value: Any, expected: Any) -> None:
     assert gfarm_http_gateway.str2bool(value) is expected
 
 
+# ID: API-CORE-003
 @pytest.mark.parametrize(
     "value, expected",
     [("a,b", ["a", "b"]), ("", [""])],
@@ -59,6 +62,7 @@ def test_str2list(value: Any, expected: Any) -> None:
     assert gfarm_http_gateway.str2list(value) == expected
 
 
+# ID: API-CORE-004
 @pytest.mark.parametrize(
     "value, expected",
     [(None, None), ("", None), ("none", None), ("value", "value"),
@@ -68,6 +72,7 @@ def test_str2none(value: Any, expected: Any) -> None:
     assert gfarm_http_gateway.str2none(value) == expected
 
 
+# ID: API-CORE-005
 def test_raise_gfarm_http_error_maps_exception_status() -> None:
     with pytest.raises(HTTPException) as caught:
         gfarm_http_gateway.raise_gfarm_http_error(
@@ -83,6 +88,7 @@ def test_raise_gfarm_http_error_maps_exception_status() -> None:
     }
 
 
+# ID: API-CORE-006
 def test_load_config_from_file_filters_and_unquotes(tmp_path: Any) -> None:
     config_file = tmp_path / "gateway.conf"
     config_file.write_text(
@@ -100,6 +106,7 @@ def test_load_config_from_file_filters_and_unquotes(tmp_path: Any) -> None:
     }
 
 
+# ID: API-CORE-007
 def test_load_config_from_env_filters_keys(monkeypatch: Any) -> None:
     monkeypatch.setattr(
         os,
@@ -119,6 +126,7 @@ def test_load_config_from_env_filters_keys(monkeypatch: Any) -> None:
     }
 
 
+# ID: API-CORE-008
 def test_manage_tempfiles_creates_private_directories(
     tmp_path: Any, monkeypatch: Any
 ) -> None:
@@ -136,6 +144,7 @@ def test_manage_tempfiles_creates_private_directories(
         assert (path.stat().st_mode & 0o777) == 0o700
 
 
+# ID: API-CORE-009
 @pytest.mark.parametrize(
     "st_uid, st_mode, message",
     [
@@ -157,6 +166,7 @@ def test_check_tempdir_mode_rejects_insecure_directory(
         gfarm_http_gateway.check_tempdir_mode()
 
 
+# ID: API-CORE-010
 @pytest.mark.parametrize(
     "error, exception",
     [
@@ -174,6 +184,7 @@ def test_classify_gfarm_error(error: Any, exception: Any) -> None:
     assert isinstance(result, exception)
 
 
+# ID: API-AUTH-001
 @pytest.mark.asyncio
 async def test_login_oidc_username_is_used_by_set_env(monkeypatch: Any) -> None:
     request = Mock()
@@ -544,6 +555,7 @@ expect_gfwhoami = (expect_gfwhoami_stdout.encode(), b"error", 0)
 expect_gfwhoami_error = (None, b"error", 1)
 
 
+# ID: API-AUTH-002
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_oidc_auth(mock_claims: Any, mock_exec: Any) -> None:
@@ -555,6 +567,7 @@ async def test_whoami_oidc_auth(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-003
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_basic_auth(mock_claims: Any, mock_exec: Any) -> None:
@@ -566,6 +579,7 @@ async def test_whoami_basic_auth(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-004
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_anon_auth_enabled(
@@ -580,6 +594,7 @@ async def test_whoami_anon_auth_enabled(
     assert response.text == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-005
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_anon_auth_disabled(mock_claims: Any, mock_exec: Any) -> None:
@@ -588,6 +603,7 @@ async def test_whoami_anon_auth_disabled(mock_claims: Any, mock_exec: Any) -> No
     assert response.status_code == 401
 
 
+# ID: API-AUTH-006
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_oidc_session(
@@ -601,6 +617,7 @@ async def test_whoami_oidc_session(
     assert response.text == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-007
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_basic_session(mock_claims: Any, mock_access_token_none: Any,
@@ -613,6 +630,7 @@ async def test_whoami_basic_session(mock_claims: Any, mock_access_token_none: An
     assert response.text == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-008
 def test_debug_page_api_actions(monkeypatch: Any) -> None:
     monkeypatch.setattr(
         gfarm_http_gateway,
@@ -681,6 +699,7 @@ expect_gfls_stdout = "test gfls stdout"
 expect_gfls = ((expect_gfls_stdout).encode(), b"error", 0)
 
 
+# ID: API-LIST-001
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls], indirect=True)
 async def test_dir_list(
@@ -696,6 +715,7 @@ async def test_dir_list(
     assert any(expect_gfls_stdout in line for line in lines)
 
 
+# ID: API-LIST-002
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls], indirect=True)
 async def test_dir_list_a(
@@ -712,6 +732,7 @@ async def test_dir_list_a(
     assert any(expect_gfls_stdout in line for line in lines)
 
 
+# ID: API-LIST-003
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls], indirect=True)
 async def test_dir_list_l(
@@ -726,6 +747,7 @@ async def test_dir_list_l(
     assert any(expect_gfls_stdout in line for line in lines)
 
 
+# ID: API-LIST-004
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls], indirect=True)
 async def test_dir_list_R(
@@ -740,6 +762,7 @@ async def test_dir_list_R(
     assert response.text == ""
 
 
+# ID: API-LIST-005
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls], indirect=True)
 async def test_dir_list_e(
@@ -779,6 +802,7 @@ expect_gfls_json_stdout = {
 }
 
 
+# ID: API-LIST-006
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [gfls_success_param], indirect=True)
 async def test_dir_list_json(mock_claims: Any, mock_get_file_info_not_file: Any,
@@ -797,6 +821,7 @@ expect_gfls_err_msg = "test gfls (error)"
 expect_gfls_err = ((expect_gfls_err_msg + "\n").encode(), b"error", 1)
 
 
+# ID: API-LIST-007
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls_err], indirect=True)
 async def test_dir_list_err(mock_claims: Any, mock_get_file_info_not_file: Any,
@@ -811,6 +836,7 @@ async def test_dir_list_err(mock_claims: Any, mock_get_file_info_not_file: Any,
     assert any(expect_gfls_err_msg in line for line in lines)
 
 
+# ID: API-LIST-008
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls_err], indirect=True)
 async def test_dir_list_ign_err(mock_claims: Any, mock_get_file_info_not_file: Any,
@@ -829,6 +855,7 @@ no_stdout = ""
 expect_no_stdout = (no_stdout.encode(), b"", 0)
 
 
+# ID: API-FILE-001
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_dir_create(mock_claims: Any, mock_exec: Any) -> None:
@@ -839,6 +866,7 @@ async def test_dir_create(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == no_stdout
 
 
+# ID: API-FILE-002
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_dir_remove(mock_claims: Any, mock_exec: Any) -> None:
@@ -854,6 +882,7 @@ expect_gfexport = (gfexport_stdout, b"", 0)
 expect_gfstat = (gfstat_file_stdout.encode(), b"", 0)
 
 
+# ID: API-FILE-003
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "path, expected_content_type",
@@ -877,6 +906,7 @@ async def test_file_export(
     assert response.content == gfexport_stdout
 
 
+# ID: API-FILE-004
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfmv", [expect_no_stdout], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
@@ -907,6 +937,7 @@ def repeat_str(text: Any, length: Any) -> Any:
     return repeated_string[:length]
 
 
+# ID: API-FILE-005
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfrm", [expect_no_stdout], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfreg_err], indirect=True)
@@ -937,6 +968,7 @@ async def test_file_import_err(
     assert kwargs["force"] is True
 
 
+# ID: API-FILE-006
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_file_remove(mock_claims: Any, mock_exec: Any) -> None:
@@ -947,6 +979,7 @@ async def test_file_remove(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == no_stdout
 
 
+# ID: API-FILE-007
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_file_remove_with_args(mock_claims: Any, mock_exec: Any) -> None:
@@ -958,6 +991,7 @@ async def test_file_remove_with_args(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == no_stdout
 
 
+# ID: API-FILE-008
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_move_rename(mock_claims: Any, mock_exec: Any) -> None:
@@ -979,6 +1013,7 @@ async def test_move_rename(mock_claims: Any, mock_exec: Any) -> None:
 expect_gfstat = (gfstat_dir_stdout.encode(), b"", 0)
 
 
+# ID: API-FILE-009
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [(expect_gfstat)], indirect=True)
 async def test_get_attr(mock_claims: Any, mock_exec: Any) -> None:
@@ -990,6 +1025,7 @@ async def test_get_attr(mock_claims: Any, mock_exec: Any) -> None:
     assert response.json() == parsed_stat
 
 
+# ID: API-FILE-010
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_change_attr(mock_claims: Any, mock_exec: Any) -> None:
@@ -1010,6 +1046,7 @@ expect_gfuser_stdout = "testuser:testuser:/home:test"
 expect_gfuser = (expect_gfuser_stdout.encode(), b"error", 0)
 
 
+# ID: API-AUTH-009
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami", [expect_gfwhoami], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
@@ -1023,6 +1060,7 @@ async def test_user_info_with_access_token(
     assert json["username"] == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-010
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami", [expect_gfwhoami], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
@@ -1036,6 +1074,7 @@ async def test_user_info_with_password(
     assert json["username"] == expect_gfwhoami_stdout
 
 
+# ID: API-AUTH-011
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami",
                          [expect_gfwhoami_error], indirect=True)
@@ -1101,6 +1140,7 @@ async def zip_export_check(paths: Any, expect_names: Any, expect_contents: Any) 
                          [gfls_success_param1], indirect=True)
 @pytest.mark.parametrize("mock_gfexport", [(b"", 0)], indirect=True)
 # @pytest.mark.parametrize("mock_exec", [expect_gfexport], indirect=True)
+# ID: API-ARCH-001
 async def test_zip_export_file_and_directory(
         mock_claims: Any,
         mock_get_file_info_not_file: Any,
@@ -1140,6 +1180,7 @@ expect_gfls_stdout_data2 = (
 gfls_success_param2 = (expect_gfls_stdout_data2, b"", 0)
 
 
+# ID: API-ARCH-002
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfls",
                          [gfls_success_param2], indirect=True)
@@ -1169,6 +1210,7 @@ expect_gfls_stdout_data3 = (
 gfls_success_param3 = (expect_gfls_stdout_data3, b"", 0)
 
 
+# ID: API-ARCH-003
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfls",
                          [gfls_success_param3], indirect=True)
@@ -1191,6 +1233,7 @@ async def test_zip_export_file(
     )
 
 
+# ID: API-ARCH-004
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfls",
                          [gfls_success_param], indirect=True)
@@ -1215,6 +1258,7 @@ expect_gfls_stdout_data4 = (
 gfls_error_param = (expect_gfls_stdout_data4, b"", 1)
 
 
+# ID: API-ARCH-005
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfls",
                          [gfls_error_param], indirect=True)
@@ -1247,6 +1291,7 @@ async def test_zip_export_gfls_error(
         assert expected_filename not in namelist
 
 
+# ID: API-ARCH-006
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfls",
                          [gfls_success_param3], indirect=True)
@@ -1318,6 +1363,7 @@ parsed_acl = {
 }
 
 
+# ID: API-ACL-001
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [(expect_gfgetfacl)], indirect=True)
 async def test_get_acl(mock_claims: Any, mock_exec: Any) -> None:
@@ -1329,6 +1375,7 @@ async def test_get_acl(mock_claims: Any, mock_exec: Any) -> None:
     assert response.json() == parsed_acl
 
 
+# ID: API-ACL-002
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_setfacl", [expect_no_stdout], indirect=True)
 async def test_set_acl(mock_claims: Any, mock_setfacl: Any) -> None:
@@ -1341,6 +1388,7 @@ async def test_set_acl(mock_claims: Any, mock_setfacl: Any) -> None:
     assert response.text == no_stdout
 
 
+# ID: API-ACL-003
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
 async def test_get_users(mock_claims: Any, mock_exec: Any) -> None:
@@ -1360,6 +1408,7 @@ parsed_userlist = [{
 }]
 
 
+# ID: API-ACL-004
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
 async def test_get_users_with_long_format(mock_claims: Any, mock_exec: Any) -> None:
@@ -1376,6 +1425,7 @@ expect_gfgroup = (expect_gfgroup_stdout.encode(), b"error", 0)
 parsed_grouplist = [{'group': 'testgroup', 'menbers': 'testuser'}]
 
 
+# ID: API-ACL-005
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfgroup], indirect=True)
 async def test_get_groups(mock_claims: Any, mock_exec: Any) -> None:
@@ -1387,6 +1437,7 @@ async def test_get_groups(mock_claims: Any, mock_exec: Any) -> None:
     assert response.json()["list"] == [expect_gfgroup_stdout]
 
 
+# ID: API-ACL-006
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfgroup], indirect=True)
 async def test_get_group_with_long_format(mock_claims: Any, mock_exec: Any) -> None:
@@ -1398,6 +1449,7 @@ async def test_get_group_with_long_format(mock_claims: Any, mock_exec: Any) -> N
     assert response.json()["list"] == parsed_grouplist
 
 
+# ID: API-FILE-011
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_create_symlink(mock_claims: Any, mock_exec: Any) -> None:
@@ -1422,6 +1474,7 @@ expect_gfls_stdout_owndata = (
 gfls_success_param_own = (expect_gfls_stdout_owndata, b"", 0)
 
 
+# ID: API-FILE-012
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [(expect_gfstat)], indirect=True)
 @pytest.mark.parametrize("mock_gfls",
@@ -1435,6 +1488,7 @@ async def test_get_symlink(mock_claims: Any, mock_exec: Any, mock_gfls: Any) -> 
     assert response.json() == expect_gfls_json_stdout
 
 
+# ID: API-FILE-013
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfexport", [(b"", 0)], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
@@ -1461,6 +1515,7 @@ async def test_file_copy(
     assert any('"done": true' in line.lower() for line in lines)
 
 
+# ID: API-ARCH-007
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfptar", [(b"creating...\n", b"", 0)],
                          indirect=True)
@@ -1488,6 +1543,7 @@ async def test_gfptar_create(
     assert any("creating..." in line for line in lines)
 
 
+# ID: API-ARCH-008
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfptar", [(b"updating...\n", b"", 0)],
                          indirect=True)
@@ -1515,6 +1571,7 @@ async def test_gfptar_update(
     assert any("updating..." in line for line in lines)
 
 
+# ID: API-ARCH-009
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfptar", [(b"appending...\n", b"", 0)],
                          indirect=True)
@@ -1542,6 +1599,7 @@ async def test_gfptar_append(
     assert any("appending..." in line for line in lines)
 
 
+# ID: API-ARCH-010
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfptar", [(b"", b"error!", 0)],
                          indirect=True)

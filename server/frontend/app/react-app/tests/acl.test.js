@@ -51,6 +51,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-PERM-006
 test("Should display all ACL entries for a file", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -68,6 +69,7 @@ test("Should display all ACL entries for a file", async ({ page }) => {
     }
 });
 
+// ID: WEB-PERM-007
 test("Should display default checkbox options for a directory ACL", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
 
@@ -82,6 +84,7 @@ test("Should display default checkbox options for a directory ACL", async ({ pag
     }
 });
 
+// ID: WEB-PERM-008
 test("Should add a new ACL entry and show user suggestions", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -141,6 +144,7 @@ test("Should add a new ACL entry and show user suggestions", async ({ page }) =>
     });
 });
 
+// ID: WEB-PERM-009
 test("Should add a new default ACL entry for a directory", async ({ page }) => {
     const currentDirectory = "/";
     const targetDir = "documents";
@@ -194,6 +198,7 @@ test("Should add a new default ACL entry for a directory", async ({ page }) => {
     });
 });
 
+// ID: WEB-PERM-010
 test("Should remove the selected ACL entry from the list and submit updated ACL", async ({
     page,
 }) => {
@@ -239,6 +244,7 @@ test("Should remove the selected ACL entry from the list and submit updated ACL"
     expect(calls[0].json.acl.some((item) => item.acl_name === removedName)).toBe(false);
 });
 
+// ID: WEB-PERM-011
 test("Should display error notification when ACL update fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";

@@ -8,6 +8,7 @@ def make_client() -> RedisClient:
     return RedisClient("redis", 6379, 0, lock_prefix="TEST-")
 
 
+# ID: API-INFRA-001
 @pytest.mark.asyncio
 async def test_connect_reuses_client_and_close_resets_it() -> None:
     client = make_client()
@@ -24,6 +25,7 @@ async def test_connect_reuses_client_and_close_resets_it() -> None:
         _ = client.client
 
 
+# ID: API-INFRA-002
 @pytest.mark.asyncio
 async def test_redis_operations_delegate_to_client() -> None:
     client = make_client()
@@ -41,6 +43,7 @@ async def test_redis_operations_delegate_to_client() -> None:
     assert await client.ping() is True
 
 
+# ID: API-INFRA-003
 @pytest.mark.asyncio
 async def test_acquire_lock_succeeds_after_retry() -> None:
     client = make_client()
@@ -55,6 +58,7 @@ async def test_acquire_lock_succeeds_after_retry() -> None:
     assert client._client.set.await_count == 2
 
 
+# ID: API-INFRA-004
 @pytest.mark.asyncio
 async def test_acquire_lock_returns_failure_after_retries() -> None:
     client = make_client()
@@ -70,6 +74,7 @@ async def test_acquire_lock_returns_failure_after_retries() -> None:
     client.logger.warning.assert_called_once()
 
 
+# ID: API-INFRA-005
 @pytest.mark.asyncio
 async def test_release_lock_returns_eval_result() -> None:
     client = make_client()

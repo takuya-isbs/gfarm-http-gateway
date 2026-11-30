@@ -6,6 +6,7 @@ const password = process.env.GFARM_HTTP_TEST_PASSWORD;
 const passphraseFile = process.env.GFARM_HTTP_JWT_PASSPHRASE_FILE;
 const jwtServerURL = process.env.JWT_SERVER_URL;
 
+// ID: E2E-AUTH-001
 test("obtain a JWT passphrase from the docker/dist JWT Server", async ({ page }) => {
     expect(username).toBeTruthy();
     expect(password).toBeTruthy();

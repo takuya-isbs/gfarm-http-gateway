@@ -144,6 +144,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-AUTH-001
 test("Should display the login title on the login page without error banner", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
@@ -152,6 +153,7 @@ test("Should display the login title on the login page without error banner", as
     await expect(page.locator("#error")).toBeHidden();
 });
 
+// ID: WEB-AUTH-002
 test("Should display error banner on login page when login error is present", async ({
     browser,
 }) => {
@@ -175,6 +177,7 @@ test("Should display error banner on login page when login error is present", as
     }
 });
 
+// ID: WEB-AUTH-003
 test("Should display the login button for OIDC", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
@@ -182,6 +185,7 @@ test("Should display the login button for OIDC", async ({ page }) => {
     await expect(page.locator("#oidc-btn")).toBeVisible();
 });
 
+// ID: WEB-AUTH-004
 test("Should submit a selected Gfarm group user for OIDC login", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
@@ -194,6 +198,7 @@ test("Should submit a selected Gfarm group user for OIDC login", async ({ page }
     expect((await loginRequest).url()).toContain("username=groupuser1");
 });
 
+// ID: WEB-AUTH-005
 test("Should log in via OIDC and show the file list", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
@@ -203,6 +208,7 @@ test("Should log in via OIDC and show the file list", async ({ page }) => {
     await isVisible(page, expectedFilename);
 });
 
+// ID: WEB-AUTH-006
 test("Should log out and redirect to the login screen", async ({ browser }) => {
     const context = await browser.newContext();
     try {
@@ -225,6 +231,7 @@ test("Should log out and redirect to the login screen", async ({ browser }) => {
 
 // A2HS Test
 
+// ID: WEB-AUTH-007
 test("[Android] Should trigger install prompt when A2HS button is clicked", async ({
     browserName,
     browser,
@@ -268,6 +275,7 @@ test("[Android] Should trigger install prompt when A2HS button is clicked", asyn
     }
 });
 
+// ID: WEB-AUTH-008
 test("[iOS] Should show instructions modal when A2HS button is clicked", async ({ browser }) => {
     const context = await browser.newContext({
         userAgent:
@@ -295,6 +303,7 @@ test("[iOS] Should show instructions modal when A2HS button is clicked", async (
     }
 });
 
+// ID: WEB-AUTH-009
 test("[Desktop] Should hide A2HS button", async ({ page, isMobile }) => {
     test.skip(isMobile, "Desktop-only A2HS test");
     await page.goto(FRONTEND_URL);

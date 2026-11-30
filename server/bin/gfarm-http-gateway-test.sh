@@ -15,5 +15,6 @@ export GFARM_HTTP_DEBUG=yes
 export PYTHONPATH="$API_DIR"
 export GFARM_HTTP_TOKEN_VERIFY=no
 
+# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 #$PYTEST "$@" "${API_DIR}/test/test_gfarm_http_gateway.py"
 $PYTEST "$@"

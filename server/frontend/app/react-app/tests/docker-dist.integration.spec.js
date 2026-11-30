@@ -9,6 +9,7 @@ const clientUploadedFilename = process.env.GFARM_HTTP_CLIENT_UPLOADED_FILENAME;
 const webUploadedFilename = process.env.GFARM_HTTP_WEB_UPLOADED_FILENAME;
 const uploadFile = process.env.GFARM_HTTP_TEST_UPLOAD_FILE;
 
+// ID: E2E-AUTH-002
 test("real Keycloak login and Gfarm file sharing with gfarm-http", async ({ page }) => {
     for (const [name, value] of Object.entries({
         gatewayURL,

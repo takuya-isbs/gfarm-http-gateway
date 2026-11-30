@@ -93,6 +93,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-LIST-001
 test("Should display the file list when accessing an existing path", async ({ page }) => {
     const targetPath = "/";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
@@ -138,6 +139,7 @@ test("Should display the file list when accessing an existing path", async ({ pa
     }
 });
 
+// ID: WEB-LIST-002
 test("Should display files in icon view", async ({ page }) => {
     const targetPath = "/";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
@@ -156,6 +158,7 @@ test("Should display files in icon view", async ({ page }) => {
     await expect(page.getByText(expectedChildren[0].name)).toBeVisible();
 });
 
+// ID: WEB-LIST-003
 test("Should show an error message when accessing a nonexistent path", async ({ page }) => {
     const nonexistentPath = "/nonexistent-directory-12345";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${nonexistentPath}`);
@@ -169,6 +172,7 @@ test("Should show an error message when accessing a nonexistent path", async ({ 
     await expect(homeLink).toHaveAttribute("href", `#${ROUTE_STORAGE}/documents`);
 });
 
+// ID: WEB-LIST-004
 test("Should display a long file list correctly", async ({ page }) => {
     const numberOfFiles = 1000;
 
@@ -211,6 +215,7 @@ test("Should display a long file list correctly", async ({ page }) => {
     await expect(lastRow).toBeInViewport();
 });
 
+// ID: WEB-LIST-005
 test("Should scroll to a deeply virtualized row", async ({ page }) => {
     test.setTimeout(35_000);
 
@@ -244,6 +249,7 @@ test("Should scroll to a deeply virtualized row", async ({ page }) => {
     await expect(targetRow).toBeVisible();
 });
 
+// ID: WEB-LIST-006
 test("Should rename an off-screen virtualized row and refresh the list", async ({ page }) => {
     test.setTimeout(25_000);
 
@@ -318,6 +324,7 @@ test("Should rename an off-screen virtualized row and refresh the list", async (
     await expect(renamedRow).toBeVisible();
 });
 
+// ID: WEB-LIST-007
 test("Should sort files by name (ascending and descending)", async ({ page }) => {
     const targetPath = "/";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
@@ -348,6 +355,7 @@ test("Should sort files by name (ascending and descending)", async ({ page }) =>
     }
 });
 
+// ID: WEB-LIST-008
 test("Should sort files by size (ascending and descending)", async ({ page }) => {
     const targetPath = "/";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
@@ -379,6 +387,7 @@ test("Should sort files by size (ascending and descending)", async ({ page }) =>
     }
 });
 
+// ID: WEB-LIST-009
 test("Should sort files by updated date (ascending and descending)", async ({ page }) => {
     const targetPath = "/";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
@@ -410,6 +419,7 @@ test("Should sort files by updated date (ascending and descending)", async ({ pa
     }
 });
 
+// ID: WEB-LIST-010
 test("Should filter files by extension (.txt)", async ({ page }) => {
     const targetPath = "/documents";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
@@ -461,6 +471,7 @@ test("Should filter files by extension (.txt)", async ({ page }) => {
     }
 });
 
+// ID: WEB-LIST-011
 test("Should filter folders alone and together with a file extension", async ({ page }) => {
     const targetPath = "/documents";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
@@ -499,6 +510,7 @@ test("Should filter folders alone and together with a file extension", async ({ 
     }
 });
 
+// ID: WEB-LIST-012
 test("Should leave a visible gap between file type checkboxes and labels", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
 
@@ -546,6 +558,7 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
         ],
     };
 
+    // ID: WEB-LIST-013
     test("Should filter files by modified date using all available options", async ({ page }) => {
         await freezeTime(page, "2025-06-15T12:00:00Z");
         await mockCustomDirList(page, (requestedPath) =>
@@ -610,6 +623,7 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
     });
 });
 
+// ID: WEB-LIST-014
 test("Should display the current directory path in breadcrumb navigation", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
 
@@ -653,6 +667,7 @@ test("Should display the current directory path in breadcrumb navigation", async
     await isVisible(page, "report.docx");
 });
 
+// ID: WEB-LIST-015
 test("Should open a file in a new tab when double-clicked", async ({ page, context }) => {
     const currentDirectory = "/documents";
     const testFileName = "report.docx";
@@ -674,6 +689,7 @@ test("Should open a file in a new tab when double-clicked", async ({ page, conte
     await newPage.close();
 });
 
+// ID: WEB-LIST-016
 test("Should navigate into a directory when double-clicked", async ({ page }) => {
     const currentDirectory = "/documents";
     const testDirectoryName = "presentations";
@@ -699,6 +715,7 @@ test("Should navigate into a directory when double-clicked", async ({ page }) =>
     ).toBeVisible();
 });
 
+// ID: WEB-LIST-017
 test("Should resolve symbolic links to files, directories, and report broken links", async ({
     page,
     context,
@@ -729,6 +746,7 @@ test("Should resolve symbolic links to files, directories, and report broken lin
     await expect(errorNotification).toContainText("404");
 });
 
+// ID: WEB-LIST-018
 test("Should navigate back and forward between directories and render list contents", async ({
     page,
 }) => {
@@ -752,6 +770,7 @@ test("Should navigate back and forward between directories and render list conte
     await isVisible(page, "q1_review.pptx");
 });
 
+// ID: WEB-LIST-019
 test("Should select all items via header checkbox and keyboard shortcuts", async ({ page }) => {
     const targetPath = "/documents";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
@@ -794,6 +813,7 @@ test("Should select all items via header checkbox and keyboard shortcuts", async
     await page.getByTestId("delete-modal").getByTestId("modal-button-cancel").click();
 });
 
+// ID: WEB-LIST-020
 test("Should automatically redirect to the home directory when accessing the root URL", async ({
     page,
 }) => {

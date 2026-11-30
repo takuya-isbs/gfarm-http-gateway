@@ -46,15 +46,18 @@ compose-up-python3.15-nobuild:
 pull:
 	$(COMPOSE) pull --ignore-buildable --ignore-pull-failures --quiet
 
+# Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*
 test-e2e:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh"
 
+# Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*
 test-e2e-matrix:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh"
 
 list-webui-cases:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh" --list-webui-cases
 
+# Test IDs: E2E-AUTH-*, E2E-WEB-* (selected via GFARM_HTTP_WEBUI_CASE)
 test-webui:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh" --webui-case
 

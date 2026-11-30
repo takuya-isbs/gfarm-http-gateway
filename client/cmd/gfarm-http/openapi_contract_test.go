@@ -26,6 +26,7 @@ type openAPIOperation struct {
 	RequestBody map[string]any   `json:"requestBody"`
 }
 
+// ID: CLI-SPEC-001
 func TestAPIRequestsMatchServerOpenAPI(t *testing.T) {
 	specJSON := os.Getenv("GFARM_HTTP_OPENAPI_JSON")
 	if specJSON == "" {

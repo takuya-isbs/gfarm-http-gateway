@@ -37,6 +37,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-FILE-020
 test("Should copy a file and display progress until completion", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";
@@ -69,6 +70,7 @@ test("Should copy a file and display progress until completion", async ({ page }
     await expect(progressViewHeader).not.toBeVisible();
 });
 
+// ID: WEB-FILE-021
 test("Should cancel an ongoing copy operation and show cancellation message", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";
@@ -119,6 +121,7 @@ test("Should cancel an ongoing copy operation and show cancellation message", as
     await page.unrouteAll({ behavior: "ignoreErrors" });
 });
 
+// ID: WEB-FILE-022
 test("Should show error status when copy fails with HTTP error", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";
@@ -145,6 +148,7 @@ test("Should show error status when copy fails with HTTP error", async ({ page }
     await expect(taskCard.locator('[data-testid="task-message-0"]')).toContainText("copy error");
 });
 
+// ID: WEB-FILE-023
 test("Should show error status when copy stream emits an error payload", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";
@@ -169,6 +173,7 @@ test("Should show error status when copy stream emits an error payload", async (
     );
 });
 
+// ID: WEB-FILE-024
 test("Should display warning message from copy stream before completion", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";

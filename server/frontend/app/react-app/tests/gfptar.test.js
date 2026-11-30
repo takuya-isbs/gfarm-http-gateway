@@ -76,6 +76,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-XFER-019
 test("Should create an archive from selected files with options", async ({ page }) => {
     const expectedMessage = "Tar operation completed";
     const calls = await mockEndpoint(page, "POST", "/gfptar", {
@@ -120,6 +121,7 @@ test("Should create an archive from selected files with options", async ({ page 
     });
 });
 
+// ID: WEB-XFER-020
 test("Should update an existing archive with selected files", async ({ page }) => {
     const expectedMessage = "Tar operation completed";
     const calls = await mockEndpoint(page, "POST", "/gfptar", {
@@ -159,6 +161,7 @@ test("Should update an existing archive with selected files", async ({ page }) =
     });
 });
 
+// ID: WEB-XFER-021
 test("Should append files to an existing archive", async ({ page }) => {
     const expectedMessage = "Tar operation completed";
     const calls = await mockEndpoint(page, "POST", "/gfptar", {
@@ -198,6 +201,7 @@ test("Should append files to an existing archive", async ({ page }) => {
     });
 });
 
+// ID: WEB-XFER-022
 test("Should retrieve archive members for extraction", async ({ page }) => {
     const targetArchive = "documents";
     const expectedMembers = ["folder1/fileA.txt", "folder2/fileB.txt"];
@@ -237,6 +241,7 @@ test("Should retrieve archive members for extraction", async ({ page }) => {
     await expect(gfptarModal).not.toBeVisible();
 });
 
+// ID: WEB-XFER-023
 test("Should display an error notification when retrieving archive members fails", async ({
     page,
 }) => {
@@ -268,6 +273,7 @@ test("Should display an error notification when retrieving archive members fails
     await expect(errorNotification).toContainText("list failed");
 });
 
+// ID: WEB-XFER-024
 test("Should extract files from an archive to the specified directory", async ({ page }) => {
     const targetArchive = "documents";
     const expectedMessage = "Tar operation completed";
@@ -303,6 +309,7 @@ test("Should extract files from an archive to the specified directory", async ({
     });
 });
 
+// ID: WEB-XFER-025
 test("Should display an error and show task status when tar operation fails", async ({ page }) => {
     const calls = await mockEndpoint(page, "POST", "/gfptar", {
         statusCode: 500,
@@ -337,6 +344,7 @@ test("Should display an error and show task status when tar operation fails", as
     expect(calls).toHaveLength(1);
 });
 
+// ID: WEB-XFER-026
 test("Should show error status when gfptar stream emits an error array", async ({ page }) => {
     await mockEndpoint(page, "POST", "/gfptar", {
         statusCode: 200,
@@ -362,6 +370,7 @@ test("Should show error status when gfptar stream emits an error array", async (
     await waitForProgressView(page, archiveName, "tar failed", "error");
 });
 
+// ID: WEB-XFER-027
 test("Should cancel an ongoing gfptar operation", async ({ page }) => {
     const gate = createDeferred();
     const calls = await mockEndpoint(page, "POST", "/gfptar", {

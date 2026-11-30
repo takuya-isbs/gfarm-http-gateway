@@ -13,16 +13,20 @@ lint-frontend:
 
 PYTEST_COV = --cov=api --cov-branch --cov-report=term
 
+# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 test-unit:
 	./bin/gfarm-http-gateway-test.sh $(PYTEST_COV)
 
+# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 test-coverage:
 	./bin/gfarm-http-gateway-test.sh \
 		--cov=api --cov-branch --cov-report=term-missing
 
+# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 test-unit-verbose test-unit-v:
 	./bin/gfarm-http-gateway-test.sh -s $(PYTEST_COV)
 
+# Test IDs: E2E-CLI-*
 test-client:
 	../client/test/gfarm-http-test.sh /tmp
 
@@ -32,18 +36,22 @@ test-ruff:
 test-mypy:
 	./venv/bin/mypy api
 
+# Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-*
 test-unit-webui-chromium:
 	npm --prefix frontend/app/react-app run test:unit-webui:chromium
 
+# Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-*
 test-unit-webui-firefox:
 	npm --prefix frontend/app/react-app run test:unit-webui:firefox
 
 # WebKit uses --workers=1 --retries=2 (configured in package.json) to avoid
 # intermittent duplicate row rendering by virtua VList under parallel load.
+# Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-*
 test-unit-webui-webkit:
 	npm --prefix frontend/app/react-app run test:unit-webui:webkit
 
 # mobile-safari runs on WebKit and also uses --workers=1 --retries=2 (configured in package.json).
+# Test IDs: WEB-AUTH-*, WEB-LIST-*, WEB-FILE-*, WEB-XFER-*, WEB-PERM-* (WEB-AUTH-009 skipped on mobile)
 test-unit-webui-mobile:
 	npm --prefix frontend/app/react-app run test:unit-webui:mobile
 

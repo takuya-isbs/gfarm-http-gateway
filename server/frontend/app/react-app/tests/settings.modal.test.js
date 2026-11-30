@@ -31,6 +31,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-AUTH-010
 test("Should toggle show hidden files and update directory listing query", async ({ page }) => {
     const documentsChildren = findChildrenByPath(mockState.fileStructure, "/documents");
     documentsChildren.push({
@@ -78,6 +79,7 @@ test("Should toggle show hidden files and update directory listing query", async
     await isVisible(page, ".hidden_note.txt", true);
 });
 
+// ID: WEB-AUTH-011
 test("Should change date format, view mode, and upload parallel limit in Settings", async ({
     page,
 }) => {
@@ -109,6 +111,7 @@ test("Should change date format, view mode, and upload parallel limit in Setting
     await expect(parallelInput).toHaveValue("5");
 });
 
+// ID: WEB-AUTH-012
 test("Should redirect to #auth_error when an API request returns 401", async ({ page }) => {
     await mockEndpoint(page, "GET", "/dir/documents", {
         statusCode: 401,

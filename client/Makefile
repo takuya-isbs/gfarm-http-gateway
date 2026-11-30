@@ -38,13 +38,16 @@ uninstall:
 clean:
 	rm -f $(GFARM_HTTP)
 
+# Test IDs: E2E-CLI-*
 test: build
 	$(TEST_SCRIPT) /tmp
 
+# Test IDs: CLI-UNIT-*, CLI-SPEC-*
 test-contract:
 	spec="$$($(CURDIR)/../server/venv/bin/python $(CURDIR)/../server/bin/fetch-openapi-json.py)" && \
 	GFARM_HTTP_OPENAPI_JSON="$$spec" go test -v -cover ./...
 
+# Test IDs: CLI-UNIT-*, CLI-SPEC-*
 test-coverage:
 	spec="$$($(CURDIR)/../server/venv/bin/python $(CURDIR)/../server/bin/fetch-openapi-json.py)" && \
 	GFARM_HTTP_OPENAPI_JSON="$$spec" go test ./... -count=1 -run '^TestAPI' -v -coverprofile=$(API_COVERAGE_PROFILE)

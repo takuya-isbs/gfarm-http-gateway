@@ -146,6 +146,7 @@ run_gfarm_http() {
     fi
 }
 
+# ID: E2E-CLI-001
 test_whoami() {
     set -eu
     testname
@@ -153,6 +154,7 @@ test_whoami() {
     PASS
 }
 
+# ID: E2E-CLI-002
 test_mkdir() {
     set -eu
     testname
@@ -160,6 +162,7 @@ test_mkdir() {
     PASS
 }
 
+# ID: E2E-CLI-019
 test_rmdir() {
     set -eu
     testname
@@ -167,6 +170,7 @@ test_rmdir() {
     PASS
 }
 
+# ID: E2E-CLI-003
 test_ls() {
     set -eu
     testname
@@ -174,6 +178,7 @@ test_ls() {
     PASS
 }
 
+# ID: E2E-CLI-004
 test_ls_a() {
     set -eu
     testname
@@ -181,6 +186,7 @@ test_ls_a() {
     PASS
 }
 
+# ID: E2E-CLI-005
 test_ls_e() {
     set -eu
     testname
@@ -188,6 +194,7 @@ test_ls_e() {
     PASS
 }
 
+# ID: E2E-CLI-006
 test_ls_l() {
     set -eu
     testname
@@ -195,6 +202,7 @@ test_ls_l() {
     PASS
 }
 
+# ID: E2E-CLI-007
 test_ls_R() {
     set -eu
     testname
@@ -202,6 +210,7 @@ test_ls_R() {
     PASS
 }
 
+# ID: E2E-CLI-008
 test_ls_j() {
     set -eu
     testname
@@ -209,6 +218,7 @@ test_ls_j() {
     PASS
 }
 
+# ID: E2E-CLI-009
 test_upload_download() {
     set -eu
     testname
@@ -231,6 +241,7 @@ test_upload_download() {
     PASS
 }
 
+# ID: E2E-CLI-010
 test_zip_download() {
     set -eu
     testname
@@ -265,6 +276,7 @@ test_zip_download() {
     PASS
 }
 
+# ID: E2E-CLI-011
 test_chmod_stat() {
     set -eu
     testname
@@ -304,6 +316,7 @@ test_chmod_stat() {
     PASS
 }
 
+# ID: E2E-CLI-012
 test_getfacl_setfacl() {
     set -eu
     testname
@@ -325,6 +338,7 @@ test_getfacl_setfacl() {
     PASS
 }
 
+# ID: E2E-CLI-013
 test_mv() {
     set -eu
     testname
@@ -341,6 +355,7 @@ test_mv() {
     PASS
 }
 
+# ID: E2E-CLI-014
 test_copy() {
     set -eu
     testname
@@ -357,6 +372,7 @@ test_copy() {
     PASS
 }
 
+# ID: E2E-CLI-015
 test_ln() {
     set -eu
     testname
@@ -373,6 +389,7 @@ test_ln() {
     PASS
 }
 
+# ID: E2E-CLI-016
 test_userinfo() {
     set -eu
     testname
@@ -380,6 +397,7 @@ test_userinfo() {
     PASS
 }
 
+# ID: E2E-CLI-020
 test_gfuser() {
     set -eu
     testname
@@ -387,6 +405,7 @@ test_gfuser() {
     PASS
 }
 
+# ID: E2E-CLI-021
 test_gfgroup() {
     set -eu
     testname
@@ -394,6 +413,7 @@ test_gfgroup() {
     PASS
 }
 
+# ID: E2E-CLI-017
 test_tar_create_and_extract() {
     set -eu
     testname
@@ -435,6 +455,7 @@ test_tar_create_and_extract() {
     PASS
 }
 
+# ID: E2E-CLI-018
 test_rm() {
     set -eu
     testname
@@ -470,27 +491,27 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 test_cases=(
-    test_whoami
-    test_mkdir
-    test_ls
-    test_ls_a
-    test_ls_e
-    test_ls_l
-    test_ls_R
-    test_ls_j
-    test_upload_download
-    test_zip_download
-    test_chmod_stat
-    test_getfacl_setfacl
-    test_mv
-    test_copy
-    test_ln
-    test_userinfo
-    test_tar_create_and_extract
-    test_rm
-    test_rmdir
-    test_gfuser
-    test_gfgroup
+    test_whoami  # E2E-CLI-001
+    test_mkdir  # E2E-CLI-002
+    test_ls  # E2E-CLI-003
+    test_ls_a  # E2E-CLI-004
+    test_ls_e  # E2E-CLI-005
+    test_ls_l  # E2E-CLI-006
+    test_ls_R  # E2E-CLI-007
+    test_ls_j  # E2E-CLI-008
+    test_upload_download  # E2E-CLI-009
+    test_zip_download  # E2E-CLI-010
+    test_chmod_stat  # E2E-CLI-011
+    test_getfacl_setfacl  # E2E-CLI-012
+    test_mv  # E2E-CLI-013
+    test_copy  # E2E-CLI-014
+    test_ln  # E2E-CLI-015
+    test_userinfo  # E2E-CLI-016
+    test_tar_create_and_extract  # E2E-CLI-017
+    test_rm  # E2E-CLI-018
+    test_rmdir  # E2E-CLI-019
+    test_gfuser  # E2E-CLI-020
+    test_gfgroup  # E2E-CLI-021
 )
 results=()
 failed_count=0

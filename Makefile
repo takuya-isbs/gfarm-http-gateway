@@ -9,6 +9,7 @@ API_COVERAGE_ANALYZER ?= $(ROOT_DIR)/server/api/test/api_route_coverage.py
 
 .PHONY: ci lint test-unit-all test-api-coverage
 
+# Runs lint + API-{CORE,AUTH,LIST,FILE,ARCH,ACL,INFRA}-*, CLI-{UNIT,SPEC}-*, WEB-{AUTH,LIST,FILE,XFER,PERM}-* across all browsers.
 ci:
 	@set -u; \
 	summary=""; \
@@ -53,6 +54,7 @@ lint:
 	$(MAKE) -C server lint
 
 # Direct calls preserve the caller's CI environment; use `make ci` for Actions-mode checks.
+# Runs API-*-*, CLI-*-*, WEB-*-*.
 test-unit-all:
 	$(MAKE) -C server test-unit
 	$(MAKE) -C client test-coverage
@@ -63,6 +65,7 @@ test-unit-all:
 	$(MAKE) -C server test-unit-webui-mobile
 
 # The API request test also runs in client test-coverage; it runs again here to record CLI requests.
+# Runs CLI-SPEC-001 and WEB-*-*.
 test-api-coverage:
 	@set -eu; \
 	umask 077; : > "$(API_COVERAGE_FILE)"; \

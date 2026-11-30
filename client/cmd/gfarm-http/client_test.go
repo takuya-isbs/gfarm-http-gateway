@@ -10,6 +10,7 @@ import (
 	"testing"
 )
 
+// ID: CLI-UNIT-001
 func TestAPIChmodUsesPut(t *testing.T) {
 	t.Setenv("GFARM_SASL_USER", "anonymous")
 	t.Setenv("GFARM_SASL_PASSWORD", "")
@@ -39,6 +40,7 @@ func TestAPIChmodUsesPut(t *testing.T) {
 	}
 }
 
+// ID: CLI-UNIT-002
 func TestAPICopyUsesPut(t *testing.T) {
 	t.Setenv("GFARM_SASL_USER", "anonymous")
 	t.Setenv("GFARM_SASL_PASSWORD", "")
@@ -61,6 +63,7 @@ func TestAPICopyUsesPut(t *testing.T) {
 	}
 }
 
+// ID: CLI-UNIT-003
 func TestAPISetfaclUsesPut(t *testing.T) {
 	t.Setenv("GFARM_SASL_USER", "anonymous")
 	t.Setenv("GFARM_SASL_PASSWORD", "")
@@ -83,6 +86,7 @@ func TestAPISetfaclUsesPut(t *testing.T) {
 	}
 }
 
+// ID: CLI-UNIT-004
 func TestUnitLogRequestRedactsAuthorization(t *testing.T) {
 	reader, writer, err := os.Pipe()
 	if err != nil {

@@ -48,6 +48,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-PERM-001
 test("Should update file permissions using the octal input", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -68,6 +69,7 @@ test("Should update file permissions using the octal input", async ({ page }) =>
     expect(calls[0].json).toEqual({ Mode: expectedMode });
 });
 
+// ID: WEB-PERM-002
 test("Should apply the sticky bit when updating a directory's permissions", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetDir = "documents";
@@ -88,6 +90,7 @@ test("Should apply the sticky bit when updating a directory's permissions", asyn
     expect(calls[0].json).toEqual({ Mode: expectedMode });
 });
 
+// ID: WEB-PERM-003
 test("Should sync checkboxes with octal input and hide sticky bit for files", async ({ page }) => {
     const currentDirectory = "/documents";
 
@@ -107,6 +110,7 @@ test("Should sync checkboxes with octal input and hide sticky bit for files", as
     await expect(permstab.locator("#perm-group-r")).not.toBeChecked();
 });
 
+// ID: WEB-PERM-004
 test("Should display an error notification when permission update fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetDir = "documents";
@@ -134,6 +138,7 @@ test("Should display an error notification when permission update fails", async 
     await expect(errorNotification).toContainText("error test");
 });
 
+// ID: WEB-PERM-005
 test("Should normalize leading zeros in Mode returned by GET /attr after updating permissions", async ({
     page,
 }) => {

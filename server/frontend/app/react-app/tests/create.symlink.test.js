@@ -21,6 +21,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-FILE-004
 test("Should create a symbolic link to a file from the New menu", async ({ page }) => {
     const currentDirectory = "/documents";
     const destination = "/documents/symlink";
@@ -58,6 +59,7 @@ test("Should create a symbolic link to a file from the New menu", async ({ page 
     await isVisible(page, "symlink");
 });
 
+// ID: WEB-FILE-005
 test("Should create a symbolic link to a directory from the context menu", async ({ page }) => {
     const currentDirectory = "/documents";
     const destination = "/documents/symlink";
@@ -94,6 +96,7 @@ test("Should create a symbolic link to a directory from the context menu", async
     await isVisible(page, "symlink");
 });
 
+// ID: WEB-FILE-006
 test("Should display an error notification when symlink creation fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const destination = "/documents/symlink";
@@ -138,6 +141,7 @@ test("Should display an error notification when symlink creation fails", async (
     await expect(errorNotification).toContainText("error test");
 });
 
+// ID: WEB-FILE-007
 test("Should warn and skip API request when symlink target is missing", async ({ page }) => {
     const calls = await mockEndpoint(page, "POST", "/symlink");
 

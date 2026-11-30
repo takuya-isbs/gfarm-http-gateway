@@ -60,6 +60,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-LIST-021
 test("Should display all attributes for representative file and directory items", async ({
     page,
 }) => {
@@ -112,6 +113,7 @@ test("Should display all attributes for representative file and directory items"
     }
 });
 
+// ID: WEB-LIST-022
 test("Should display Link target and symbolic link type in the details panel", async ({ page }) => {
     const currentDirectory = "/symlinks";
     const symlinkName = "link_to_file";
@@ -134,6 +136,7 @@ test("Should display Link target and symbolic link type in the details panel", a
     await closeDetailTab(page);
 });
 
+// ID: WEB-LIST-023
 test("Should display an error notification when fetching details fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";

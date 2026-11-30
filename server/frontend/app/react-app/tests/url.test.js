@@ -20,6 +20,7 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
+// ID: WEB-LIST-024
 test("Should display the WebUI link in the URL tab", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -36,6 +37,7 @@ test("Should display the WebUI link in the URL tab", async ({ page }) => {
     );
 });
 
+// ID: WEB-LIST-025
 test("Should display the download link and allow access to the file via URL", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -57,6 +59,7 @@ test("Should display the download link and allow access to the file via URL", as
     );
 });
 
+// ID: WEB-LIST-026
 test("Should display the API resource URL for the selected file", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -71,6 +74,7 @@ test("Should display the API resource URL for the selected file", async ({ page 
     await expect(input).toHaveValue(`${FRONTEND_URL}/file${currentDirectory}/${targetFile}`);
 });
 
+// ID: WEB-LIST-027
 test("Should copy WebUI URL when Copy button is clicked", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
@@ -100,6 +104,7 @@ test("Should copy WebUI URL when Copy button is clicked", async ({ page }) => {
     expect(copied).toBe(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}/${targetFile}`);
 });
 
+// ID: WEB-LIST-028
 test("Should hide download and API resource URLs for directories", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
 
