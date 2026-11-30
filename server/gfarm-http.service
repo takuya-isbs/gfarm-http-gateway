@@ -5,7 +5,7 @@ Description=Gfarm HTTP gateway
 #User=...
 
 Environment="LOGURU_FORMAT={time:YYYY-MM-DD HH:mm:ss.SSS} {level: <8} {message}"
-Environment=GFARM_HTTP_CONFIG_FILE=/opt/gfarm-http-gateway/gfarm-http-gateway-for-docker-dist.conf
+Environment=GFARM_HTTP_CONFIG_FILE=/opt/gfarm-http-gateway/gfarm-http-gateway-for-docker-dist.toml
 
 #ExecStart=/opt/gfarm-http-gateway/bin/gfarm-http-gateway.sh --port 8001 --log-level info
 ExecStart=/opt/gfarm-http-gateway/bin/gfarm-http-gateway.sh --port 8001 --log-level info --root-path /gfarm

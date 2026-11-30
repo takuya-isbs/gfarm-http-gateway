@@ -1,0 +1,369 @@
+import os
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+import config as gw_config
+
+MINIMAL_LEGACY_CONF = """\
+GFARM_HTTP_DEBUG=no
+GFARM_HTTP_GFARM_CONFIG_FILE=""
+GFARM_HTTP_ORIGINS="http://localhost:8000,http://localhost:8080"
+GFARM_HTTP_SESSION_SECRET="secret-value"
+GFARM_HTTP_SESSION_ENCRYPT=yes
+GFARM_HTTP_SESSION_COMPRESS_TYPE=gzip
+GFARM_HTTP_SESSION_MAX_AGE=604800
+GFARM_HTTP_OIDC_REDIRECT_URI_PAGE=index
+GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI=""
+GFARM_HTTP_OIDC_CLIENT_ID="client-1"
+GFARM_HTTP_OIDC_CLIENT_SECRET="secret-1"
+GFARM_HTTP_KEYCLOAK_SERVER="https://keycloak.test:8443"
+GFARM_HTTP_KEYCLOAK_REALM="HPCI"
+GFARM_HTTP_KEYCLOAK_RELATIVE_PATH="/auth"
+GFARM_HTTP_OIDC_BASE_URL="{GFARM_HTTP_KEYCLOAK_SERVER}{GFARM_HTTP_KEYCLOAK_RELATIVE_PATH}/realms/{GFARM_HTTP_KEYCLOAK_REALM}"
+GFARM_HTTP_OIDC_META_URL="{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"
+GFARM_HTTP_OIDC_KEYS_URL=""
+GFARM_HTTP_OIDC_LOGOUT_URL=""
+GFARM_HTTP_OIDC_MAX_ATTEMPTS=3
+GFARM_HTTP_OIDC_RETRY_INTERVAL=0.5
+GFARM_HTTP_TOKEN_VERIFY=yes
+GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING=60
+GFARM_HTTP_TOKEN_AUDIENCE="hpci"
+GFARM_HTTP_TOKEN_ISSUERS="https://issuer1.test,https://issuer2.test"
+GFARM_HTTP_TOKEN_USER_CLAIM=sub
+GFARM_HTTP_VERIFY_CERT=yes
+GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD=PLAIN
+GFARM_HTTP_ALLOW_ANONYMOUS=no
+GFARM_HTTP_ANONYMOUS_USERNAME=Guest
+GFARM_HTTP_ASYNC_GFEXPORT=yes
+GFARM_HTTP_RECURSIVE_MAX_DEPTH=16
+GFARM_HTTP_TMPDIR="/tmp/gfarm-http-gateway"
+GFARM_HTTP_REDIS_HOST=gfarm-redis
+GFARM_HTTP_REDIS_PORT=6379
+GFARM_HTTP_REDIS_DB=0
+GFARM_HTTP_REDIS_SSL=no
+GFARM_HTTP_REDIS_TTL="{GFARM_HTTP_SESSION_MAX_AGE}"
+"""
+
+MINIMAL_TOML_CONF = """\
+gfarm_config_file = ""
+origins = ["http://localhost:8000", "http://localhost:8080"]
+tmpdir = "/tmp/gfarm-http-gateway"
+recursive_max_depth = 16
+verify_cert = true
+async_gfexport = true
+debug = false
+
+[session]
+secret = "secret-value"
+max_age = 604800
+compress_type = "gzip"
+encrypt = true
+
+[auth]
+sasl_mechanism_for_password = "PLAIN"
+allow_anonymous = false
+anonymous_username = "Guest"
+
+[[oidc]]
+id = "default"
+display_name = "OpenID provider"
+redirect_uri_page = "index"
+override_redirect_uri = ""
+client_id = "client-1"
+client_secret = "secret-1"
+base_url = "https://keycloak.test:8443/auth/realms/HPCI"
+meta_url = "https://keycloak.test:8443/auth/realms/HPCI/.well-known/openid-configuration"
+keys_url = ""
+logout_url = ""
+max_attempts = 3
+retry_interval = 0.5
+
+[token]
+verify = true
+min_valid_time_remaining = 60
+audience = "hpci"
+issuers = ["https://issuer1.test", "https://issuer2.test"]
+user_claim = "sub"
+
+[redis]
+host = "gfarm-redis"
+port = 6379
+db = 0
+ssl = false
+ttl = 604800
+"""
+
+
+# ID: API-CONF-001
+def test_legacy_parser_handles_empty_values_and_comments(tmp_path: Path) -> None:
+    legacy_path = tmp_path / "edge.conf"
+    legacy_path.write_text(
+        "# GFARM_HTTP_DEBUG=yes\n"
+        'GFARM_HTTP_DEBUG="no" # trailing comment\n'
+        "GFARM_HTTP_GFARM_CONFIG_FILE=\n"
+        'GFARM_HTTP_LOCAL_LOGFILE_ROTATION="100 MB"\n',
+        encoding="utf-8",
+    )
+    raw = gw_config.load_legacy_config_from_file(str(legacy_path))
+    assert raw["GFARM_HTTP_DEBUG"] == "no"
+    assert raw["GFARM_HTTP_GFARM_CONFIG_FILE"] == ""
+    assert raw["GFARM_HTTP_LOCAL_LOGFILE_ROTATION"] == "100 MB"
+
+
+# ID: API-CONF-002
+def test_legacy_format_conf_expands_placeholders() -> None:
+    data = {
+        "GFARM_HTTP_KEYCLOAK_SERVER": "https://kc.example",
+        "GFARM_HTTP_KEYCLOAK_REALM": "realm1",
+        "GFARM_HTTP_OIDC_BASE_URL": (
+            "{GFARM_HTTP_KEYCLOAK_SERVER}/realms/{GFARM_HTTP_KEYCLOAK_REALM}"
+        ),
+        "GFARM_HTTP_OIDC_META_URL": (
+            "{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"
+        ),
+    }
+    gw_config.format_conf(
+        data, ["GFARM_HTTP_OIDC_BASE_URL", "GFARM_HTTP_OIDC_META_URL"]
+    )
+    assert data["GFARM_HTTP_OIDC_BASE_URL"] == "https://kc.example/realms/realm1"
+    assert (
+        data["GFARM_HTTP_OIDC_META_URL"]
+        == "https://kc.example/realms/realm1/.well-known/openid-configuration"
+    )
+
+
+# ID: API-CONF-003
+def test_legacy_invalid_numeric_values_fallback_safely(tmp_path: Path) -> None:
+    legacy_path = tmp_path / "fallback.conf"
+    content = MINIMAL_LEGACY_CONF.replace(
+        "GFARM_HTTP_SESSION_MAX_AGE=604800",
+        "GFARM_HTTP_SESSION_MAX_AGE=bad",
+    )
+    content = content.replace(
+        "GFARM_HTTP_RECURSIVE_MAX_DEPTH=16",
+        "GFARM_HTTP_RECURSIVE_MAX_DEPTH=bad",
+    )
+    legacy_path.write_text(content, encoding="utf-8")
+
+    cfg = gw_config.load_config(str(legacy_path), env={})
+    assert cfg.session.max_age == 60 * 60 * 24
+    assert cfg.recursive_max_depth == 16
+
+
+# ID: API-CONF-004
+def test_legacy_validate_conf_raises_on_missing_required_keys() -> None:
+    with pytest.raises(gw_config.ConfigError, match="GFARM_HTTP_SESSION_SECRET"):
+        gw_config.validate_conf(
+            {"GFARM_HTTP_DEBUG": "no"},
+            ["GFARM_HTTP_DEBUG", "GFARM_HTTP_SESSION_SECRET"],
+        )
+
+
+# ID: API-CONF-005
+def test_toml_matches_legacy_app_config(tmp_path: Path) -> None:
+    legacy_path = tmp_path / "gateway.conf"
+    toml_path = tmp_path / "gateway.toml"
+    legacy_path.write_text(MINIMAL_LEGACY_CONF, encoding="utf-8")
+    toml_path.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+
+    legacy_cfg = gw_config.load_config(str(legacy_path), env={})
+    toml_cfg = gw_config.load_config(str(toml_path), env={})
+
+    assert legacy_cfg == toml_cfg
+    assert legacy_cfg.origins == ["http://localhost:8000", "http://localhost:8080"]
+    assert legacy_cfg.oidc.meta_url == (
+        "https://keycloak.test:8443/auth/realms/HPCI/.well-known/openid-configuration"
+    )
+    assert legacy_cfg.token.issuers == ["https://issuer1.test", "https://issuer2.test"]
+    assert legacy_cfg.redis.ttl == 604800
+
+
+# ID: API-CONF-006
+def test_toml_does_not_expand_placeholders(tmp_path: Path) -> None:
+    toml_path = tmp_path / "gateway.toml"
+    old_meta = (
+        'meta_url = "https://keycloak.test:8443/auth/realms/HPCI/'
+        '.well-known/openid-configuration"'
+    )
+    new_meta = (
+        'meta_url = "{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"'
+    )
+    toml_path.write_text(
+        MINIMAL_TOML_CONF.replace(old_meta, new_meta),
+        encoding="utf-8",
+    )
+    cfg = gw_config.load_config(str(toml_path), env={})
+    assert (
+        cfg.oidc.meta_url
+        == "{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"
+    )
+
+
+# ID: API-CONF-007
+def test_toml_syslog_parsing_variants(tmp_path: Path) -> None:
+    toml_path = tmp_path / "syslog.toml"
+    toml_path.write_text(
+        MINIMAL_TOML_CONF
+        + '\n[logging]\nsyslog = "syslog.example:514"\nsyslog_sock_type = "tcp"\n',
+        encoding="utf-8",
+    )
+    cfg = gw_config.load_config(str(toml_path), env={})
+    assert cfg.logging.syslog == ("syslog.example", 514)
+    assert cfg.logging.syslog_sock_type == socket.SOCK_STREAM
+
+
+# ID: API-CONF-008
+def test_toml_invalid_syntax_and_multiple_oidc_rejected(tmp_path: Path) -> None:
+    bad_toml = tmp_path / "bad.toml"
+    bad_toml.write_text("debug = [unclosed", encoding="utf-8")
+    with pytest.raises(gw_config.ConfigError, match="Invalid TOML syntax"):
+        gw_config.load_config(str(bad_toml), env={})
+
+    multi_oidc = tmp_path / "multi.toml"
+    multi_oidc.write_text(
+        MINIMAL_TOML_CONF + '\n[[oidc]]\nid = "second"\nclient_id = "c2"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(gw_config.ConfigError, match="Multiple \\[\\[oidc\\]\\]"):
+        gw_config.load_config(str(multi_oidc), env={})
+
+
+# ID: API-CONF-009
+def test_env_overrides_legacy_and_toml_config(tmp_path: Path) -> None:
+    toml_path = tmp_path / "gateway.toml"
+    toml_path.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+
+    cfg = gw_config.load_config(
+        str(toml_path),
+        env={
+            "GFARM_HTTP_DEBUG": "yes",
+            "GFARM_HTTP_ORIGINS": "https://a.example,https://b.example",
+            "GFARM_HTTP_OIDC_CLIENT_ID": "env-client",
+            "GFARM_HTTP_SESSION_MAX_AGE": "1200",
+            "REQUESTS_CA_BUNDLE": "/etc/ssl/custom-ca.pem",
+        },
+    )
+    assert cfg.debug is True
+    assert cfg.origins == ["https://a.example", "https://b.example"]
+    assert cfg.oidc.client_id == "env-client"
+    assert cfg.session.max_age == 1200
+    assert cfg.verify_cert == "/etc/ssl/custom-ca.pem"
+
+
+# ID: API-CONF-010
+def test_resolve_config_file_prefers_toml(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "gfarm-http-gateway.conf").write_text(
+        MINIMAL_LEGACY_CONF, encoding="utf-8"
+    )
+    assert gw_config.resolve_config_file(env={}) == "gfarm-http-gateway.conf"
+
+    (tmp_path / "gfarm-http-gateway.toml").write_text(
+        MINIMAL_TOML_CONF, encoding="utf-8"
+    )
+    assert gw_config.resolve_config_file(env={}) == "gfarm-http-gateway.toml"
+
+    custom = gw_config.resolve_config_file(
+        env={"GFARM_HTTP_CONFIG_FILE": "/custom/path.conf"}
+    )
+    assert custom == "/custom/path.conf"
+
+
+# ID: API-CONF-011
+def test_bundled_sample_configs_load_cleanly() -> None:
+    server_dir = Path(__file__).resolve().parents[2]
+    sample_conf = server_dir / "gfarm-http-gateway.conf.sample"
+    sample_toml = server_dir / "gfarm-http-gateway.toml.sample"
+
+    conf_cfg = gw_config.load_config(str(sample_conf), env={})
+    toml_cfg = gw_config.load_config(str(sample_toml), env={})
+
+    assert toml_cfg.oidc == conf_cfg.oidc
+    assert toml_cfg.session == conf_cfg.session
+    assert toml_cfg.auth == conf_cfg.auth
+    assert toml_cfg.token == conf_cfg.token
+    assert toml_cfg.redis == conf_cfg.redis
+    assert toml_cfg.oidc.redirect_uri_page == "index"
+    assert toml_cfg.redis.host == "gfarm-redis"
+    assert toml_cfg.redis.ttl == toml_cfg.session.max_age
+
+
+# ID: API-CONF-012
+def test_env_only_without_config_file(tmp_path: Path) -> None:
+    missing_file = tmp_path / "missing.conf"
+    env = dict(gw_config.load_legacy_config_from_file(
+        Path(__file__).resolve().parents[2] / "gfarm-http-gateway.conf.sample"
+    ))
+    env["GFARM_HTTP_DEBUG"] = "yes"
+
+    cfg = gw_config.load_config(str(missing_file), env=env)
+    assert cfg.debug is True
+    assert cfg.oidc.meta_url == "/auth/realms//.well-known/openid-configuration"
+
+
+# ID: API-CONF-013
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        (None, None),
+        ("", None),
+        (False, None),
+        ("no", None),
+        (True, "/dev/log"),
+        ("yes", "/dev/log"),
+        ("/run/systemd/journal/syslog", "/run/systemd/journal/syslog"),
+        ("syslog.example:514", ("syslog.example", 514)),
+        ("syslog.example:bad", None),
+    ],
+)
+def test_parse_syslog_address_variants(value: object, expected: object) -> None:
+    assert gw_config.parse_syslog_address(value) == expected
+
+
+# ID: API-CONF-014
+@pytest.mark.parametrize(
+    "filename, extra_env",
+    [
+        (
+            "gfarm-http-gateway-for-docker-dist.toml",
+            {"GFARM_HTTP_GFARM_CONFIG_FILE": "/etc/gfarm2.conf"},
+        ),
+        ("gfarm-http-gateway-for-HPCI-dev.conf", {}),
+        ("gfarm-http-gateway-for-HPCI-dev-sub.conf", {}),
+        ("gfarm-http-gateway-for-HPCI.conf.sample", {}),
+        ("gfarm-http-gateway-for-HPCI-sub.conf.sample", {}),
+    ],
+)
+def test_bundled_other_conf_samples_load_cleanly(
+    filename: str, extra_env: dict[str, str]
+) -> None:
+    conf_path = Path(__file__).resolve().parents[2] / filename
+    cfg = gw_config.load_config(str(conf_path), env=extra_env)
+    assert cfg.tmpdir
+
+
+# ID: API-CONF-015
+def test_gateway_exits_on_config_error(tmp_path: Path) -> None:
+    server_dir = Path(__file__).resolve().parents[2]
+    env = {
+        "PATH": os.environ.get("PATH", ""),
+        "PYTHONPATH": str(server_dir / "api"),
+        "GFARM_HTTP_CONFIG_FILE": str(tmp_path / "missing.conf"),
+    }
+    proc = subprocess.run(
+        [sys.executable, "-c", "import gfarm_http_gateway"],
+        cwd=str(server_dir),
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 1
+    assert "REQUIRED:" in proc.stderr
+    assert "Exit (error)" in proc.stderr

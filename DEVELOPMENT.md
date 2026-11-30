@@ -223,7 +223,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 | Category | Scope | Src | Run |
 |---|---|---|---|
-| `API-CORE-*` | Config, string/error helpers, tempdirs, OpenAPI schema (10) | `Src1` | `Run1, Run5` |
+| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (10) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (15) | `Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (11) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
@@ -244,7 +245,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 **Src (Implementation)**
 
 - `Src1`: `server/api/test/test_gfarm_http_gateway.py`
-- `Src2`: `server/api/test/test_redis_client.py`, `server/api/test/test_api_route_coverage.py`
+- `Src2`: `server/api/test/test_config.py`, `server/api/test/test_redis_client.py`, `server/api/test/test_api_route_coverage.py`
 - `Src3`: `client/cmd/gfarm-http/client_test.go`
 - `Src4`: `client/cmd/gfarm-http/openapi_contract_test.go`
 - `Src5`: `server/frontend/app/react-app/tests/*.test.js` (per-file paths listed below)
@@ -279,6 +280,26 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-008`: `test_manage_tempfiles_creates_private_directories`
 - `API-CORE-009`: `test_check_tempdir_mode_rejects_insecure_directory`
 - `API-CORE-010`: `test_classify_gfarm_error`
+
+#### `API-CONF-*` (API-CONF-001..API-CONF-015)
+
+Location: `server/api/test/test_config.py`
+
+- `API-CONF-001`: `test_legacy_parser_handles_empty_values_and_comments`
+- `API-CONF-002`: `test_legacy_format_conf_expands_placeholders`
+- `API-CONF-003`: `test_legacy_invalid_numeric_values_fallback_safely`
+- `API-CONF-004`: `test_legacy_validate_conf_raises_on_missing_required_keys`
+- `API-CONF-005`: `test_toml_matches_legacy_app_config`
+- `API-CONF-006`: `test_toml_does_not_expand_placeholders`
+- `API-CONF-007`: `test_toml_syslog_parsing_variants`
+- `API-CONF-008`: `test_toml_invalid_syntax_and_multiple_oidc_rejected`
+- `API-CONF-009`: `test_env_overrides_legacy_and_toml_config`
+- `API-CONF-010`: `test_resolve_config_file_prefers_toml`
+- `API-CONF-011`: `test_bundled_sample_configs_load_cleanly`
+- `API-CONF-012`: `test_env_only_without_config_file`
+- `API-CONF-013`: `test_parse_syslog_address_variants`
+- `API-CONF-014`: `test_bundled_other_conf_samples_load_cleanly`
+- `API-CONF-015`: `test_gateway_exits_on_config_error`
 
 #### `API-AUTH-*` (API-AUTH-001..API-AUTH-011)
 

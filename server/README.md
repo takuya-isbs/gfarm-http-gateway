@@ -25,15 +25,17 @@ all relevant `gfsd` processes after changing the configuration. See the
 for the server-side setting.
 
 ### gfarm-http-gateway
-`gfarm-http-gateway.conf` is required to run gfarm-http-gateway.  
-Default values are defined in [`gfarm-http-gateway.conf.default`](./gfarm-http-gateway.conf.default).
+`gfarm-http-gateway.toml` (or legacy `gfarm-http-gateway.conf`) is required to run gfarm-http-gateway.
+A configuration template is provided in [`gfarm-http-gateway.toml.sample`](./gfarm-http-gateway.toml.sample) (and legacy [`gfarm-http-gateway.conf.sample`](./gfarm-http-gateway.conf.sample)).
+Built-in defaults for optional settings are defined in `server/api/config-default.toml`; commented-out keys in `gfarm-http-gateway.toml.sample` only need to be uncommented when overriding those defaults.
+When `GFARM_HTTP_CONFIG_FILE` is not set, `gfarm-http-gateway.toml` is loaded if it exists, falling back to `gfarm-http-gateway.conf`. Files ending in `.toml` are parsed as TOML; other files use the legacy `KEY=value` format.
 
 The configuration file is organized into the following sections:
 
 - **Basic** - Basic settings (Gfarm config, CORS, temp directory)
 - **Sessions** - Session management and security
 - **Authentication** - TLS and SASL authentication
-- **OpenID Connect** - OIDC and Keycloak settings  
+- **OpenID Connect** - OIDC settings (`[[oidc]]`)
 - **Tokens** - Token verification and validation
 - **Database (Redis)** - Refresh token storage settings
 - **Performance** - Performance-related settings
@@ -45,10 +47,10 @@ The configuration file is organized into the following sections:
 1. Copy the template file
 
 ```bash
-cp gfarm-http-gateway.conf.default gfarm-http-gateway.conf
+cp gfarm-http-gateway.toml.sample gfarm-http-gateway.toml
 ```
 
-2. Edit gfarm-http-gateway.conf and update variables for your environment
+2. Edit `gfarm-http-gateway.toml` and update variables for your environment
 
 
 ### Redis
@@ -60,7 +62,7 @@ Create a working copy and edit as needed:
 cp redis.conf.sample ./redis/redis.conf
 ```
 
-> NOTE: Keep Redis TLS settings consistent with `gfarm-http-gateway.conf` (Database (Redis) section).
+> NOTE: Keep Redis TLS settings consistent with `gfarm-http-gateway.toml` / `gfarm-http-gateway.conf` (`[redis]` / Database (Redis) section).
 
 
 ## Quick Start (example using Docker)
@@ -99,7 +101,7 @@ Create directories and files in your current working directory:
 ```
 config/
 ├── gfarm2.conf              # Gfarm client configuration (required)
-├── gfarm-http-gateway.conf  # gfarm-http-gateway configuration (required)
+├── gfarm-http-gateway.toml  # gfarm-http-gateway configuration (required; legacy .conf also supported)
 ├── certs/                   # Gfarm CA certificates (required)
 └── dev_ca.crt               # (Optional) Custom CA certificate (for development)
 
@@ -108,7 +110,7 @@ redis/
 └── certs/                   # (Optional) certificates for TLS settings
 ```
 
-- gfarm-http-gateway.conf
+- gfarm-http-gateway.toml (or gfarm-http-gateway.conf)
   - Refer to **[Configuration variables > gfarm-http-gateway](#gfarm-http-gateway)** above
 - redis.conf
   - Refer to **[Configuration variables > Redis](#redis)** above

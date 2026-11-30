@@ -12,8 +12,6 @@ import posixpath
 import random
 import re
 import secrets
-import shlex
-import socket
 import stat
 import string
 import subprocess
@@ -21,7 +19,6 @@ import sys
 import tempfile
 import threading
 import time
-import types
 import urllib
 import uuid
 import zipfile
@@ -59,6 +56,24 @@ from pydantic import BaseModel
 from redis_client import RedisClient
 from starlette.middleware.sessions import SessionMiddleware
 
+from config import (
+    ConfigError,
+    load_config,
+    load_legacy_config_from_file,
+)
+from config import (
+    load_config_from_env as load_config_from_env,
+)
+from config import (
+    str2bool as str2bool,
+)
+from config import (
+    str2list as str2list,
+)
+from config import (
+    str2none as str2none,
+)
+
 
 def exit_error() -> None:
     logger.error("Exit (error)")
@@ -70,319 +85,81 @@ STORAGE_URL_PREFIX = "#/ui"
 #############################################################################
 # Configuration variables
 
-CONFIG_KEY_PREFIX = "GFARM_HTTP_"
+# Preserve backward-compatible symbol for unit tests.
+load_config_from_file = load_legacy_config_from_file
 
+try:
+    app_config = load_config(logger_obj=logger)
+except ConfigError:
+    exit_error()
 
-def str2bool(s: Any) -> Any:
-    if isinstance(s, bool):
-        return s
-    return s.lower() in ("1", "yes", "true", "on", "enable")
+GFARM_HTTP_DEBUG = app_config.debug
+GFARM_CONFIG_FILE = app_config.gfarm_config_file
 
-
-def str2list(s: Any) -> Any:
-    return s.split(",")
-
-
-def str2none(s: Any) -> Any:
-    if not s:  # "" or None or False or not 0
-        return None
-    if not isinstance(s, str):
-        return None
-    if s.lower() == "none":
-        return None
-    return s
-
-
-def load_config_from_file(fpath: Any) -> Any:
-    data = {}
-    prefix = CONFIG_KEY_PREFIX
-    with open(fpath) as f:
-        for line in f:
-            line = line.strip()
-            if line and "=" in line:
-                key, value = line.split("=", 1)
-                if not key.startswith(prefix):
-                    continue
-                try:
-                    # Convert:
-                    #    "VALUE" # comment
-                    # -> VALUE
-                    value = shlex.split(f'{value}')[0]
-                except Exception:
-                    pass
-                data[key] = value
-    return data
-
-
-def load_config_from_env() -> Any:
-    config = {}
-    prefix = CONFIG_KEY_PREFIX
-    for key, value in os.environ.items():
-        if key.startswith(prefix):
-            config[key] = value
-    return config
-
-
-def validate_conf(data: Any, required_keys: Any) -> None:
-    last_err = None
-    for key in required_keys:
-        if key not in data:
-            last_err = f"REQUIRED: {key}"
-            logger.error(last_err)
-    if last_err:
-        exit_error()
-        # raise ValueError(last_err)
-
-
-def format_conf(data: Any, required_keys: Any) -> None:
-    for key in required_keys:
-        val = data[key]
-        newval = val.format(**data)
-        data[key] = newval
-
-
-conf_required_keys = [
-    "GFARM_HTTP_DEBUG",
-    "GFARM_HTTP_GFARM_CONFIG_FILE",
-    "GFARM_HTTP_ORIGINS",
-    "GFARM_HTTP_SESSION_SECRET",
-    "GFARM_HTTP_SESSION_ENCRYPT",
-    "GFARM_HTTP_SESSION_COMPRESS_TYPE",
-    # "GFARM_HTTP_KEYCLOAK_SERVER",         # optional
-    # "GFARM_HTTP_KEYCLOAK_REALM",          # optional
-    "GFARM_HTTP_OIDC_REDIRECT_URI_PAGE",
-    "GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI",
-    "GFARM_HTTP_OIDC_CLIENT_ID",
-    "GFARM_HTTP_OIDC_CLIENT_SECRET",
-    # GFARM_HTTP_KEYCLOAK_RELATIVE_PATH,    # optional
-    "GFARM_HTTP_OIDC_BASE_URL",
-    "GFARM_HTTP_OIDC_META_URL",
-    "GFARM_HTTP_OIDC_KEYS_URL",
-    "GFARM_HTTP_OIDC_LOGOUT_URL",
-    "GFARM_HTTP_TOKEN_VERIFY",
-    "GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING",
-    "GFARM_HTTP_TOKEN_AUDIENCE",
-    "GFARM_HTTP_TOKEN_ISSUERS",
-    "GFARM_HTTP_TOKEN_USER_CLAIM",
-    "GFARM_HTTP_VERIFY_CERT",
-    "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
-    "GFARM_HTTP_ALLOW_ANONYMOUS",
-    "GFARM_HTTP_ASYNC_GFEXPORT",
-    "GFARM_HTTP_SESSION_MAX_AGE",
-    "GFARM_HTTP_RECURSIVE_MAX_DEPTH",
-    "GFARM_HTTP_TMPDIR",
-]
-
-# parameters
-conf_file = os.environ.get("GFARM_HTTP_CONFIG_FILE", "gfarm-http-gateway.conf")
-if os.path.exists(conf_file):
-    conf_dict = load_config_from_file(conf_file)
-else:
-    conf_dict = {}
-
-env_dict = load_config_from_env()
-
-merged_dict = conf_dict
-merged_dict.update(env_dict)
-validate_conf(merged_dict, conf_required_keys)
-format_conf(merged_dict, conf_required_keys)
-conf = types.SimpleNamespace(**merged_dict)
-
-del env_dict
-del conf_dict
-del merged_dict
-
-GFARM_HTTP_DEBUG = str2bool(conf.GFARM_HTTP_DEBUG)
-GFARM_CONFIG_FILE = str2none(conf.GFARM_HTTP_GFARM_CONFIG_FILE)
-
-ORIGINS = str2list(conf.GFARM_HTTP_ORIGINS)
+ORIGINS = app_config.origins
 
 # ex. openssl rand -base64 32
-SESSION_SECRET = conf.GFARM_HTTP_SESSION_SECRET
-
+SESSION_SECRET = app_config.session.secret
 # NOTE: In default, session in cookie is not encrypted
-SESSION_ENCRYPT = str2bool(conf.GFARM_HTTP_SESSION_ENCRYPT)
-
+SESSION_ENCRYPT = app_config.session.encrypt
 # gzip or bz2
 # NOTE: For token, the compression ratio of gzip is higher than bz2
-SESSION_COMPRESS_TYPE = conf.GFARM_HTTP_SESSION_COMPRESS_TYPE
+SESSION_COMPRESS_TYPE = app_config.session.compress_type
 
-OIDC_REDIRECT_URI_PAGE = conf.GFARM_HTTP_OIDC_REDIRECT_URI_PAGE
-OIDC_OVERRIDE_REDIRECT_URI = conf.GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI
+OIDC_REDIRECT_URI_PAGE = app_config.oidc.redirect_uri_page
+OIDC_OVERRIDE_REDIRECT_URI = app_config.oidc.override_redirect_uri
+OIDC_CLIENT_ID = app_config.oidc.client_id
+OIDC_CLIENT_SECRET = app_config.oidc.client_secret
+OIDC_META_URL = app_config.oidc.meta_url
+OIDC_KEYS_URL = app_config.oidc.keys_url
+OIDC_LOGOUT_URL = app_config.oidc.logout_url
 
-OIDC_CLIENT_ID = conf.GFARM_HTTP_OIDC_CLIENT_ID
-OIDC_CLIENT_SECRET = str2none(conf.GFARM_HTTP_OIDC_CLIENT_SECRET)
+TOKEN_VERIFY = app_config.token.verify
+TOKEN_MIN_VALID_TIME_REMAINING = app_config.token.min_valid_time_remaining
+TOKEN_AUDIENCE = app_config.token.audience
+TOKEN_ISSUERS = app_config.token.issuers
+TOKEN_USER_CLAIM = app_config.token.user_claim
 
-# OIDC_BASE_URL = conf.GFARM_HTTP_OIDC_BASE_URL
+VERIFY_CERT = app_config.verify_cert
+SASL_MECHANISM_FOR_PASSWORD = app_config.auth.sasl_mechanism_for_password
+ALLOW_ANONYMOUS = app_config.auth.allow_anonymous
+ANONYMOUS_USERNAME = app_config.auth.anonymous_username
+ASYNC_GFEXPORT = app_config.async_gfexport
 
-OIDC_META_URL = conf.GFARM_HTTP_OIDC_META_URL
+SESSION_MAX_AGE = app_config.session.max_age
+RECURSIVE_MAX_DEPTH = app_config.recursive_max_depth
 
-OIDC_KEYS_URL = str2none(conf.GFARM_HTTP_OIDC_KEYS_URL)
-OIDC_LOGOUT_URL = str2none(conf.GFARM_HTTP_OIDC_LOGOUT_URL)
-
-TOKEN_VERIFY = str2bool(conf.GFARM_HTTP_TOKEN_VERIFY)
-# sec.
-min_valid_time = conf.GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING
-TOKEN_MIN_VALID_TIME_REMAINING = int(min_valid_time)
-del min_valid_time
-
-TOKEN_AUDIENCE = str2none(conf.GFARM_HTTP_TOKEN_AUDIENCE)
-
-TOKEN_ISSUERS = str2none(conf.GFARM_HTTP_TOKEN_ISSUERS)
-if TOKEN_ISSUERS:
-    TOKEN_ISSUERS = str2list(TOKEN_ISSUERS)
-
-TOKEN_USER_CLAIM = conf.GFARM_HTTP_TOKEN_USER_CLAIM
-VERIFY_CERT = str2bool(conf.GFARM_HTTP_VERIFY_CERT)
-verify_path = os.environ.get("REQUESTS_CA_BUNDLE", None)
-if verify_path is not None:
-    VERIFY_CERT = verify_path  # set to custom CA path
-SASL_MECHANISM_FOR_PASSWORD = conf.GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD
-ALLOW_ANONYMOUS = str2bool(conf.GFARM_HTTP_ALLOW_ANONYMOUS)
-try:
-    ANONYMOUS_USERNAME = conf.GFARM_HTTP_ANONYMOUS_USERNAME
-except Exception:
-    ANONYMOUS_USERNAME = "Guest"
-
-
-try:
-    SESSION_MAX_AGE = int(conf.GFARM_HTTP_SESSION_MAX_AGE)
-except Exception as e:
-    logger.warning("Invalid value for SESSION_MAX_AGE: " + str(e))
-    SESSION_MAX_AGE = 60 * 60 * 24  # 1 day
-
-try:
-    RECURSIVE_MAX_DEPTH = int(conf.GFARM_HTTP_RECURSIVE_MAX_DEPTH)
-except Exception as e:
-    logger.warning("Invalid value for SESSION_MAX_AGE: " + str(e))
-    RECURSIVE_MAX_DEPTH = 16
-
-TMPDIR = conf.GFARM_HTTP_TMPDIR
+TMPDIR = app_config.tmpdir
 TMPDIR_TOKENS = os.path.join(TMPDIR, "tokens")
 TMPDIR_TARTMP = os.path.join(TMPDIR, "tartmp")
 
 # always use Redis as Token Store
 TOKEN_STORE = "database"  # "session" | "database"
-if TOKEN_STORE.lower() == "database":
-    REDIS_HOST = conf.GFARM_HTTP_REDIS_HOST
-    REDIS_PORT = int(conf.GFARM_HTTP_REDIS_PORT)
-    REDIS_DB = int(conf.GFARM_HTTP_REDIS_DB)
-    REDIS_SSL = str2bool(conf.GFARM_HTTP_REDIS_SSL)
-    try:
-        REDIS_SSL_CERTFILE = str2none(conf.GFARM_HTTP_REDIS_SSL_CERTFILE)
-    except Exception:
-        REDIS_SSL_CERTFILE = None
-    try:
-        REDIS_SSL_KEYFILE = str2none(conf.GFARM_HTTP_REDIS_SSL_KEYFILE)
-    except Exception:
-        REDIS_SSL_KEYFILE = None
-    try:
-        REDIS_SSL_CA_CERTS = str2none(conf.GFARM_HTTP_REDIS_SSL_CA_CERTS)
-    except Exception:
-        REDIS_SSL_CA_CERTS = None
-    try:
-        REDIS_USERNAME = str2none(conf.GFARM_HTTP_REDIS_USERNAME)
-    except Exception:
-        REDIS_USERNAME = None
-    try:
-        REDIS_PASSWORD = str2none(conf.GFARM_HTTP_REDIS_PASSWORD)
-    except Exception:
-        REDIS_PASSWORD = None
-else:
-    REDIS_HOST = None
-    REDIS_PORT = None  # type: ignore[assignment]
-    REDIS_DB = None  # type: ignore[assignment]
-    REDIS_SSL = False
-    REDIS_SSL_CERTFILE = None
-    REDIS_SSL_KEYFILE = None
-    REDIS_SSL_CA_CERTS = None
-    REDIS_USERNAME = None
-    REDIS_PASSWORD = None
-try:
-    REDIS_ID_PREFIX = conf.GFARM_HTTP_REDIS_ID_PREFIX
-except Exception:
-    REDIS_ID_PREFIX = ""
-try:
-    REDIS_TTL = int(conf.GFARM_HTTP_REDIS_TTL)  # seconds
-except Exception:
-    REDIS_TTL = SESSION_MAX_AGE
-try:
-    REDIS_LOCK_TTL = int(conf.GFARM_HTTP_REDIS_LOCK_TTL)  # seconds
-except Exception:
-    REDIS_LOCK_TTL = 5
-try:
-    REDIS_LOCK_MAX_ATTEMPTS = int(conf.GFARM_HTTP_REDIS_LOCK_MAX_ATTEMPTS)
-except Exception:
-    REDIS_LOCK_MAX_ATTEMPTS = 10
-try:
-    REDIS_LOCK_INTERVAL = float(conf.GFARM_HTTP_REDIS_LOCK_INTERVAL)  # seconds
-except Exception:
-    REDIS_LOCK_INTERVAL = 1.0
+REDIS_HOST = app_config.redis.host
+REDIS_PORT = app_config.redis.port
+REDIS_DB = app_config.redis.db
+REDIS_SSL = app_config.redis.ssl
+REDIS_SSL_CERTFILE = app_config.redis.ssl_certfile
+REDIS_SSL_KEYFILE = app_config.redis.ssl_keyfile
+REDIS_SSL_CA_CERTS = app_config.redis.ssl_ca_certs
+REDIS_USERNAME = app_config.redis.username
+REDIS_PASSWORD = app_config.redis.password
+REDIS_ID_PREFIX = app_config.redis.id_prefix
+REDIS_TTL = app_config.redis.ttl
+REDIS_LOCK_TTL = app_config.redis.lock_ttl
+REDIS_LOCK_MAX_ATTEMPTS = app_config.redis.lock_max_attempts
+REDIS_LOCK_INTERVAL = app_config.redis.lock_interval
 
-try:
-    LOCAL_LOGFILE = str2none(conf.GFARM_HTTP_LOCAL_LOGFILE)
-except Exception:
-    LOCAL_LOGFILE = None
+LOCAL_LOGFILE = app_config.logging.local_logfile
+LOCAL_LOGFILE_ROTATION = app_config.logging.local_logfile_rotation
+LOCAL_LOGFILE_RETENTION = app_config.logging.local_logfile_retention
+LOCAL_LOGFILE_COMPRESSION = app_config.logging.local_logfile_compression
+SYSLOG = app_config.logging.syslog
+SYSLOG_FACILITY = app_config.logging.syslog_facility
+SYSLOG_SOCK_TYPE = app_config.logging.syslog_sock_type
 
-try:
-    LOCAL_LOGFILE_ROTATION = conf.GFARM_HTTP_LOCAL_LOGFILE_ROTATION
-except Exception:
-    LOCAL_LOGFILE_ROTATION = "100 MB"
-
-try:
-    LOCAL_LOGFILE_RETENTION = conf.GFARM_HTTP_LOCAL_LOGFILE_RETENTION
-except Exception:
-    LOCAL_LOGFILE_RETENTION = "10 days"
-
-try:
-    LOCAL_LOGFILE_COMPRESSION = conf.GFARM_HTTP_LOCAL_LOGFILE_COMPRESSION
-    if not LOCAL_LOGFILE_COMPRESSION:
-        raise
-except Exception:
-    LOCAL_LOGFILE_COMPRESSION = None
-
-
-def parse_syslog_address(val: Any) -> Any:
-    if not val:
-        return None
-    val = val.strip()
-    if val.startswith("/"):
-        return val
-    if ":" in val:
-        host, port = val.rsplit(":", 1)
-        try:
-            return (host, int(port))
-        except ValueError:
-            pass
-    return "/dev/log" if str2bool(val) else None
-
-
-try:
-    SYSLOG = parse_syslog_address(str2none(conf.GFARM_HTTP_SYSLOG))
-except Exception:
-    SYSLOG = None
-
-try:
-    SYSLOG_FACILITY = conf.GFARM_HTTP_SYSLOG_FACILITY
-except Exception:
-    SYSLOG_FACILITY = logging.handlers.SysLogHandler.LOG_LOCAL0
-try:
-    if str(conf.GFARM_HTTP_SYSLOG_SOCK_TYPE).lower() == "tcp":
-        SYSLOG_SOCK_TYPE = socket.SOCK_STREAM
-    else:
-        SYSLOG_SOCK_TYPE = socket.SOCK_DGRAM
-except Exception:
-    SYSLOG_SOCK_TYPE = socket.SOCK_DGRAM
-
-try:
-    HTTP_MAX_ATTEMPTS = int(conf.GFARM_HTTP_OIDC_MAX_ATTEMPTS)
-except Exception:
-    HTTP_MAX_ATTEMPTS = 3
-
-try:
-    HTTP_RETRY_INTERVAL = float(conf.GFARM_HTTP_OIDC_RETRY_INTERVAL)
-except Exception:
-    HTTP_RETRY_INTERVAL = 0.5
+HTTP_MAX_ATTEMPTS = app_config.oidc.max_attempts
+HTTP_RETRY_INTERVAL = app_config.oidc.retry_interval
 
 GFARM_PREFIX = "gfarm"
 
@@ -561,7 +338,7 @@ def log_login_error(request: Any, user: Any, login_type: Any, error: Any) -> Non
 
 
 if DEBUG:
-    logger.debug("config:\n" + pf(conf.__dict__))
+    logger.debug("config:\n" + pf(app_config))
 
 conf_check_not_recommended()
 conf_check_invalid()  # may exit
@@ -1282,7 +1059,7 @@ async def login_oidc(request: Request,
     if OIDC_OVERRIDE_REDIRECT_URI:
         redirect_uri = OIDC_OVERRIDE_REDIRECT_URI
     else:
-        redirect_uri = request.url_for(OIDC_REDIRECT_URI_PAGE)
+        redirect_uri = str(request.url_for(OIDC_REDIRECT_URI_PAGE))
     try:
         return await provider.authorize_redirect(request, redirect_uri)
     except Exception as e:
@@ -2926,8 +2703,6 @@ async def dir_remove(gfarm_path: str,
 # BUFSIZE = 65536
 BUFSIZE = 1024 * 1024
 ZIP_BUFSIZE = 1024 * 1024
-
-ASYNC_GFEXPORT = str2bool(conf.GFARM_HTTP_ASYNC_GFEXPORT)
 
 
 @app.get(

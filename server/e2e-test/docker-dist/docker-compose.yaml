@@ -1,13 +1,13 @@
 name: gfarm-http-gateway-docker-dist
 
 x-http-gw-environment: &http-gw-environment
-  GFARM_HTTP_CONFIG_FILE: /config/gfarm-http-gateway.conf
+  GFARM_HTTP_CONFIG_FILE: /config/gfarm-http-gateway.toml
   GFARM_HTTP_GFARM_CONFIG_FILE: /config/gfarm2.conf
   GFARM_HTTP_REDIS_HOST: redis
   GFARM_HTTP_REDIS_PASSWORD: ${GFARM_HTTP_REDIS_PASSWORD:?Set in docker/dist/http-gateway/.env}
 
 x-http-gw-volumes: &http-gw-volumes
-  - ${GFARM_HTTP_GATEWAY_CONFIG_DIR:?Set by docker/dist/http-gateway/Makefile}/gfarm-http-gateway-for-docker-dist.conf:/config/gfarm-http-gateway.conf:ro
+  - ${GFARM_HTTP_GATEWAY_CONFIG_DIR:?Set by docker/dist/http-gateway/Makefile}/gfarm-http-gateway-for-docker-dist.toml:/config/gfarm-http-gateway.toml:ro
   - ${GFARM_HTTP_GATEWAY_CONFIG_DIR:?Set by docker/dist/http-gateway/Makefile}/gfarm2.conf-for-docker-dist:/config/gfarm2.conf:ro
   - type: bind
     source: ${DOCKER_DIST_CERT_DIR:?Set by docker/dist/http-gateway/Makefile}

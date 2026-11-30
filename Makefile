@@ -9,7 +9,7 @@ API_COVERAGE_ANALYZER ?= $(ROOT_DIR)/server/api/test/api_route_coverage.py
 
 .PHONY: ci lint test-unit-all test-api-coverage
 
-# Runs lint + API-{CORE,AUTH,LIST,FILE,ARCH,ACL,INFRA}-*, CLI-{UNIT,SPEC}-*, WEB-{AUTH,LIST,FILE,XFER,PERM}-* on Chromium, Firefox, and mobile-chrome.
+# Runs lint + API-{CORE,CONF,AUTH,LIST,FILE,ARCH,ACL,INFRA}-*, CLI-{UNIT,SPEC}-*, WEB-{AUTH,LIST,FILE,XFER,PERM}-* on Chromium, Firefox, and mobile-chrome.
 ci:
 	@set -u; \
 	summary=""; \

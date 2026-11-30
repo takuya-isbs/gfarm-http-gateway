@@ -1,0 +1,92 @@
+# See gfarm-http-gateway.toml.sample for details
+
+# ========================================
+# Basic
+# ========================================
+# Set GFARM_HTTP_GFARM_CONFIG_FILE when starting http-gw.
+origins = ["http://c2:8000", "http://c3:8000", "http://c2", "http://c3"]
+tmpdir = "/tmp/gfarm-http-gateway"
+recursive_max_depth = 16
+
+# ========================================
+# Development & Debug (for production, keep default values)
+# ========================================
+verify_cert = false
+async_gfexport = true
+debug = false
+
+# ========================================
+# Sessions
+# ========================================
+[session]
+secret = "qU70WDyIpXdSOT9/7l0hICy0597EPRs/aPb5Mj5Xniw="
+max_age = 86400
+compress_type = "gzip"
+encrypt = true
+
+# ========================================
+# Authentication
+# ========================================
+[auth]
+sasl_mechanism_for_password = "PLAIN"
+allow_anonymous = false
+anonymous_username = "Guest"
+
+# ========================================
+# OpenID Connect
+# ========================================
+# SEE ALSO: (gfarm/)docker/dist/jwt-server/setup-keycloak/keycloak-config.yaml
+[[oidc]]
+id = "default"
+display_name = "OpenID provider"
+redirect_uri_page = "index"
+override_redirect_uri = ""
+client_id = "hpci-pub"
+client_secret = ""
+base_url = "https://keycloak:8443/auth/realms/HPCI"
+meta_url = "https://keycloak:8443/auth/realms/HPCI/.well-known/openid-configuration"
+keys_url = ""
+logout_url = ""
+max_attempts = 3
+retry_interval = 0.5
+
+# ========================================
+# Tokens
+# ========================================
+[token]
+verify = true
+min_valid_time_remaining = 60
+audience = "hpci"
+issuers = ["https://keycloak:8443/auth/realms/HPCI"]
+user_claim = "hpci.id"
+
+# ========================================
+# Database (Redis) settings
+# ========================================
+[redis]
+host = "localhost"
+port = 6379
+db = 0
+ssl = false
+ssl_certfile = ""
+ssl_keyfile = ""
+ssl_ca_certs = ""
+id_prefix = "gfarm"
+ttl = 86400
+lock_ttl = 5
+lock_max_attempts = 10
+lock_interval = 1.0
+username = ""
+password = ""
+
+# ========================================
+# Logging
+# ========================================
+[logging]
+local_logfile = ""
+local_logfile_rotation = "100 MB"
+local_logfile_retention = "10 days"
+local_logfile_compression = ""
+syslog = "no"
+syslog_facility = "local0"
+syslog_sock_type = "udp"

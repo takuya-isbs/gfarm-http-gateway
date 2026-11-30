@@ -14,7 +14,7 @@ API_DIR = SERVER_DIR / "api"
 OPENAPI_TEST_SESSION_SECRET = "b3BlbmFwaS1jb250cmFjdC10ZXN0LWtleS0wMDAwMDA="
 os.chdir(SERVER_DIR)
 os.environ.setdefault(
-    "GFARM_HTTP_CONFIG_FILE", str(SERVER_DIR / "gfarm-http-gateway.conf.default")
+    "GFARM_HTTP_CONFIG_FILE", str(SERVER_DIR / "gfarm-http-gateway.conf.sample")
 )
 os.environ.setdefault(
     "GFARM_HTTP_SESSION_SECRET", OPENAPI_TEST_SESSION_SECRET

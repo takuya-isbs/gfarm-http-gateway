@@ -13,16 +13,16 @@ lint-frontend:
 
 PYTEST_COV = --cov=api --cov-branch --cov-report=term
 
-# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
+# Test IDs: API-CORE-*, API-CONF-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 test-unit:
 	./bin/gfarm-http-gateway-test.sh $(PYTEST_COV)
 
-# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
+# Test IDs: API-CORE-*, API-CONF-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 test-coverage:
 	./bin/gfarm-http-gateway-test.sh \
 		--cov=api --cov-branch --cov-report=term-missing
 
-# Test IDs: API-CORE-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
+# Test IDs: API-CORE-*, API-CONF-*, API-AUTH-*, API-LIST-*, API-FILE-*, API-ARCH-*, API-ACL-*, API-INFRA-*
 test-unit-verbose test-unit-v:
 	./bin/gfarm-http-gateway-test.sh -s $(PYTEST_COV)
 
