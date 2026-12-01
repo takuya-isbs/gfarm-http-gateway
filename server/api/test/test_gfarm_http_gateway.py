@@ -1507,6 +1507,119 @@ async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
     assert called.await_count == 1
 
 
+# ID: API-AUTH-020
+@pytest.mark.asyncio
+async def test_oidc_client_kwargs_and_token_required_scopes(
+    monkeypatch: Any,
+) -> None:
+    from jose import jwt as jose_jwt
+
+    p_with_scopes = OidcProviderConfig(
+        id="p1",
+        display_name="P1",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp1.test",
+        meta_url="https://idp1.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+        issuers=["https://idp1.test"],
+        request_scopes=["openid", "hpci"],
+        required_scopes=["openid", "hpci"],
+    )
+    p_without_scopes = OidcProviderConfig(
+        id="p2",
+        display_name="P2",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret=None,
+        base_url="https://idp2.test",
+        meta_url="https://idp2.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+        issuers=["https://idp2.test"],
+    )
+    assert gfarm_http_gateway._build_oauth_client_kwargs(p_with_scopes) == {
+        "verify": gfarm_http_gateway.VERIFY_CERT,
+        "scope": "openid hpci",
+    }
+    assert gfarm_http_gateway._build_oauth_client_kwargs(p_without_scopes) == {
+        "verify": gfarm_http_gateway.VERIFY_CERT,
+    }
+
+    jwk1 = {"kty": "oct", "k": "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2", "kid": "k1"}
+    jwk2 = {"kty": "oct", "k": "a2V5LXR3by1zZWNyZXQtMTIzNDU2Nzg5MDEyMzQ1", "kid": "k2"}
+
+    async def fake_jwks(pid: str | None = None) -> dict[str, Any]:
+        if pid == "p1":
+            return {"keys": [jwk1]}
+        if pid == "p2":
+            return {"keys": [jwk2]}
+        return {"keys": []}
+
+    monkeypatch.setattr(
+        gfarm_http_gateway, "OIDC_PROVIDERS", [p_with_scopes, p_without_scopes]
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_AUDIENCE", None)
+    monkeypatch.setattr(gfarm_http_gateway, "oidc_jwks", fake_jwks)
+
+    exp = int(time.time()) + 3600
+    ok_str_tok = jose_jwt.encode(
+        {
+            "iss": "https://idp1.test",
+            "sub": "u1",
+            "scope": "openid profile hpci",
+            "exp": exp,
+        },
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    ok_list_tok = jose_jwt.encode(
+        {
+            "iss": "https://idp1.test",
+            "sub": "u1",
+            "scp": ["openid", "hpci"],
+            "exp": exp,
+        },
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    missing_scope_tok = jose_jwt.encode(
+        {"iss": "https://idp1.test", "sub": "u1", "scope": "openid", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    no_scope_tok = jose_jwt.encode(
+        {"iss": "https://idp1.test", "sub": "u1", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    p2_no_scope_tok = jose_jwt.encode(
+        {"iss": "https://idp2.test", "sub": "u2", "exp": exp},
+        jwk2,
+        algorithm="HS256",
+        headers={"kid": "k2"},
+    )
+
+    assert (await gfarm_http_gateway.verify_token(ok_str_tok))["sub"] == "u1"
+    assert (await gfarm_http_gateway.verify_token(ok_list_tok))["sub"] == "u1"
+    assert await gfarm_http_gateway.verify_token(missing_scope_tok) is None
+    assert await gfarm_http_gateway.verify_token(no_scope_tok) is None
+    # Provider p2 does not require scopes, so its token passes without scope claims.
+    assert (await gfarm_http_gateway.verify_token(p2_no_scope_tok))["sub"] == "u2"
+
+
 expect_gfls_stdout_data1 = (
     b'drwxr-xr-x 4 user group 0 Jul 25 04:13:58 2025 .\n'
     b'drwxrwxr-x 5 user group 4 Jul 25 04:14:43 2025 ..\n'

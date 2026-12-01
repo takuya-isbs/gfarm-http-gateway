@@ -46,6 +46,7 @@ base_url = "https://metis.hpci.nii.ac.jp/auth/realms/HPCI"
 meta_url = "https://metis.hpci.nii.ac.jp/auth/realms/HPCI/.well-known/openid-configuration"
 keys_url = ""
 logout_url = ""
+required_scopes = ["hpci"]
 
 # Secondary HPCI OpenID Connect provider (metis-c; comment out if unused):
 [[oidc]]
@@ -59,6 +60,7 @@ base_url = "https://metis-c.hpci.nii.ac.jp/auth/realms/HPCI"
 meta_url = "https://metis-c.hpci.nii.ac.jp/auth/realms/HPCI/.well-known/openid-configuration"
 keys_url = ""
 logout_url = ""
+required_scopes = ["hpci"]
 
 # ========================================
 # Tokens

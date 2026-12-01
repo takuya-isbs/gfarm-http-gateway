@@ -238,8 +238,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (10) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (20) | `Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (19) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (21) | `Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (20) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |
@@ -295,7 +295,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-009`: `test_check_tempdir_mode_rejects_insecure_directory`
 - `API-CORE-010`: `test_classify_gfarm_error`
 
-#### `API-CONF-*` (API-CONF-001..API-CONF-020)
+#### `API-CONF-*` (API-CONF-001..API-CONF-021)
 
 Location: `server/api/test/test_config.py`
 
@@ -319,8 +319,9 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-018`: `test_env_oidc_overrides_only_first_provider`
 - `API-CONF-019`: `test_empty_non_empty_required_key_raises_config_error`
 - `API-CONF-020`: `test_oidc_provider_issuers_parsing_and_env_override`
+- `API-CONF-021`: `test_oidc_scopes_and_token_required_scopes_parsing`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-019)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-020)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -343,6 +344,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-017`: `test_verify_token_uses_matching_provider_jwks_and_issuer`
 - `API-AUTH-018`: `test_parse_authorization_scheme_case_insensitive`
 - `API-AUTH-019`: `test_index_oidc_callback_requires_only_code`
+- `API-AUTH-020`: `test_oidc_client_kwargs_and_token_required_scopes`
 
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 

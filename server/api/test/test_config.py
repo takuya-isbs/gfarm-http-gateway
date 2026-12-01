@@ -536,3 +536,46 @@ def test_oidc_provider_issuers_parsing_and_env_override(tmp_path: Path) -> None:
         },
     )
     assert override_cfg.oidc_providers[0].issuers == ["https://explicit.test"]
+
+
+# ID: API-CONF-021
+def test_oidc_scopes_and_token_required_scopes_parsing(tmp_path: Path) -> None:
+    base_toml = MINIMAL_TOML_CONF.replace(
+        'issuers = ["https://issuer1.test", "https://issuer2.test"]\n',
+        "",
+    )
+    toml_path = tmp_path / "scopes.toml"
+    raw = base_toml.replace(
+        "retry_interval = 0.5\n",
+        'retry_interval = 0.5\nrequest_scopes = ["openid", "hpci"]\n'
+        'required_scopes = ["hpci", "read"]\n',
+        1,
+    ) + (
+        '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
+        'redirect_uri_page = "auth"\noverride_redirect_uri = ""\n'
+        'client_id = "client-2"\nclient_secret = "secret-2"\n'
+        'base_url = "https://kc2.test/realms/r2"\n'
+        'meta_url = "https://kc2.test/realms/r2/.well-known/openid-configuration"\n'
+        'keys_url = ""\nlogout_url = ""\n'
+        'request_scope = "openid profile"\n'
+        'required_scopes = "gfarm:read"\n'
+    )
+    toml_path.write_text(raw, encoding="utf-8")
+
+    cfg = gw_config.load_config(str(toml_path))
+    assert cfg.oidc_providers[0].request_scopes == ["openid", "hpci"]
+    assert cfg.oidc_providers[0].required_scopes == ["hpci", "read"]
+    assert cfg.oidc_providers[1].request_scopes == ["openid", "profile"]
+    assert cfg.oidc_providers[1].required_scopes == ["gfarm:read"]
+
+    env_cfg = gw_config.load_config(
+        str(toml_path),
+        env={
+            "GFARM_HTTP_OIDC_REQUEST_SCOPES": "openid,email",
+            "GFARM_HTTP_OIDC_REQUIRED_SCOPES": "openid hpci",
+        },
+    )
+    assert env_cfg.oidc_providers[0].request_scopes == ["openid", "email"]
+    assert env_cfg.oidc_providers[0].required_scopes == ["openid", "hpci"]
+    assert env_cfg.oidc_providers[1].request_scopes == ["openid", "profile"]
+    assert env_cfg.oidc_providers[1].required_scopes == ["gfarm:read"]

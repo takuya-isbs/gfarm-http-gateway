@@ -474,6 +474,13 @@ app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET,
                    same_site="lax",
                    max_age=SESSION_MAX_AGE)
 
+def _build_oauth_client_kwargs(oidc_cfg: OidcProviderConfig) -> dict[str, Any]:
+    kwargs: dict[str, Any] = {'verify': VERIFY_CERT}
+    if oidc_cfg.request_scopes:
+        kwargs['scope'] = " ".join(oidc_cfg.request_scopes)
+    return kwargs
+
+
 # TODO disable OIDC authorization if OIDC_CLIENT_ID is None
 oauth = OAuth()
 oauth_clients: dict[str, Any] = {}
@@ -483,10 +490,7 @@ for oidc_cfg in OIDC_PROVIDERS:
         server_metadata_url=oidc_cfg.meta_url,
         client_id=oidc_cfg.client_id,
         client_secret=oidc_cfg.client_secret,
-        client_kwargs={
-            # 'scope': 'hpci',
-            'verify': VERIFY_CERT,
-        },
+        client_kwargs=_build_oauth_client_kwargs(oidc_cfg),
     )
     oauth_clients[oidc_cfg.id] = oauth.create_client(oidc_cfg.id)
 provider = oauth_clients[DEFAULT_OIDC_PROVIDER_ID]
@@ -863,12 +867,42 @@ async def _provider_issuers(provider_cfg: OidcProviderConfig) -> list[str]:
     return [issuer]
 
 
-async def _matching_oidc_jwks(iss: str) -> Any:
+async def _matching_oidc_providers(iss: str) -> list[OidcProviderConfig]:
     matched: list[OidcProviderConfig] = []
     for p in OIDC_PROVIDERS:
         if iss in await _provider_issuers(p):
             matched.append(p)
-    return await _merge_provider_jwks(matched)
+    return matched
+
+
+async def _matching_oidc_jwks(iss: str) -> Any:
+    return await _merge_provider_jwks(await _matching_oidc_providers(iss))
+
+
+def _extract_token_scopes(claims: dict[str, Any]) -> set[str]:
+    scopes: set[str] = set()
+    for claim_key in ("scope", "scp"):
+        raw = claims.get(claim_key)
+        if isinstance(raw, str):
+            scopes.update(raw.split())
+        elif isinstance(raw, list):
+            for item in raw:
+                if isinstance(item, str):
+                    scopes.update(item.split())
+    return scopes
+
+
+def _has_required_scopes(
+    claims: dict[str, Any], providers: list[OidcProviderConfig]
+) -> bool:
+    if any(not p.required_scopes for p in providers):
+        return True
+    token_scopes = _extract_token_scopes(claims)
+    return any(
+        set(p.required_scopes).issubset(token_scopes)
+        for p in providers
+        if p.required_scopes
+    )
 
 
 async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
@@ -884,7 +918,8 @@ async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
         )
         if not isinstance(iss, str) or not iss.strip():
             raise jwt_error("Missing or invalid issuer")
-        jwks = await _matching_oidc_jwks(iss)
+        matched_providers = await _matching_oidc_providers(iss)
+        jwks = await _merge_provider_jwks(matched_providers)
         if not jwks:
             raise jwt_error(f"Untrusted issuer or missing JWKS: {iss}")
         alg = header.get("alg")
@@ -897,6 +932,8 @@ async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
             issuer=iss,
             options=options,
         )
+        if not _has_required_scopes(claims, matched_providers):
+            raise jwt_error(f"Missing required scope(s) for issuer: {iss}")
         return claims
     except Exception as e:
         logger.error(f"Access token verification error: {e}")

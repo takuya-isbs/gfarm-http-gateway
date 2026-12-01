@@ -128,6 +128,8 @@ _TOML_OIDC_MAP: dict[str, str] = {
     "keys_url": "GFARM_HTTP_OIDC_KEYS_URL",
     "logout_url": "GFARM_HTTP_OIDC_LOGOUT_URL",
     "issuers": "GFARM_HTTP_OIDC_ISSUERS",
+    "request_scopes": "GFARM_HTTP_OIDC_REQUEST_SCOPES",
+    "required_scopes": "GFARM_HTTP_OIDC_REQUIRED_SCOPES",
     "max_attempts": "GFARM_HTTP_OIDC_MAX_ATTEMPTS",
     "retry_interval": "GFARM_HTTP_OIDC_RETRY_INTERVAL",
 }
@@ -167,6 +169,8 @@ class OidcProviderConfig:
     max_attempts: int
     retry_interval: float
     issuers: list[str] | None = None
+    request_scopes: list[str] | None = None
+    required_scopes: list[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -321,6 +325,11 @@ def _extract_oidc_entry(oidc_entry: Mapping[str, Any]) -> dict[str, Any]:
             extracted[legacy_key] = oidc_entry[toml_key]
     if "GFARM_HTTP_OIDC_ISSUERS" not in extracted and "issuer" in oidc_entry:
         extracted["GFARM_HTTP_OIDC_ISSUERS"] = oidc_entry["issuer"]
+    if (
+        "GFARM_HTTP_OIDC_REQUEST_SCOPES" not in extracted
+        and "request_scope" in oidc_entry
+    ):
+        extracted["GFARM_HTTP_OIDC_REQUEST_SCOPES"] = oidc_entry["request_scope"]
     if "id" in oidc_entry:
         extracted["_OIDC_ID"] = str(oidc_entry["id"])
     if "display_name" in oidc_entry:
@@ -430,6 +439,24 @@ def _parse_str_list(raw: Any) -> list[str] | None:
     return str2list(text) if text else None
 
 
+def _parse_scope_list(raw: Any) -> list[str] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, list):
+        items = [
+            part
+            for item in raw
+            for part in str(item).replace(",", " ").split()
+            if part
+        ]
+        return items or None
+    text = str2none(raw)
+    if not text:
+        return None
+    items = [part for part in text.replace(",", " ").split() if part]
+    return items or None
+
+
 def _build_oidc_provider(
     data: Mapping[str, Any],
     logger_obj: Any = None,
@@ -457,6 +484,8 @@ def _build_oidc_provider(
         max_attempts=int(data["GFARM_HTTP_OIDC_MAX_ATTEMPTS"]),
         retry_interval=float(data["GFARM_HTTP_OIDC_RETRY_INTERVAL"]),
         issuers=_parse_str_list(data.get("GFARM_HTTP_OIDC_ISSUERS")),
+        request_scopes=_parse_scope_list(data.get("GFARM_HTTP_OIDC_REQUEST_SCOPES")),
+        required_scopes=_parse_scope_list(data.get("GFARM_HTTP_OIDC_REQUIRED_SCOPES")),
     )
 
 

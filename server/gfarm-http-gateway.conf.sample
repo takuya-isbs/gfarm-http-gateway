@@ -138,6 +138,16 @@ GFARM_HTTP_OIDC_KEYS_URL=
 #     GFARM_HTTP_OIDC_LOGOUT_URL="{GFARM_HTTP_OIDC_BASE_URL}/protocol/openid-connect/logout"
 GFARM_HTTP_OIDC_LOGOUT_URL=
 
+# [optional] GFARM_HTTP_OIDC_REQUEST_SCOPES
+#   OAuth2/OIDC scopes requested during login (space/comma-separated)
+#   ex.: GFARM_HTTP_OIDC_REQUEST_SCOPES="openid profile email"
+#GFARM_HTTP_OIDC_REQUEST_SCOPES=
+
+# [optional] GFARM_HTTP_OIDC_REQUIRED_SCOPES
+#   required scopes in access tokens for this provider (all listed scopes must be present, space/comma-separated)
+#   ex.: GFARM_HTTP_OIDC_REQUIRED_SCOPES="openid profile"
+#GFARM_HTTP_OIDC_REQUIRED_SCOPES=
+
 # GFARM_HTTP_OIDC_MAX_ATTEMPTS
 #   Max attempts per OIDC HTTP request.
 #     - Network/timeout errors

@@ -126,6 +126,14 @@ logout_url = ""
 # (env: GFARM_HTTP_OIDC_ISSUERS, comma-separated string)
 #issuers = ["https://keycloak.test:8443/auth/realms/HPCI"]
 
+# [optional] OAuth2/OIDC scopes requested during login (list or space/comma-separated string).
+# (env: GFARM_HTTP_OIDC_REQUEST_SCOPES, space/comma-separated string)
+#request_scopes = ["openid", "profile", "email"]
+
+# [optional] Required scopes in access tokens for this provider (all listed scopes must be present; empty [] disables check).
+# (env: GFARM_HTTP_OIDC_REQUIRED_SCOPES, space/comma-separated string)
+#required_scopes = []
+
 # [optional] (env: GFARM_HTTP_OIDC_MAX_ATTEMPTS)
 #max_attempts = 3
 
