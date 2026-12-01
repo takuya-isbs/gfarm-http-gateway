@@ -1236,6 +1236,9 @@ async def test_auth_callback_and_refresh_use_session_provider(
     monkeypatch.setattr(
         gfarm_http_gateway, "get_user_from_access_token", lambda _t: "user2"
     )
+    monkeypatch.setattr(
+        gfarm_http_gateway, "get_next_url", AsyncMock(return_value="/")
+    )
 
     tc = TestClient(gfarm_http_gateway.app)
     tc.get("/login_oidc?provider=second", follow_redirects=False)
