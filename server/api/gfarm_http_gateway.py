@@ -1028,9 +1028,8 @@ async def login_check(request: Request,
 @app.get("/", response_class=HTMLResponse)
 async def index(request: Request,
                 error: str = "",
-                session_state: str | None = None,
                 code: str | None = None) -> Any:
-    if session_state is not None and code is not None:
+    if code:
         return await oidc_auth_common(request)
 
     request.session.pop("error", None)
@@ -1041,7 +1040,6 @@ async def index(request: Request,
 @app.get("/debug", response_class=HTMLResponse)
 async def debug_page(request: Request,
                      error: str = "",
-                     session_state: str | None = None,
                      code: str | None = None) -> Any:
     login_ok, access_token, sasl_username, error = await login_check(request)
 
@@ -1194,7 +1192,6 @@ async def login_oidc(request: Request,
 
 @app.get("/auth")
 async def auth(request: Request,
-               session_state: str | None = None,
                code: str | None = None) -> Any:
     """
     get OIDC authorization code

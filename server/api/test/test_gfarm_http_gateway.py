@@ -1478,6 +1478,35 @@ async def test_parse_authorization_scheme_case_insensitive(monkeypatch: Any) -> 
         assert exc_info.value.status_code == 401
 
 
+# ID: API-AUTH-019
+@pytest.mark.asyncio
+async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
+    from fastapi.responses import HTMLResponse
+
+    called = AsyncMock(return_value=RedirectResponse(url="/after-auth"))
+    monkeypatch.setattr(gfarm_http_gateway, "oidc_auth_common", called)
+    monkeypatch.setattr(
+        gfarm_http_gateway, "FileResponse", lambda _path: HTMLResponse("index-ok")
+    )
+
+    tc = TestClient(gfarm_http_gateway.app)
+
+    resp_with_code = tc.get("/?code=abc&state=xyz", follow_redirects=False)
+    assert resp_with_code.status_code == 307
+    assert resp_with_code.headers["location"] == "/after-auth"
+    assert called.await_count == 1
+
+    resp_without_code = tc.get("/?session_state=only-session", follow_redirects=False)
+    assert resp_without_code.status_code == 200
+    assert resp_without_code.text == "index-ok"
+    assert called.await_count == 1
+
+    resp_empty_code = tc.get("/?code=", follow_redirects=False)
+    assert resp_empty_code.status_code == 200
+    assert resp_empty_code.text == "index-ok"
+    assert called.await_count == 1
+
+
 expect_gfls_stdout_data1 = (
     b'drwxr-xr-x 4 user group 0 Jul 25 04:13:58 2025 .\n'
     b'drwxrwxr-x 5 user group 4 Jul 25 04:14:43 2025 ..\n'
