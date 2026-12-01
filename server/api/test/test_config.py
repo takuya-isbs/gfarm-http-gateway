@@ -79,6 +79,7 @@ base_url = "https://keycloak.test:8443/auth/realms/HPCI"
 meta_url = "https://keycloak.test:8443/auth/realms/HPCI/.well-known/openid-configuration"
 keys_url = ""
 logout_url = ""
+issuers = ["https://issuer1.test", "https://issuer2.test"]
 max_attempts = 3
 retry_interval = 0.5
 
@@ -86,7 +87,6 @@ retry_interval = 0.5
 verify = true
 min_valid_time_remaining = 60
 audience = "hpci"
-issuers = ["https://issuer1.test", "https://issuer2.test"]
 user_claim = "sub"
 
 [redis]
@@ -178,7 +178,10 @@ def test_toml_matches_legacy_app_config(tmp_path: Path) -> None:
     assert legacy_cfg.oidc.meta_url == (
         "https://keycloak.test:8443/auth/realms/HPCI/.well-known/openid-configuration"
     )
-    assert legacy_cfg.token.issuers == ["https://issuer1.test", "https://issuer2.test"]
+    assert legacy_cfg.oidc_providers[0].issuers == [
+        "https://issuer1.test",
+        "https://issuer2.test",
+    ]
     assert legacy_cfg.redis.ttl == 604800
 
 
@@ -472,3 +475,64 @@ def test_empty_non_empty_required_key_raises_config_error(
     pattern = f"REQUIRED \\(non-empty\\): {empty_key}"
     with pytest.raises(gw_config.ConfigError, match=pattern):
         gw_config.load_config(str(toml_path), env={empty_key: ""})
+
+
+# ID: API-CONF-020
+def test_oidc_provider_issuers_parsing_and_env_override(tmp_path: Path) -> None:
+    base_toml = MINIMAL_TOML_CONF.replace(
+        'issuers = ["https://issuer1.test", "https://issuer2.test"]\n',
+        "",
+    )
+    toml_path = tmp_path / "oidc_issuers.toml"
+    toml_path.write_text(
+        base_toml
+        + '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
+        + 'redirect_uri_page = "auth"\noverride_redirect_uri = ""\n'
+        + 'client_id = "client-2"\nclient_secret = "secret-2"\n'
+        + 'base_url = "https://kc2.test/realms/r2"\n'
+        + 'meta_url = "https://kc2.test/realms/r2/.well-known/openid-configuration"\n'
+        + 'keys_url = ""\nlogout_url = ""\n'
+        + 'issuers = ["https://kc2.test/realms/r2"]\n'
+        + '\n[[oidc]]\nid = "third"\ndisplay_name = "Third IdP"\n'
+        + 'redirect_uri_page = "auth"\noverride_redirect_uri = ""\n'
+        + 'client_id = "client-3"\nclient_secret = "secret-3"\n'
+        + 'base_url = "https://kc3.test/realms/r3"\n'
+        + 'meta_url = "https://kc3.test/realms/r3/.well-known/openid-configuration"\n'
+        + 'keys_url = ""\nlogout_url = ""\n'
+        + 'issuer = "https://kc3.test/realms/r3"\n',
+        encoding="utf-8",
+    )
+    cfg = gw_config.load_config(str(toml_path))
+    assert cfg.oidc_providers[0].issuers is None
+    assert cfg.oidc_providers[1].issuers == ["https://kc2.test/realms/r2"]
+    assert cfg.oidc_providers[2].issuers == ["https://kc3.test/realms/r3"]
+
+    env_cfg = gw_config.load_config(
+        str(toml_path),
+        env={"GFARM_HTTP_OIDC_ISSUERS": "https://override1.test,https://override2.test"},
+    )
+    assert env_cfg.oidc_providers[0].issuers == [
+        "https://override1.test",
+        "https://override2.test",
+    ]
+    assert env_cfg.oidc_providers[1].issuers == ["https://kc2.test/realms/r2"]
+
+    # Legacy GFARM_HTTP_TOKEN_ISSUERS falls back to single provider's issuers.
+    single_toml = tmp_path / "single_oidc.toml"
+    single_toml.write_text(base_toml, encoding="utf-8")
+    fallback_cfg = gw_config.load_config(
+        str(single_toml),
+        env={"GFARM_HTTP_TOKEN_ISSUERS": "https://issuer1.test,https://issuer2.test"},
+    )
+    assert fallback_cfg.oidc_providers[0].issuers == [
+        "https://issuer1.test",
+        "https://issuer2.test",
+    ]
+    override_cfg = gw_config.load_config(
+        str(single_toml),
+        env={
+            "GFARM_HTTP_TOKEN_ISSUERS": "https://issuer1.test",
+            "GFARM_HTTP_OIDC_ISSUERS": "https://explicit.test",
+        },
+    )
+    assert override_cfg.oidc_providers[0].issuers == ["https://explicit.test"]

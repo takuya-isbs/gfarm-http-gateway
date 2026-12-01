@@ -36,7 +36,6 @@ CONF_REQUIRED_KEYS: tuple[str, ...] = (
     "GFARM_HTTP_TOKEN_VERIFY",
     "GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING",
     "GFARM_HTTP_TOKEN_AUDIENCE",
-    "GFARM_HTTP_TOKEN_ISSUERS",
     "GFARM_HTTP_TOKEN_USER_CLAIM",
     "GFARM_HTTP_VERIFY_CERT",
     "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
@@ -56,7 +55,6 @@ CONF_EMPTY_ALLOWED_KEYS: frozenset[str] = frozenset(
         "GFARM_HTTP_OIDC_KEYS_URL",
         "GFARM_HTTP_OIDC_LOGOUT_URL",
         "GFARM_HTTP_TOKEN_AUDIENCE",
-        "GFARM_HTTP_TOKEN_ISSUERS",
     }
 )
 
@@ -91,7 +89,6 @@ _TOML_SECTION_MAPS: dict[str, dict[str, str]] = {
         "verify": "GFARM_HTTP_TOKEN_VERIFY",
         "min_valid_time_remaining": "GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING",
         "audience": "GFARM_HTTP_TOKEN_AUDIENCE",
-        "issuers": "GFARM_HTTP_TOKEN_ISSUERS",
         "user_claim": "GFARM_HTTP_TOKEN_USER_CLAIM",
     },
     "redis": {
@@ -130,6 +127,7 @@ _TOML_OIDC_MAP: dict[str, str] = {
     "meta_url": "GFARM_HTTP_OIDC_META_URL",
     "keys_url": "GFARM_HTTP_OIDC_KEYS_URL",
     "logout_url": "GFARM_HTTP_OIDC_LOGOUT_URL",
+    "issuers": "GFARM_HTTP_OIDC_ISSUERS",
     "max_attempts": "GFARM_HTTP_OIDC_MAX_ATTEMPTS",
     "retry_interval": "GFARM_HTTP_OIDC_RETRY_INTERVAL",
 }
@@ -168,6 +166,7 @@ class OidcProviderConfig:
     logout_url: str | None
     max_attempts: int
     retry_interval: float
+    issuers: list[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -175,7 +174,6 @@ class TokenConfig:
     verify: bool
     min_valid_time_remaining: int
     audience: str | None
-    issuers: list[str] | None
     user_claim: str
 
 
@@ -321,6 +319,8 @@ def _extract_oidc_entry(oidc_entry: Mapping[str, Any]) -> dict[str, Any]:
     for toml_key, legacy_key in _TOML_OIDC_MAP.items():
         if toml_key in oidc_entry:
             extracted[legacy_key] = oidc_entry[toml_key]
+    if "GFARM_HTTP_OIDC_ISSUERS" not in extracted and "issuer" in oidc_entry:
+        extracted["GFARM_HTTP_OIDC_ISSUERS"] = oidc_entry["issuer"]
     if "id" in oidc_entry:
         extracted["_OIDC_ID"] = str(oidc_entry["id"])
     if "display_name" in oidc_entry:
@@ -420,6 +420,16 @@ _OIDC_NON_EMPTY_KEYS: tuple[str, ...] = tuple(
 )
 
 
+def _parse_str_list(raw: Any) -> list[str] | None:
+    if raw is None:
+        return None
+    if isinstance(raw, list):
+        items = [str(item).strip() for item in raw if str(item).strip()]
+        return items or None
+    text = str2none(raw)
+    return str2list(text) if text else None
+
+
 def _build_oidc_provider(
     data: Mapping[str, Any],
     logger_obj: Any = None,
@@ -446,6 +456,7 @@ def _build_oidc_provider(
         logout_url=str2none(data["GFARM_HTTP_OIDC_LOGOUT_URL"]),
         max_attempts=int(data["GFARM_HTTP_OIDC_MAX_ATTEMPTS"]),
         retry_interval=float(data["GFARM_HTTP_OIDC_RETRY_INTERVAL"]),
+        issuers=_parse_str_list(data.get("GFARM_HTTP_OIDC_ISSUERS")),
     )
 
 
@@ -515,19 +526,36 @@ def _build_app_config(
         data, default_oidc_template, logger_obj=logger_obj
     )
 
-    raw_issuers = data["GFARM_HTTP_TOKEN_ISSUERS"]
-    token_issuers: list[str] | None
-    if isinstance(raw_issuers, list):
-        token_issuers = [str(item) for item in raw_issuers] if raw_issuers else None
-    else:
-        issuers_str = str2none(raw_issuers)
-        token_issuers = str2list(issuers_str) if issuers_str else None
+    token_issuers = _parse_str_list(data.get("GFARM_HTTP_TOKEN_ISSUERS"))
+    # Legacy .conf fallback: apply GFARM_HTTP_TOKEN_ISSUERS to the single OIDC
+    # provider when [[oidc]].issuers / GFARM_HTTP_OIDC_ISSUERS is not set.
+    if (
+        token_issuers is not None
+        and len(oidc_providers) == 1
+        and oidc_providers[0].issuers is None
+    ):
+        oidc_providers = [
+            OidcProviderConfig(
+                id=oidc_providers[0].id,
+                display_name=oidc_providers[0].display_name,
+                redirect_uri_page=oidc_providers[0].redirect_uri_page,
+                override_redirect_uri=oidc_providers[0].override_redirect_uri,
+                client_id=oidc_providers[0].client_id,
+                client_secret=oidc_providers[0].client_secret,
+                base_url=oidc_providers[0].base_url,
+                meta_url=oidc_providers[0].meta_url,
+                keys_url=oidc_providers[0].keys_url,
+                logout_url=oidc_providers[0].logout_url,
+                max_attempts=oidc_providers[0].max_attempts,
+                retry_interval=oidc_providers[0].retry_interval,
+                issuers=token_issuers,
+            )
+        ]
 
     token = TokenConfig(
         verify=str2bool(data["GFARM_HTTP_TOKEN_VERIFY"]),
         min_valid_time_remaining=int(data["GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING"]),
         audience=str2none(data["GFARM_HTTP_TOKEN_AUDIENCE"]),
-        issuers=token_issuers,
         user_claim=str(data["GFARM_HTTP_TOKEN_USER_CLAIM"]),
     )
 

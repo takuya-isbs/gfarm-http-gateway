@@ -1307,6 +1307,151 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
     assert merged == {"keys": [{"kid": "k1"}, {"kid": "k2"}]}
 
 
+# ID: API-AUTH-016
+@pytest.mark.asyncio
+async def test_verify_token_auto_fetches_issuer_from_metadata(
+    monkeypatch: Any,
+) -> None:
+    from jose import jwt as jose_jwt
+
+    p1 = OidcProviderConfig(
+        id="p1",
+        display_name="P1",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp1.test",
+        meta_url="https://idp1.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    jwk1 = {"kty": "oct", "k": "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2", "kid": "k1"}
+
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1])
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_AUDIENCE", None)
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_metadata",
+        AsyncMock(return_value={"issuer": "https://idp1.test"}),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_jwks",
+        AsyncMock(return_value={"keys": [jwk1]}),
+    )
+
+    exp = int(time.time()) + 3600
+    valid_tok = jose_jwt.encode(
+        {"iss": "https://idp1.test", "sub": "user1", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    wrong_iss_tok = jose_jwt.encode(
+        {"iss": "https://evil.test", "sub": "user1", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    no_iss_tok = jose_jwt.encode(
+        {"sub": "user1", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+
+    claims = await gfarm_http_gateway.verify_token(valid_tok)
+    assert claims is not None
+    assert claims["sub"] == "user1"
+    assert await gfarm_http_gateway.verify_token(wrong_iss_tok) is None
+    assert await gfarm_http_gateway.verify_token(no_iss_tok) is None
+
+
+# ID: API-AUTH-017
+@pytest.mark.asyncio
+async def test_verify_token_uses_matching_provider_jwks_and_issuer(
+    monkeypatch: Any,
+) -> None:
+    from jose import jwt as jose_jwt
+
+    p1 = OidcProviderConfig(
+        id="p1",
+        display_name="P1",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp1.test",
+        meta_url="https://idp1.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+        issuers=["https://idp1.test"],
+    )
+    p2 = OidcProviderConfig(
+        id="p2",
+        display_name="P2",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret=None,
+        base_url="https://idp2.test",
+        meta_url="https://idp2.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    jwk1 = {"kty": "oct", "k": "a2V5LW9uZS1zZWNyZXQtMTIzNDU2Nzg5MDEyMzQ1", "kid": "k1"}
+    jwk2 = {"kty": "oct", "k": "a2V5LXR3by1zZWNyZXQtMTIzNDU2Nzg5MDEyMzQ1", "kid": "k2"}
+
+    async def fake_meta(pid: str | None = None) -> dict[str, str]:
+        if pid == "p2":
+            return {"issuer": "https://idp2.test"}
+        raise AssertionError(f"unexpected metadata fetch for {pid}")
+
+    async def fake_jwks(pid: str | None = None) -> dict[str, Any]:
+        if pid == "p1":
+            return {"keys": [jwk1]}
+        if pid == "p2":
+            return {"keys": [jwk2]}
+        return {"keys": []}
+
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_AUDIENCE", None)
+    monkeypatch.setattr(gfarm_http_gateway, "oidc_metadata", fake_meta)
+    monkeypatch.setattr(gfarm_http_gateway, "oidc_jwks", fake_jwks)
+
+    exp = int(time.time()) + 3600
+    tok1 = jose_jwt.encode(
+        {"iss": "https://idp1.test", "sub": "u1", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    tok2 = jose_jwt.encode(
+        {"iss": "https://idp2.test", "sub": "u2", "exp": exp},
+        jwk2,
+        algorithm="HS256",
+        headers={"kid": "k2"},
+    )
+    # Cross-provider confusion: claims idp2 issuer, signed with idp1 key.
+    confused_tok = jose_jwt.encode(
+        {"iss": "https://idp2.test", "sub": "u2", "exp": exp},
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+
+    assert (await gfarm_http_gateway.verify_token(tok1))["sub"] == "u1"
+    assert (await gfarm_http_gateway.verify_token(tok2))["sub"] == "u2"
+    assert await gfarm_http_gateway.verify_token(confused_tok) is None
+
+
 expect_gfls_stdout_data1 = (
     b'drwxr-xr-x 4 user group 0 Jul 25 04:13:58 2025 .\n'
     b'drwxrwxr-x 5 user group 4 Jul 25 04:14:43 2025 ..\n'

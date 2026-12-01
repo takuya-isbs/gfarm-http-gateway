@@ -67,10 +67,6 @@ logout_url = ""
 verify = true
 min_valid_time_remaining = 60
 audience = "hpci"
-issuers = [
-  "https://metis.hpci.nii.ac.jp/auth/realms/HPCI",
-  "https://metis-c.hpci.nii.ac.jp/auth/realms/HPCI",
-]
 user_claim = "hpci.id"
 
 # ========================================

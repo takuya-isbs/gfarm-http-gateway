@@ -173,13 +173,11 @@ GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING=60
 #   ex.: GFARM_HTTP_TOKEN_AUDIENCE=     (allow any "aud")
 GFARM_HTTP_TOKEN_AUDIENCE=
 
-# GFARM_HTTP_TOKEN_ISSUERS
-#   allow issuers (list of "iss" claim) to verify
+# [optional] GFARM_HTTP_TOKEN_ISSUERS
+#   legacy fallback issuers for the first OIDC provider when GFARM_HTTP_OIDC_ISSUERS is unset
+#   (if omitted or empty, uses "issuer" from GFARM_HTTP_OIDC_META_URL)
 #   ex.: GFARM_HTTP_TOKEN_ISSUERS="https://keycloak.test:8443/auth/realms/HPCI"
-#   ex.: GFARM_HTTP_TOKEN_ISSUERS="https://keycloak1.test:8443/auth/realms/HPCI,https://keycloak2.test:8443/auth/realms/HPCI"
-#   ex.: GFARM_HTTP_TOKEN_ISSUERS=None (allow any "iss" claim)
-#   ex.: GFARM_HTTP_TOKEN_ISSUERS=     (allow any "iss" claim)
-GFARM_HTTP_TOKEN_ISSUERS=
+#GFARM_HTTP_TOKEN_ISSUERS=
 
 # GFARM_HTTP_TOKEN_USER_CLAIM
 #   log the claim in access token as username

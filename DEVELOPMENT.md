@@ -238,8 +238,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (10) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (19) | `Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (15) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (20) | `Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (17) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |
@@ -295,7 +295,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-009`: `test_check_tempdir_mode_rejects_insecure_directory`
 - `API-CORE-010`: `test_classify_gfarm_error`
 
-#### `API-CONF-*` (API-CONF-001..API-CONF-019)
+#### `API-CONF-*` (API-CONF-001..API-CONF-020)
 
 Location: `server/api/test/test_config.py`
 
@@ -318,8 +318,9 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-017`: `test_config_default_toml_excludes_required_keys`
 - `API-CONF-018`: `test_env_oidc_overrides_only_first_provider`
 - `API-CONF-019`: `test_empty_non_empty_required_key_raises_config_error`
+- `API-CONF-020`: `test_oidc_provider_issuers_parsing_and_env_override`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-015)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-017)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -338,6 +339,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-013`: `test_login_oidc_selects_provider_and_rejects_unknown`
 - `API-AUTH-014`: `test_auth_callback_and_refresh_use_session_provider`
 - `API-AUTH-015`: `test_all_oidc_jwks_merges_multiple_provider_keys`
+- `API-AUTH-016`: `test_verify_token_auto_fetches_issuer_from_metadata`
+- `API-AUTH-017`: `test_verify_token_uses_matching_provider_jwks_and_issuer`
 
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 

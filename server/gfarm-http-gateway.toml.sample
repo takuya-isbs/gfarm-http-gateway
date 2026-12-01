@@ -122,6 +122,10 @@ keys_url = ""
 # (env: GFARM_HTTP_OIDC_LOGOUT_URL)
 logout_url = ""
 
+# [optional] Allowed issuers for this provider (if omitted, uses "issuer" from meta_url).
+# (env: GFARM_HTTP_OIDC_ISSUERS, comma-separated string)
+#issuers = ["https://keycloak.test:8443/auth/realms/HPCI"]
+
 # [optional] (env: GFARM_HTTP_OIDC_MAX_ATTEMPTS)
 #max_attempts = 3
 
@@ -143,10 +147,6 @@ min_valid_time_remaining = 60
 # [required] Allowed audience ("aud" claim); empty "" allows any.
 # (env: GFARM_HTTP_TOKEN_AUDIENCE)
 audience = ""
-
-# [required] Allowed issuers (list of "iss" claims); empty [] allows any.
-# (env: GFARM_HTTP_TOKEN_ISSUERS, comma-separated string)
-issuers = []
 
 # [required] Claim in access token logged as username.
 # (env: GFARM_HTTP_TOKEN_USER_CLAIM)

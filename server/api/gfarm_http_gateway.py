@@ -132,7 +132,6 @@ OIDC_LOGOUT_URL = app_config.oidc.logout_url
 TOKEN_VERIFY = app_config.token.verify
 TOKEN_MIN_VALID_TIME_REMAINING = app_config.token.min_valid_time_remaining
 TOKEN_AUDIENCE = app_config.token.audience
-TOKEN_ISSUERS = app_config.token.issuers
 TOKEN_USER_CLAIM = app_config.token.user_claim
 
 VERIFY_CERT = app_config.verify_cert
@@ -826,30 +825,68 @@ async def oidc_jwks(provider_id: str | None = None) -> Any:
         return jwks_cache.get(pid)
 
 
-async def _all_oidc_jwks() -> Any:
-    if len(OIDC_PROVIDERS) == 1:
+async def _merge_provider_jwks(providers: list[OidcProviderConfig]) -> Any:
+    if not providers:
+        return None
+    if len(providers) == 1 and providers == OIDC_PROVIDERS:
         return await oidc_jwks()
+    if len(providers) == 1:
+        return await oidc_jwks(providers[0].id)
     merged_keys: list[Any] = []
-    for p in OIDC_PROVIDERS:
+    for p in providers:
         jwks = await oidc_jwks(p.id)
         if isinstance(jwks, dict) and isinstance(jwks.get("keys"), list):
             merged_keys.extend(jwks["keys"])
     return {"keys": merged_keys} if merged_keys else None
 
 
-async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
+async def _all_oidc_jwks() -> Any:
+    return await _merge_provider_jwks(OIDC_PROVIDERS)
+
+
+async def _provider_issuers(provider_cfg: OidcProviderConfig) -> list[str]:
+    if provider_cfg.issuers:
+        return provider_cfg.issuers
     try:
-        jwks = await _all_oidc_jwks()
-        # if DEBUG:
-        #     logger.debug("jwks=\n" + pf(jwks))
-    except Exception:
-        # logger.error(f"verify_token initialization error: {e}")
-        logger.exception("verify_token initialization error")
-        raise
+        meta = await oidc_metadata(provider_cfg.id)
+    except Exception as e:
+        logger.warning(
+            f"Failed to load OIDC metadata for provider {provider_cfg.id}: {e}"
+        )
+        return []
+    issuer = meta.get("issuer") if isinstance(meta, dict) else None
+    if not isinstance(issuer, str) or not issuer.strip():
+        logger.warning(
+            f"OIDC metadata missing issuer for provider {provider_cfg.id}"
+        )
+        return []
+    return [issuer]
+
+
+async def _matching_oidc_jwks(iss: str) -> Any:
+    matched: list[OidcProviderConfig] = []
+    for p in OIDC_PROVIDERS:
+        if iss in await _provider_issuers(p):
+            matched.append(p)
+    return await _merge_provider_jwks(matched)
+
+
+async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
     try:
         header = jwt.get_unverified_header(access_token)
         if not header:
             raise jwt_error("Invalid header")
+        unverified_claims = jwt.get_unverified_claims(access_token)
+        iss = (
+            unverified_claims.get("iss")
+            if isinstance(unverified_claims, dict)
+            else None
+        )
+        if not isinstance(iss, str) or not iss.strip():
+            raise jwt_error("Missing or invalid issuer")
+        jwks = await _matching_oidc_jwks(iss)
+        if not jwks:
+            raise jwt_error(f"Untrusted issuer or missing JWKS: {iss}")
         alg = header.get("alg")
         options = {'leeway': -TOKEN_MIN_VALID_TIME_REMAINING}
         claims = jwt.decode(
@@ -857,7 +894,7 @@ async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
             jwks,
             algorithms=alg,
             audience=TOKEN_AUDIENCE,
-            issuer=TOKEN_ISSUERS,
+            issuer=iss,
             options=options,
         )
         return claims
