@@ -1,8 +1,9 @@
 # Legacy KEY=value configuration template for gfarm-http-gateway (prefer TOML for new setups).
 # - Required keys must be set in this file or via environment variables; non-empty
-#   values are required (leaving GFARM_HTTP_SESSION_SECRET or
-#   GFARM_HTTP_OIDC_CLIENT_ID empty causes a startup error), except keys explicitly
-#   documented as accepting an empty value.
+#   values are required unless documented as accepting an empty value.
+#   Environment-specific required keys (GFARM_HTTP_ORIGINS,
+#   GFARM_HTTP_SESSION_SECRET, GFARM_HTTP_OIDC_CLIENT_ID/BASE_URL/META_URL)
+#   are commented out; uncomment and set them before starting the server.
 # - Optional keys (e.g. Redis and Logging) fall back to built-in defaults in
 #   server/api/config-default.toml when omitted.
 
@@ -15,9 +16,9 @@
 #   default: empty string ... use ~/.gfarm2rc
 GFARM_HTTP_GFARM_CONFIG_FILE=
 
-# GFARM_HTTP_ORIGINS
+# GFARM_HTTP_ORIGINS (required; uncomment and set)
 #   allowed URLs for CORS (Cross-Origin Resource Sharing)
-GFARM_HTTP_ORIGINS="http://localhost:8000,http://localhost:8080"
+#GFARM_HTTP_ORIGINS="http://localhost:8000,http://localhost:8080"
 
 # GFARM_HTTP_TMPDIR
 # Temporary directory to store token files for long-term exec (gfptar).
@@ -29,11 +30,11 @@ GFARM_HTTP_TMPDIR="/tmp/gfarm-http-gateway"
 # Sessions
 # ========================================
 
-# GFARM_HTTP_SESSION_SECRET (required, must be non-empty)
+# GFARM_HTTP_SESSION_SECRET (required, must be non-empty; uncomment and set)
 #   value: random 32 url-safe base64-encoded bytes
 #          (ex. `openssl rand -base64 32`)
 #   ex.: GFARM_HTTP_SESSION_SECRET="qU70WDyIpXdSOT9/7l0hICy0597EPRs/aPb5Mj5Xniw="
-GFARM_HTTP_SESSION_SECRET=
+#GFARM_HTTP_SESSION_SECRET=
 
 # GFARM_HTTP_SESSION_MAX_AGE
 #   The amount of time a user session remains valid before expiring
@@ -78,10 +79,10 @@ GFARM_HTTP_OIDC_REDIRECT_URI_PAGE=index
 #   ex.: GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI=http://host1/auth
 GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI=
 
-# GFARM_HTTP_OIDC_CLIENT_ID (required, must be non-empty)
+# GFARM_HTTP_OIDC_CLIENT_ID (required, must be non-empty; uncomment and set)
 #   OpenID Connect client ID
 #   ex.: GFARM_HTTP_OIDC_CLIENT_ID=hpci-jwt-server
-GFARM_HTTP_OIDC_CLIENT_ID=
+#GFARM_HTTP_OIDC_CLIENT_ID=
 
 # GFARM_HTTP_OIDC_CLIENT_SECRET
 #   OpenID Connect client secret
@@ -109,19 +110,19 @@ GFARM_HTTP_KEYCLOAK_REALM=
 #   set this to an empty string.
 GFARM_HTTP_KEYCLOAK_RELATIVE_PATH=/auth
 
-# GFARM_HTTP_OIDC_BASE_URL
+# GFARM_HTTP_OIDC_BASE_URL (required, must be non-empty; uncomment and set)
 #   OpenID Connect base URL
 #   (used for string replacement in GFARM_HTTP_OIDC_*)
 #   default is for Keycloak (using GFARM_HTTP_KEYCLOAK_SERVER)
 #   NOTE: "http://" does not work for Gfarm
 #     gfmd[]: <err> [1005366]
 #     SASL: xoauth2_plugin: introspect_token #012 Issuer URL must be HTTPS
-GFARM_HTTP_OIDC_BASE_URL="{GFARM_HTTP_KEYCLOAK_SERVER}{GFARM_HTTP_KEYCLOAK_RELATIVE_PATH}/realms/{GFARM_HTTP_KEYCLOAK_REALM}"
+#GFARM_HTTP_OIDC_BASE_URL="{GFARM_HTTP_KEYCLOAK_SERVER}{GFARM_HTTP_KEYCLOAK_RELATIVE_PATH}/realms/{GFARM_HTTP_KEYCLOAK_REALM}"
 
-# GFARM_HTTP_OIDC_META_URL
+# GFARM_HTTP_OIDC_META_URL (required, must be non-empty; uncomment and set)
 #   url for /.well-known/openid-configuration
 #   See: https://openid.net/specs/openid-connect-discovery-1_0.html#ProviderConfigurationRequest
-GFARM_HTTP_OIDC_META_URL="{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"
+#GFARM_HTTP_OIDC_META_URL="{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"
 
 # GFARM_HTTP_OIDC_KEYS_URL
 #   URL of jwks_uri

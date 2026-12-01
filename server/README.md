@@ -52,6 +52,8 @@ cp gfarm-http-gateway.toml.sample gfarm-http-gateway.toml
 
 2. Edit `gfarm-http-gateway.toml` and update variables for your environment
 
+> NOTE: To support multiple OpenID Connect providers on a single instance, define multiple `[[oidc]]` blocks in `gfarm-http-gateway.toml` and list their issuer URLs in `[token].issuers` (see [`gfarm-http-gateway-for-HPCI.toml.sample`](./gfarm-http-gateway-for-HPCI.toml.sample) and [HPCI Setup Example](#hpci-setup-example-single-container--multiple-openid-connect-providers)).
+
 
 ### Redis
 
@@ -198,7 +200,18 @@ cd gfarm-http-gateway/server
 
 #### 2. Prepare Configuration
 
-Follow **[Option 1 > 2. Prepare Configuration](#2-prepare-configuration)** for `config/`.  
+Build the local image from `server/` first (so `compose.yaml` can be placed in any working directory without depending on a build context):
+
+```bash
+make image
+# or with Podman:
+# make image CONTAINER_TOOL=podman
+# or directly:
+# docker build -t gfarm-http-gateway:latest .
+# podman build -t gfarm-http-gateway:latest .
+```
+
+Follow **[Option 1 > 2. Prepare Configuration](#2-prepare-configuration)** for `config/`.
 
 Place the TLS certificate and key files for NGINX (used for HTTPS termination), e.g.:
 ```bash
@@ -212,13 +225,15 @@ nginx/certs/
 > - `config/certs/` → for gfarm-http-gateway to trust Gfarm
 > - `nginx/certs/` → for NGINX to serve HTTPS to clients
 
-Copy samples and edit:
+Copy samples and edit (you can place these files and `compose.yaml` in any directory):
 ```bash
-cp docker-compose.yaml.sample docker-compose.yaml
+mkdir -p ./nginx ./redis
+cp compose.yaml.sample compose.yaml
 cp nginx.conf.sample ./nginx/gfarm.conf
+cp redis.conf.sample ./redis/redis.conf
 ```
 
-Edit `docker-compose.yaml`:
+Edit `compose.yaml`:
 - Set `--forwarded-allow-ips` to the gfarm-http-gateway container command, e.g.:
   - `command: --host 0.0.0.0 --port 8000 --forwarded-allow-ips '<REVERSE_PROXY_IP>'`
 - Mount Redis files to Redis container, e.g.:
@@ -238,24 +253,7 @@ Edit `nginx/gfarm.conf`:
   - `ssl_certificate     /etc/nginx/certs/cert.pem;`
   - `ssl_certificate_key /etc/nginx/certs/key.pem;`
 
-> NOTE: This example uses `redis.conf.sample` as a redis configuration file.  
-> If you want to customize Redis settings, copy the sample file and mount the copy:
-> ```
-> cp ./redis.conf.sample ./redis/redis.conf
-> # edit ./redis/redis.conf as you like (e.g., AOF settings)
-> ```
-> Update `docker-compose.yaml` to point at your copy:
-> ```diff
->  services:
->  ...
->    redis:
->      volumes:
-> -      - ./redis.conf.sample:/config/redis.conf:ro
-> +      - ./redis/redis.conf:/config/redis.conf:ro
->        - redis-data:/data
-> ```
->
-> For detailed options and recommended values, consult the official Redis documentation and adjust settings to your requirements.
+Edit `./redis/redis.conf` as needed (e.g., AOF settings). For detailed options and recommended values, consult the official Redis documentation and adjust settings to your requirements.
 
 #### 3. Launch with Docker Compose
 
@@ -323,132 +321,46 @@ docker compose down
 ```
 
 
-## HPCI Setup Example: with an alternative system
+## HPCI Setup Example (Single Container / Multiple OpenID Connect Providers)
 
-This example targets HPCI Shared Storage and uses Docker Compose. It runs two gfarm-http-gateway instances on one hostname (main at `/` and alternative at `/sub/`) each using a different IdP.
-Adjust IPs/hostnames to your production environment.
+This example targets HPCI Shared Storage using the unified `compose.yaml.sample` and `gfarm-http-gateway-for-HPCI.toml.sample`.
+Adjust IPs/hostnames and secrets for your environment.
 
-This example uses the following files:
+### 1. Prepare Configuration
 
-- **`docker-compose-for-HPCI-with-sub.yaml`**
-- **`nginx-for-HPCI-with-sub.conf`** - referenced by `docker-compose-for-HPCI-with-sub.yaml`
-- **`templates/login-idp-switch.html`** - referenced by `docker-compose-for-HPCI-with-sub.yaml`
-- **`gfarm-http-gateway-for-HPCI.conf`** - referenced by `docker-compose-for-HPCI-with-sub.yaml`
-- **`gfarm-http-gateway-for-HPCI-sub.conf`** - referenced by `docker-compose-for-HPCI-with-sub.yaml`
-- **`redis.conf.sample`** - referenced by `docker-compose-for-HPCI-with-sub.yaml`
-
-### Prepare Configuration
-
-Create a working copy and edit as needed:
+Build the local image from `server/` first:
 
 ```bash
-cp nginx-for-HPCI-with-sub.conf.sample ./nginx/nginx-for-HPCI-with-sub.conf
-cp gfarm-http-gateway-for-HPCI.conf.sample ./config/gfarm-http-gateway-for-HPCI.conf
-cp gfarm-http-gateway-for-HPCI-sub.conf.sample ./config/gfarm-http-gateway-for-HPCI-sub.conf
-cp templates/login-idp-switch.html.sample ./templates/login-idp-switch.html
+docker build -t gfarm-http-gateway:latest .
 ```
 
-Run the following script to download HPCI-specific `gfarm2.conf` and CA certificate:
+Create working copies and download HPCI-specific `gfarm2.conf` and CA certificate (these files and `compose.yaml` can be placed in any directory):
+
 ```bash
+mkdir -p ./nginx ./redis
+cp compose.yaml.sample compose.yaml
+cp nginx.conf.sample ./nginx/gfarm.conf
+cp redis.conf.sample ./redis/redis.conf
+cp gfarm-http-gateway-for-HPCI.toml.sample ./config/gfarm-http-gateway.toml
 ./download-HPCI-config.sh
 ```
 
-Place the TLS certificate and key files for NGINX (used for HTTPS termination), e.g.:
-```bash
-nginx/certs/
-├── cert.pem   # your server certificate
-└── key.pem    # your private key
-```
+Place the TLS certificate and key files for NGINX under `nginx/certs/` (`cert.pem`, `key.pem`), or remove `nginx-proxy` from `compose.yaml` if using an existing reverse proxy.
 
-If you use an existing reverse proxy, remove the bundled `nginx-proxy` service from `docker-compose-for-HPCI-with-sub.yaml` and configure your proxy using `nginx-for-HPCI-with-sub.conf.sample` as a reference.
+In `./config/gfarm-http-gateway.toml` (see [gfarm-http-gateway-for-HPCI.toml.sample](gfarm-http-gateway-for-HPCI.toml.sample) for the full configuration):
 
-If you want to customize Redis settings, see the note in **[Option 2 > 2. Prepare Configuration](#2-prepare-configuration-1)**.
+- Uncomment and set `origins` for your host.
+- Uncomment and set `[session].secret` (`openssl rand -base64 32`).
+- Both HPCI (`metis.hpci.nii.ac.jp`) and HPCI Secondary (`metis-c.hpci.nii.ac.jp`) `[[oidc]]` blocks are enabled by default (comment out `hpci-secondary` and its entry in `[token].issuers` if unused).
+- When two or more `[[oidc]]` blocks are configured, `/login` shows a provider dropdown (`<select name="provider">`) in configuration-file order, and `/login_oidc?provider=<id>` targets a specific provider (omitting `provider` uses the first entry).
+- `GFARM_HTTP_OIDC_*` environment variable overrides apply only to the first `[[oidc]]` entry.
 
-#### Production settings (required)
-
-**`docker-compose-for-HPCI-with-sub.yaml`:**
-
-- gfarm-http-gateway:
-  - `command: --host 0.0.0.0 --port 8080 --forwarded-allow-ips '<REVERSE_PROXY_IP>'`
-- gfarm-http-gateway-sub:
-  - `command: --host 0.0.0.0 --port 8080 --root-path /sub --forwarded-allow-ips '<REVERSE_PROXY_IP>'`
-
-> NOTE: `<REVERSE_PROXY_IP>`  
-> Add all IP addresses of your reverse proxies, or use '*' (allow all).
-> For details, see: [Quick Start > Option 2 > 2. Prepare Configuration](#2-prepare-configuration-1)
-
-**`nginx/nginx-for-HPCI-with-sub.conf`:**
-
-- `server_name`: your public FQDN
-
-> NOTE: For detailed options and recommended values, consult the official NGINX documentation and adjust settings to your requirements.
-
-**`templates/login-idp-switch.html`:**
-
-- Set the login buttons to your real URLs:  
-  - Main: `location.href='https://<YOUR_HOST>/login_oidc'`  
-  - Alternative: `location.href='https://<YOUR_HOST>/sub/login_oidc'`
-
-**`config/gfarm-http-gateway-for-HPCI*.conf`:**
-
-**Edit `gfarm-http-gateway-for-HPCI.conf`:**
-
-Edit the following two files:  
-`gfarm-http-gateway-for-HPCI.conf` (main)  
-`gfarm-http-gateway-for-HPCI-sub.conf` (alternative)
-
-- **`GFARM_HTTP_SESSION_SECRET`** - set a strong, random secret. The decoded value must be 32 bytes for Fernet.
-
-  Generate a random value (44 Base64 chars):
-  ```bash
-  openssl rand -base64 32
-  ```
-
-  Then set it in the config (single line, quoted):
-  ```conf
-  GFARM_HTTP_SESSION_SECRET="PASTE_THE_RANDOM_STRING_HERE"
-  ```
-
-- **IdP redirect handling** - register the **gfarm-http-gateway host** at your IdP as an allowed redirect URI, and **leave the override empty** so the app uses the reverse-proxied URL:
-
-  ```conf
-  GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI=
-  ```
-
-
-### Start gfarm-http-gateway with an alternative system
-
-#### 1. Launch with Docker Compose
+### 2. Launch and Stop with Docker Compose
 
 ```bash
-docker compose -f docker-compose-for-HPCI-with-sub.yaml up -d --build
+docker compose up -d
+docker compose down
 ```
-
-#### 2. Stop the containers
-
-```bash
-docker compose -f docker-compose-for-HPCI-with-sub.yaml down
-```
-
-
-### For development (HTTP)
-
-This variant is for local development and experiments. It runs two gfarm-http-gateway instances on a single host (main at `/main/`, alternative at `/sub/`) and uses HTTP. **Do not expose this setup to the Internet.**
-
-This example uses the following files:
-
-- **`docker-compose-for-HPCI-dev-with-sub.yaml`**
-- **`nginx-for-HPCI-dev-with-sub.conf`** - referenced by `docker-compose-for-HPCI-dev-with-sub.yaml`
-- **`templates/login-idp-switch-dev.html`** - referenced by `docker-compose-for-HPCI-dev-with-sub.yaml`
-- **`gfarm-http-gateway-for-HPCI-dev.conf`** - referenced by `docker-compose-for-HPCI-dev-with-sub.yaml`
-- **`gfarm-http-gateway-for-HPCI-dev-sub.conf`** - referenced by `docker-compose-for-HPCI-dev-with-sub.yaml`
-- **`redis.conf.sample`** - referenced by `docker-compose-for-HPCI-dev-with-sub.yaml`
-
-#### Start gfarm-http-gateway with an alternative system
-
-See [Start gfarm-http-gateway with an alternative system](#start-gfarm-http-gateway-with-an-alternative-system) and run Docker Compose with `docker-compose-for-HPCI-dev-with-sub.yaml`.
-
-- **After login:** In this example you **always** access gfarm-http-gateway via a subpath. The IdP redirects to `http://localhost:8080/` with the access token. You must append the required subpath **after** `http://localhost:8080/` (e.g., `http://localhost:8080/main/...`, `http://localhost:8080/sub/...`) so that the subpath instance of gfarm-http-gateway picks up the token. If you land on `/` and see a 404, just add the subpath; you don’t need to sign in again.
 
 
 ## Update gfarm-http-gateway and Gfarm client with Docker
@@ -461,15 +373,16 @@ See [Start gfarm-http-gateway with an alternative system](#start-gfarm-http-gate
 # Update gfarm-http-gateway repository
 git pull
 
-# Rebuild 
-# (Docker)
-docker build -t gfarm-http-gateway:latest .
-# or (Docker Compose)
-docker compose build
+# Rebuild local image
+make image
+# or with Podman:
+# make image CONTAINER_TOOL=podman
+# Then recreate containers if using Compose:
+# docker compose up -d
 ```
 
 > NOTE: If you need a clean rebuild ignoring cache, add `--no-cache`:  
-> `docker build --no-cache -t gfarm-http-gateway:latest .` or `docker compose build --no-cache`.
+> `docker build --no-cache -t gfarm-http-gateway:latest .`
 
 ### Update Gfarm client on gfarm-http-gateway
 

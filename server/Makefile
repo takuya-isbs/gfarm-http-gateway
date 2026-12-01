@@ -2,7 +2,7 @@ test: test-unit lint-python test-unit-webui-chromium
 
 test-all: test-unit lint-python test-unit-webui-all test-client
 
-.PHONY: test test-all test-unit-webui-chromium test-unit-webui-coverage test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile-chrome test-unit-webui-mobile-safari test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy
+.PHONY: test test-all test-unit-webui-chromium test-unit-webui-coverage test-unit-webui-firefox test-unit-webui-webkit test-unit-webui-mobile-chrome test-unit-webui-mobile-safari test-unit-webui-mobile test-unit-webui-all lint lint-python lint-frontend test-ruff test-mypy image build-image
 
 lint: lint-python lint-frontend
 
@@ -93,3 +93,10 @@ setup-latest-freeze:
 
 clear-venv:
 	rm -rf ./venv
+
+CONTAINER_TOOL ?= $(shell command -v docker >/dev/null 2>&1 && echo docker || echo podman)
+IMAGE_NAME ?= gfarm-http-gateway:latest
+CONTAINER_BUILD_ARGS ?=
+
+image build-image:
+	DOCKER_BUILDKIT=1 $(CONTAINER_TOOL) build $(CONTAINER_BUILD_ARGS) -t $(IMAGE_NAME) .

@@ -1,0 +1,81 @@
+# See gfarm-http-gateway.toml.sample for details.
+
+# ========================================
+# Basic
+# ========================================
+gfarm_config_file = ""
+# [required] Uncomment and set allowed URLs for CORS.
+#origins = ["https://your-host.example"]
+tmpdir = "/tmp/gfarm-http"
+recursive_max_depth = 16
+
+verify_cert = true
+async_gfexport = true
+debug = false
+
+# ========================================
+# Sessions
+# ========================================
+[session]
+# [required] Uncomment and set your own key (`openssl rand -base64 32`).
+#secret = "PASTE_GENERATED_SECRET_HERE"
+max_age = 604800
+compress_type = "gzip"
+encrypt = true
+
+# ========================================
+# Authentication
+# ========================================
+[auth]
+sasl_mechanism_for_password = "PLAIN"
+allow_anonymous = false
+
+# ========================================
+# OpenID Connect
+# ========================================
+# Repeat [[oidc]] blocks to support multiple OpenID Connect providers on one instance.
+[[oidc]]
+id = "hpci"
+display_name = "HPCI"
+redirect_uri_page = "index"
+# Leave empty behind a reverse proxy so the proxied URL is used, or set explicitly.
+override_redirect_uri = ""
+client_id = "hpci-pub"
+client_secret = ""
+base_url = "https://metis.hpci.nii.ac.jp/auth/realms/HPCI"
+meta_url = "https://metis.hpci.nii.ac.jp/auth/realms/HPCI/.well-known/openid-configuration"
+keys_url = ""
+logout_url = ""
+
+# Secondary HPCI OpenID Connect provider (metis-c; comment out if unused):
+[[oidc]]
+id = "hpci-secondary"
+display_name = "HPCI (Secondary / metis-c)"
+redirect_uri_page = "index"
+override_redirect_uri = ""
+client_id = "hpci-pub"
+client_secret = ""
+base_url = "https://metis-c.hpci.nii.ac.jp/auth/realms/HPCI"
+meta_url = "https://metis-c.hpci.nii.ac.jp/auth/realms/HPCI/.well-known/openid-configuration"
+keys_url = ""
+logout_url = ""
+
+# ========================================
+# Tokens
+# ========================================
+[token]
+verify = true
+min_valid_time_remaining = 60
+audience = "hpci"
+issuers = [
+  "https://metis.hpci.nii.ac.jp/auth/realms/HPCI",
+  "https://metis-c.hpci.nii.ac.jp/auth/realms/HPCI",
+]
+user_claim = "hpci.id"
+
+# ========================================
+# Database (Redis)
+# ========================================
+[redis]
+host = "redis"
+id_prefix = "gfarm"

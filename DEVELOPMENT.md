@@ -217,6 +217,20 @@ The login flow is the same for Compose `http-gw` and the c2 development server; 
 
 The installed and checkout-based commands were tested in c1 against Compose `http-gw`; `whoami` returned `user1` and the root listing succeeded. The c2 URL is the alternative when using the development server.
 
+### Local HPCI verification (`server/hpci-dev`)
+
+For developer-local verification against the HPCI OpenID Connect providers (`metis.hpci.nii.ac.jp` and `metis-c.hpci.nii.ac.jp`) using `override_redirect_uri = "http://localhost:8080/"` and self-signed TLS certificates, see [server/hpci-dev/README.md](server/hpci-dev/README.md).
+
+From `server/hpci-dev`:
+
+```sh
+make build   # build local gfarm-http-gateway:latest image (CONTAINER_TOOL=podman for Podman)
+make setup   # fetch HPCI config/CA via ../download-HPCI-config.sh and generate local config & TLS certs
+make up      # start Compose services
+make down    # stop Compose services
+make clean   # remove downloaded/generated files (prompts for confirmation)
+```
+
 ## Test suite inventory and IDs
 
 All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN>` format so new tests can be added within a functional group without renumbering unrelated suites. Each test definition carries an `ID:` comment above it, and Makefiles and runner scripts annotate the ID patterns they invoke. When adding, removing, or renaming a test case, update the `ID:` comment in the test file, any affected caller comments, and the category counts and Case ID list in this section.

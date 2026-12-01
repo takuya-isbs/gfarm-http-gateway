@@ -306,12 +306,17 @@ def test_bundled_sample_configs_load_cleanly() -> None:
     sample_conf = server_dir / "gfarm-http-gateway.conf.sample"
     sample_toml = server_dir / "gfarm-http-gateway.toml.sample"
 
-    with pytest.raises(gw_config.ConfigError, match="non-empty"):
+    with pytest.raises(gw_config.ConfigError, match="REQUIRED:"):
         gw_config.load_config(str(sample_toml), env={})
 
     required_env = {
+        "GFARM_HTTP_ORIGINS": "http://localhost:8000,http://localhost:8080",
         "GFARM_HTTP_SESSION_SECRET": "test-secret",
         "GFARM_HTTP_OIDC_CLIENT_ID": "test-client-id",
+        "GFARM_HTTP_OIDC_BASE_URL": "https://keycloak.test/realms/test",
+        "GFARM_HTTP_OIDC_META_URL": (
+            "https://keycloak.test/realms/test/.well-known/openid-configuration"
+        ),
     }
     conf_cfg = gw_config.load_config(str(sample_conf), env=required_env)
     toml_cfg = gw_config.load_config(str(sample_toml), env=required_env)
@@ -333,12 +338,20 @@ def test_env_only_without_config_file(tmp_path: Path) -> None:
         Path(__file__).resolve().parents[2] / "gfarm-http-gateway.conf.sample"
     ))
     env["GFARM_HTTP_DEBUG"] = "yes"
+    env["GFARM_HTTP_ORIGINS"] = "http://localhost:8000,http://localhost:8080"
     env["GFARM_HTTP_SESSION_SECRET"] = "test-secret"
     env["GFARM_HTTP_OIDC_CLIENT_ID"] = "test-client-id"
+    env["GFARM_HTTP_OIDC_BASE_URL"] = "https://keycloak.test/realms/test"
+    env["GFARM_HTTP_OIDC_META_URL"] = (
+        "https://keycloak.test/realms/test/.well-known/openid-configuration"
+    )
 
     cfg = gw_config.load_config(str(missing_file), env=env)
     assert cfg.debug is True
-    assert cfg.oidc.meta_url == "/auth/realms//.well-known/openid-configuration"
+    assert (
+        cfg.oidc.meta_url
+        == "https://keycloak.test/realms/test/.well-known/openid-configuration"
+    )
 
 
 # ID: API-CONF-013
@@ -368,10 +381,13 @@ def test_parse_syslog_address_variants(value: object, expected: object) -> None:
             "gfarm-http-gateway-for-docker-dist.toml",
             {"GFARM_HTTP_GFARM_CONFIG_FILE": "/etc/gfarm2.conf"},
         ),
-        ("gfarm-http-gateway-for-HPCI-dev.conf", {}),
-        ("gfarm-http-gateway-for-HPCI-dev-sub.conf", {}),
-        ("gfarm-http-gateway-for-HPCI.conf.sample", {}),
-        ("gfarm-http-gateway-for-HPCI-sub.conf.sample", {}),
+        (
+            "gfarm-http-gateway-for-HPCI.toml.sample",
+            {
+                "GFARM_HTTP_ORIGINS": "https://hpci.example",
+                "GFARM_HTTP_SESSION_SECRET": "test-secret",
+            },
+        ),
     ],
 )
 def test_bundled_other_conf_samples_load_cleanly(

@@ -1,8 +1,9 @@
 # Configuration template for gfarm-http-gateway.
 # - [required]: Must be set in this file or via the corresponding GFARM_HTTP_*
-#   environment variable. Non-empty values are required unless noted as
-#   `"" allowed` / `[] allowed`; leaving required keys empty (such as
-#   session.secret or [[oidc]].client_id) causes a startup error.
+#   environment variable. Environment-specific required keys (origins,
+#   session.secret, [[oidc]].client_id/base_url/meta_url) are commented out;
+#   uncomment and set your values before starting the server. Non-empty values
+#   are required unless noted as `"" allowed` / `[] allowed`.
 # - [optional]: Commented-out settings use the built-in defaults defined in
 #   server/api/config-default.toml; uncomment only the keys you want to override.
 # - Every setting (except [[oidc]].id and [[oidc]].display_name) can also be
@@ -18,9 +19,9 @@
 # (env: GFARM_HTTP_GFARM_CONFIG_FILE)
 gfarm_config_file = ""
 
-# [required] Allowed URLs for CORS (Cross-Origin Resource Sharing).
+# [required] Uncomment and set allowed URLs for CORS (Cross-Origin Resource Sharing).
 # (env: GFARM_HTTP_ORIGINS, comma-separated string)
-origins = ["http://localhost:8000", "http://localhost:8080"]
+#origins = ["http://localhost:8000", "http://localhost:8080"]
 
 # [required] Temporary directory to store token files for long-term exec (gfptar).
 # (env: GFARM_HTTP_TMPDIR)
@@ -42,10 +43,10 @@ debug = false
 # Sessions
 # ========================================
 [session]
-# [required] Random 32 url-safe base64-encoded bytes (ex. `openssl rand -base64 32`).
+# [required] Uncomment and set random 32 url-safe base64-encoded bytes (ex. `openssl rand -base64 32`).
 # Must be non-empty before starting the server.
 # (env: GFARM_HTTP_SESSION_SECRET)
-secret = ""
+#secret = ""
 
 # [required] The amount of time (sec) a user session remains valid before expiring.
 # (env: GFARM_HTTP_SESSION_MAX_AGE)
@@ -96,22 +97,22 @@ redirect_uri_page = "index"
 # (env: GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI)
 override_redirect_uri = ""
 
-# [required] OpenID Connect client ID (must be non-empty before starting the server).
+# [required] Uncomment and set OpenID Connect client ID (must be non-empty).
 # (env: GFARM_HTTP_OIDC_CLIENT_ID)
-client_id = ""
+#client_id = ""
 
 # [required] Empty string "" for public OIDC client.
 # (env: GFARM_HTTP_OIDC_CLIENT_SECRET)
 client_secret = ""
 
-# [required] Base URL of the OpenID Connect provider
+# [required] Uncomment and set base URL of the OpenID Connect provider
 # (e.g. "https://keycloak.test:8443/auth/realms/HPCI").
 # (env: GFARM_HTTP_OIDC_BASE_URL)
-base_url = "/auth/realms/"
+#base_url = "https://keycloak.test:8443/auth/realms/HPCI"
 
-# [required] URL for /.well-known/openid-configuration.
+# [required] Uncomment and set URL for /.well-known/openid-configuration.
 # (env: GFARM_HTTP_OIDC_META_URL)
-meta_url = "/auth/realms//.well-known/openid-configuration"
+#meta_url = "https://keycloak.test:8443/auth/realms/HPCI/.well-known/openid-configuration"
 
 # [required] URL of jwks_uri (empty string "" uses URL in JSON from meta_url).
 # (env: GFARM_HTTP_OIDC_KEYS_URL)

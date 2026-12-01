@@ -11,7 +11,6 @@ __pycache__
 
 gfarm-http-gateway.conf
 redis.conf
-login-idp-switch.html
 
 server/config/*
 !server/config/.gitkeep
@@ -22,3 +21,8 @@ server/redis/*
 
 server/vender/*
 !server/vender/gfarm/.gitkeep
+
+server/hpci-dev/config/
+server/hpci-dev/nginx/
+server/hpci-dev/redis/
+server/hpci-dev/get_gfarm2conf.sh
