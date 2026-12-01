@@ -1455,6 +1455,29 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
     assert await gfarm_http_gateway.verify_token(confused_tok) is None
 
 
+# ID: API-AUTH-018
+@pytest.mark.asyncio
+async def test_parse_authorization_scheme_case_insensitive(monkeypatch: Any) -> None:
+    import base64
+
+    from fastapi import HTTPException
+
+    basic_cred = base64.b64encode(b"alice:s3cr3t").decode()
+    for scheme in ("Basic", "basic", "BASIC", "BaSiC"):
+        res = await gfarm_http_gateway.parse_authorization(f"{scheme} {basic_cred}")
+        assert res == (gfarm_http_gateway.AUTHZ_TYPE_PASSWORD, "alice", "s3cr3t")
+
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_VERIFY", False)
+    for scheme in ("Bearer", "bearer", "BEARER", "BeArEr"):
+        res = await gfarm_http_gateway.parse_authorization(f"{scheme} tok123")
+        assert res == (gfarm_http_gateway.AUTHZ_TYPE_OAUTH, None, "tok123")
+
+    for bad_header in ("Digest abc", "Token tok123", "Basic", "Unknown scheme"):
+        with pytest.raises(HTTPException) as exc_info:
+            await gfarm_http_gateway.parse_authorization(bad_header)
+        assert exc_info.value.status_code == 401
+
+
 expect_gfls_stdout_data1 = (
     b'drwxr-xr-x 4 user group 0 Jul 25 04:13:58 2025 .\n'
     b'drwxrwxr-x 5 user group 4 Jul 25 04:14:43 2025 ..\n'

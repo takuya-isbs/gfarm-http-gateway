@@ -1375,9 +1375,11 @@ async def parse_authorization(authz_str: str) -> Any:
     if len(authz) < 2:
         raise INVALID_AUTHZ
 
-    authz_key = authz[0]
+    # Authentication schemes are case-insensitive
+    # (RFC 7235 Section 2.1 / RFC 9110 Section 11.1).
+    authz_key = authz[0].lower()
     authz_token = authz[1]
-    if authz_key == AUTHZ_KEY_BASIC:
+    if authz_key == AUTHZ_KEY_BASIC.lower():
         authz_type = AUTHZ_TYPE_PASSWORD
         try:
             b = base64.b64decode(authz_token.encode())
@@ -1392,7 +1394,7 @@ async def parse_authorization(authz_str: str) -> Any:
             passwd = user_pass[1]
         else:
             raise INVALID_AUTHZ
-    elif authz_key == AUTHZ_KEY_BEARER:
+    elif authz_key == AUTHZ_KEY_BEARER.lower():
         if TOKEN_VERIFY:
             claims = await verify_token(authz_token, use_raise=False)
             if not claims:
