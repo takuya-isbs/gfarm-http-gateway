@@ -17,6 +17,16 @@
       <div id="error" class="alert alert-danger d-none" role="alert"></div>
 
       <form action="./login_oidc" method="GET">
+        {% if oidc_providers is defined and oidc_providers | length > 1 %}
+        <div class="mb-3">
+          <label for="oidc-provider" class="form-label">OpenID provider</label>
+          <select class="form-select" id="oidc-provider" name="provider">
+            {% for p in oidc_providers %}
+            <option value="{{ p.id }}">{{ p.display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
         <details class="mb-3">
           <summary class="text-primary" style="cursor: pointer;">
             Gfarm username (optional)

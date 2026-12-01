@@ -1,125 +1,223 @@
 # Configuration template for gfarm-http-gateway.
-# - Required settings are uncommented below.
-# - Commented-out optional settings use the built-in defaults defined in
+# - [required]: Must be set in this file or via the corresponding GFARM_HTTP_*
+#   environment variable. Non-empty values are required unless noted as
+#   `"" allowed` / `[] allowed`; leaving required keys empty (such as
+#   session.secret or [[oidc]].client_id) causes a startup error.
+# - [optional]: Commented-out settings use the built-in defaults defined in
 #   server/api/config-default.toml; uncomment only the keys you want to override.
 # - Every setting (except [[oidc]].id and [[oidc]].display_name) can also be
-#   overridden by the GFARM_HTTP_* environment variable shown in each comment.
+#   overridden by the GFARM_HTTP_* environment variable shown above each key.
+#   For [[oidc]], GFARM_HTTP_OIDC_* overrides apply only to the first provider.
 
 # ========================================
 # Basic
 # ========================================
 
-# Specify a Gfarm configuration file instead of ~/.gfarm2rc.
-# Empty string uses ~/.gfarm2rc.
-gfarm_config_file = "" # env: GFARM_HTTP_GFARM_CONFIG_FILE
+# [required] Specify a Gfarm configuration file instead of ~/.gfarm2rc.
+# Empty string "" uses ~/.gfarm2rc.
+# (env: GFARM_HTTP_GFARM_CONFIG_FILE)
+gfarm_config_file = ""
 
-# Allowed URLs for CORS (Cross-Origin Resource Sharing).
-# env: GFARM_HTTP_ORIGINS (comma-separated string)
+# [required] Allowed URLs for CORS (Cross-Origin Resource Sharing).
+# (env: GFARM_HTTP_ORIGINS, comma-separated string)
 origins = ["http://localhost:8000", "http://localhost:8080"]
 
-# Temporary directory to store token files for long-term exec (gfptar).
-tmpdir = "/tmp/gfarm-http-gateway" # env: GFARM_HTTP_TMPDIR
+# [required] Temporary directory to store token files for long-term exec (gfptar).
+# (env: GFARM_HTTP_TMPDIR)
+tmpdir = "/tmp/gfarm-http-gateway"
 
-# Maximum number of recursive levels (0~).
-recursive_max_depth = 16 # env: GFARM_HTTP_RECURSIVE_MAX_DEPTH
+# [required] Maximum number of recursive levels (0~).
+# (env: GFARM_HTTP_RECURSIVE_MAX_DEPTH)
+recursive_max_depth = 16
 
 # Development & Debug (for production, keep default values).
-verify_cert = true # env: GFARM_HTTP_VERIFY_CERT (or REQUESTS_CA_BUNDLE for custom CA path)
-async_gfexport = true # env: GFARM_HTTP_ASYNC_GFEXPORT
-debug = false # env: GFARM_HTTP_DEBUG
+# [required] (env: GFARM_HTTP_VERIFY_CERT, or REQUESTS_CA_BUNDLE for custom CA path)
+verify_cert = true
+# [required] (env: GFARM_HTTP_ASYNC_GFEXPORT)
+async_gfexport = true
+# [required] (env: GFARM_HTTP_DEBUG)
+debug = false
 
 # ========================================
 # Sessions
 # ========================================
 [session]
-# Random 32 url-safe base64-encoded bytes (ex. `openssl rand -base64 32`).
-secret = "" # env: GFARM_HTTP_SESSION_SECRET
-# The amount of time (sec) a user session remains valid before expiring.
-max_age = 604800 # env: GFARM_HTTP_SESSION_MAX_AGE
-# Compression type to compress session strings in cookie ("gzip" or "bz2").
-compress_type = "gzip" # env: GFARM_HTTP_SESSION_COMPRESS_TYPE
-# Encrypt session data in cookie.
-encrypt = true # env: GFARM_HTTP_SESSION_ENCRYPT
+# [required] Random 32 url-safe base64-encoded bytes (ex. `openssl rand -base64 32`).
+# Must be non-empty before starting the server.
+# (env: GFARM_HTTP_SESSION_SECRET)
+secret = ""
+
+# [required] The amount of time (sec) a user session remains valid before expiring.
+# (env: GFARM_HTTP_SESSION_MAX_AGE)
+max_age = 604800
+
+# [required] Compression type to compress session strings in cookie ("gzip" or "bz2").
+# (env: GFARM_HTTP_SESSION_COMPRESS_TYPE)
+compress_type = "gzip"
+
+# [required] Encrypt session data in cookie.
+# (env: GFARM_HTTP_SESSION_ENCRYPT)
+encrypt = true
 
 # ========================================
 # Authentication
 # ========================================
 [auth]
-# SASL mechanism for password authentication ("PLAIN" or "LOGIN").
-sasl_mechanism_for_password = "PLAIN" # env: GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD
-# Allow anonymous access (use SASL:ANONYMOUS).
-allow_anonymous = false # env: GFARM_HTTP_ALLOW_ANONYMOUS
-# Display name to attach when using anonymous access (default in server/api/config-default.toml).
-#anonymous_username = "Guest" # env: GFARM_HTTP_ANONYMOUS_USERNAME
+# [required] SASL mechanism for password authentication ("PLAIN" or "LOGIN").
+# (env: GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD)
+sasl_mechanism_for_password = "PLAIN"
+
+# [required] Allow anonymous access (use SASL:ANONYMOUS).
+# (env: GFARM_HTTP_ALLOW_ANONYMOUS)
+allow_anonymous = false
+
+# [optional] Display name to attach when using anonymous access
+# (default in server/api/config-default.toml).
+# (env: GFARM_HTTP_ANONYMOUS_USERNAME)
+#anonymous_username = "Guest"
 
 # ========================================
 # OpenID Connect
 # ========================================
-# [[oidc]] can be repeated in future multi-provider setups; currently one block is supported.
+# [[oidc]] can be repeated for multiple providers; GFARM_HTTP_OIDC_* environment
+# variable overrides apply only to the first [[oidc]] block.
 [[oidc]]
-#id = "default" # default in server/api/config-default.toml; no env override
-#display_name = "OpenID provider" # default in server/api/config-default.toml; no env override
-# Switch a page for redirect_uri to get OIDC authorization code ("index" or "auth").
-redirect_uri_page = "index" # env: GFARM_HTTP_OIDC_REDIRECT_URI_PAGE
-# Use this URI instead of redirect_uri_page when non-empty.
-override_redirect_uri = "" # env: GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI
-client_id = "" # env: GFARM_HTTP_OIDC_CLIENT_ID
-# Empty string for public OIDC client.
-client_secret = "" # env: GFARM_HTTP_OIDC_CLIENT_SECRET
-# Base URL of the OpenID Connect provider (e.g. "https://keycloak.test:8443/auth/realms/HPCI").
-base_url = "/auth/realms/" # env: GFARM_HTTP_OIDC_BASE_URL
-# URL for /.well-known/openid-configuration.
-meta_url = "/auth/realms//.well-known/openid-configuration" # env: GFARM_HTTP_OIDC_META_URL
-# URL of jwks_uri (empty string uses URL in JSON from meta_url).
-keys_url = "" # env: GFARM_HTTP_OIDC_KEYS_URL
-# URL of end_session_endpoint (empty string uses URL in JSON from meta_url).
-logout_url = "" # env: GFARM_HTTP_OIDC_LOGOUT_URL
-#max_attempts = 3 # env: GFARM_HTTP_OIDC_MAX_ATTEMPTS
-#retry_interval = 0.5 # env: GFARM_HTTP_OIDC_RETRY_INTERVAL
+# [optional] Provider identifier used in login requests (default in config-default.toml; no env override).
+#id = "default"
+
+# [optional] Display name shown in the login UI (default in config-default.toml; no env override).
+#display_name = "OpenID provider"
+
+# [required] Switch a page for redirect_uri to get OIDC authorization code ("index" or "auth").
+# (env: GFARM_HTTP_OIDC_REDIRECT_URI_PAGE)
+redirect_uri_page = "index"
+
+# [required] Use this URI instead of redirect_uri_page when non-empty.
+# (env: GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI)
+override_redirect_uri = ""
+
+# [required] OpenID Connect client ID (must be non-empty before starting the server).
+# (env: GFARM_HTTP_OIDC_CLIENT_ID)
+client_id = ""
+
+# [required] Empty string "" for public OIDC client.
+# (env: GFARM_HTTP_OIDC_CLIENT_SECRET)
+client_secret = ""
+
+# [required] Base URL of the OpenID Connect provider
+# (e.g. "https://keycloak.test:8443/auth/realms/HPCI").
+# (env: GFARM_HTTP_OIDC_BASE_URL)
+base_url = "/auth/realms/"
+
+# [required] URL for /.well-known/openid-configuration.
+# (env: GFARM_HTTP_OIDC_META_URL)
+meta_url = "/auth/realms//.well-known/openid-configuration"
+
+# [required] URL of jwks_uri (empty string "" uses URL in JSON from meta_url).
+# (env: GFARM_HTTP_OIDC_KEYS_URL)
+keys_url = ""
+
+# [required] URL of end_session_endpoint (empty string "" uses URL in JSON from meta_url).
+# (env: GFARM_HTTP_OIDC_LOGOUT_URL)
+logout_url = ""
+
+# [optional] (env: GFARM_HTTP_OIDC_MAX_ATTEMPTS)
+#max_attempts = 3
+
+# [optional] (env: GFARM_HTTP_OIDC_RETRY_INTERVAL)
+#retry_interval = 0.5
 
 # ========================================
 # Tokens
 # ========================================
 [token]
-# Verify access token claims (false checks "exp" claim only).
-verify = true # env: GFARM_HTTP_TOKEN_VERIFY
-# Minimum remaining valid time (sec) before using refresh token.
-min_valid_time_remaining = 60 # env: GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING
-# Allowed audience ("aud" claim); empty allows any.
-audience = "" # env: GFARM_HTTP_TOKEN_AUDIENCE
-# Allowed issuers (list of "iss" claims); empty allows any.
-# env: GFARM_HTTP_TOKEN_ISSUERS (comma-separated string)
+# [required] Verify access token claims (false checks "exp" claim only).
+# (env: GFARM_HTTP_TOKEN_VERIFY)
+verify = true
+
+# [required] Minimum remaining valid time (sec) before using refresh token.
+# (env: GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING)
+min_valid_time_remaining = 60
+
+# [required] Allowed audience ("aud" claim); empty "" allows any.
+# (env: GFARM_HTTP_TOKEN_AUDIENCE)
+audience = ""
+
+# [required] Allowed issuers (list of "iss" claims); empty [] allows any.
+# (env: GFARM_HTTP_TOKEN_ISSUERS, comma-separated string)
 issuers = []
-# Claim in access token logged as username.
-user_claim = "sub" # env: GFARM_HTTP_TOKEN_USER_CLAIM
+
+# [required] Claim in access token logged as username.
+# (env: GFARM_HTTP_TOKEN_USER_CLAIM)
+user_claim = "sub"
 
 # ========================================
-# Database (Redis) - optional; defaults are defined in server/api/config-default.toml
+# Database (Redis) - [optional]; defaults are in server/api/config-default.toml
 # ========================================
 [redis]
-#host = "gfarm-redis" # env: GFARM_HTTP_REDIS_HOST
-#port = 6379 # env: GFARM_HTTP_REDIS_PORT
-#db = 0 # env: GFARM_HTTP_REDIS_DB
-#ssl = false # env: GFARM_HTTP_REDIS_SSL
-#ssl_certfile = "" # env: GFARM_HTTP_REDIS_SSL_CERTFILE
-#ssl_keyfile = "" # env: GFARM_HTTP_REDIS_SSL_KEYFILE
-#ssl_ca_certs = "" # env: GFARM_HTTP_REDIS_SSL_CA_CERTS
-#id_prefix = "" # env: GFARM_HTTP_REDIS_ID_PREFIX
-#ttl = 604800 # default: session.max_age; env: GFARM_HTTP_REDIS_TTL
-#username = "" # env: GFARM_HTTP_REDIS_USERNAME
-#password = "" # env: GFARM_HTTP_REDIS_PASSWORD
-#lock_ttl = 5 # env: GFARM_HTTP_REDIS_LOCK_TTL
-#lock_max_attempts = 10 # env: GFARM_HTTP_REDIS_LOCK_MAX_ATTEMPTS
-#lock_interval = 1.0 # env: GFARM_HTTP_REDIS_LOCK_INTERVAL
+# [optional] (env: GFARM_HTTP_REDIS_HOST)
+#host = "gfarm-redis"
+
+# [optional] (env: GFARM_HTTP_REDIS_PORT)
+#port = 6379
+
+# [optional] (env: GFARM_HTTP_REDIS_DB)
+#db = 0
+
+# [optional] (env: GFARM_HTTP_REDIS_SSL)
+#ssl = false
+
+# [optional] (env: GFARM_HTTP_REDIS_SSL_CERTFILE)
+#ssl_certfile = ""
+
+# [optional] (env: GFARM_HTTP_REDIS_SSL_KEYFILE)
+#ssl_keyfile = ""
+
+# [optional] (env: GFARM_HTTP_REDIS_SSL_CA_CERTS)
+#ssl_ca_certs = ""
+
+# [optional] (env: GFARM_HTTP_REDIS_ID_PREFIX)
+#id_prefix = ""
+
+# [optional] Default: session.max_age (env: GFARM_HTTP_REDIS_TTL)
+#ttl = 604800
+
+# [optional] (env: GFARM_HTTP_REDIS_USERNAME)
+#username = ""
+
+# [optional] (env: GFARM_HTTP_REDIS_PASSWORD)
+#password = ""
+
+# [optional] (env: GFARM_HTTP_REDIS_LOCK_TTL)
+#lock_ttl = 5
+
+# [optional] (env: GFARM_HTTP_REDIS_LOCK_MAX_ATTEMPTS)
+#lock_max_attempts = 10
+
+# [optional] (env: GFARM_HTTP_REDIS_LOCK_INTERVAL)
+#lock_interval = 1.0
 
 # ========================================
-# Logging - optional; defaults are defined in server/api/config-default.toml
+# Logging - [optional]; defaults are in server/api/config-default.toml
 # ========================================
 [logging]
-#local_logfile = "" # env: GFARM_HTTP_LOCAL_LOGFILE
-#local_logfile_rotation = "100 MB" # env: GFARM_HTTP_LOCAL_LOGFILE_ROTATION
-#local_logfile_retention = "10 days" # env: GFARM_HTTP_LOCAL_LOGFILE_RETENTION
-#local_logfile_compression = "" # env: GFARM_HTTP_LOCAL_LOGFILE_COMPRESSION
-#syslog = "no" # env: GFARM_HTTP_SYSLOG
-#syslog_facility = "local0" # env: GFARM_HTTP_SYSLOG_FACILITY
-#syslog_sock_type = "udp" # env: GFARM_HTTP_SYSLOG_SOCK_TYPE
+# [optional] (env: GFARM_HTTP_LOCAL_LOGFILE)
+#local_logfile = ""
+
+# [optional] (env: GFARM_HTTP_LOCAL_LOGFILE_ROTATION)
+#local_logfile_rotation = "100 MB"
+
+# [optional] (env: GFARM_HTTP_LOCAL_LOGFILE_RETENTION)
+#local_logfile_retention = "10 days"
+
+# [optional] (env: GFARM_HTTP_LOCAL_LOGFILE_COMPRESSION)
+#local_logfile_compression = ""
+
+# [optional] (env: GFARM_HTTP_SYSLOG)
+#syslog = "no"
+
+# [optional] (env: GFARM_HTTP_SYSLOG_FACILITY)
+#syslog_facility = "local0"
+
+# [optional] (env: GFARM_HTTP_SYSLOG_SOCK_TYPE)
+#syslog_sock_type = "udp"

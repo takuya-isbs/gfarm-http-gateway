@@ -38,7 +38,21 @@ anonymous_username = "Guest"
 # SEE ALSO: (gfarm/)docker/dist/jwt-server/setup-keycloak/keycloak-config.yaml
 [[oidc]]
 id = "default"
-display_name = "OpenID provider"
+display_name = "docker/dist (https://keycloak:8443)"
+redirect_uri_page = "index"
+override_redirect_uri = ""
+client_id = "hpci-pub"
+client_secret = ""
+base_url = "https://keycloak:8443/auth/realms/HPCI"
+meta_url = "https://keycloak:8443/auth/realms/HPCI/.well-known/openid-configuration"
+keys_url = ""
+logout_url = ""
+max_attempts = 3
+retry_interval = 0.5
+
+[[oidc]]
+id = "keycloak-2"
+display_name = "docker/dist (2nd, same endpoint as default)"
 redirect_uri_page = "index"
 override_redirect_uri = ""
 client_id = "hpci-pub"

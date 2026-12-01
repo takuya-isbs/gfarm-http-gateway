@@ -1,8 +1,9 @@
 # Built-in default values for optional gfarm-http-gateway settings.
 # Loaded first by server/api/config.py, then overridden by the user config file
 # and GFARM_HTTP_* environment variables.
-# Required settings are intentionally omitted here so missing required keys still
-# fail validation.
+# Required keys (CONF_REQUIRED_KEYS / CONF_NON_EMPTY_KEYS) are defined in
+# server/api/config.py and intentionally omitted here so missing or empty
+# required settings still fail validation.
 
 [auth]
 anonymous_username = "Guest"

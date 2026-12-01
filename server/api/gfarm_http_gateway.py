@@ -29,7 +29,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from logging.handlers import SysLogHandler
 from pprint import pformat as pf
-from typing import Any, Literal, NoReturn
+from typing import Annotated, Any, Literal, NoReturn
 
 import httpx
 import requests
@@ -58,6 +58,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from config import (
     ConfigError,
+    OidcProviderConfig,
     load_config,
     load_legacy_config_from_file,
 )
@@ -105,6 +106,20 @@ SESSION_ENCRYPT = app_config.session.encrypt
 # gzip or bz2
 # NOTE: For token, the compression ratio of gzip is higher than bz2
 SESSION_COMPRESS_TYPE = app_config.session.compress_type
+
+OIDC_PROVIDERS: list[OidcProviderConfig] = app_config.oidc_providers
+OIDC_PROVIDERS_BY_ID: dict[str, OidcProviderConfig] = {
+    p.id: p for p in OIDC_PROVIDERS
+}
+
+
+def get_default_oidc_provider() -> OidcProviderConfig:
+    """Return the default (first configured) OpenID Connect provider."""
+    return OIDC_PROVIDERS[0]
+
+
+DEFAULT_OIDC_PROVIDER_ID = get_default_oidc_provider().id
+OIDC_PROVIDER_SESSION_KEY = "oidc_provider_id"
 
 OIDC_REDIRECT_URI_PAGE = app_config.oidc.redirect_uri_page
 OIDC_OVERRIDE_REDIRECT_URI = app_config.oidc.override_redirect_uri
@@ -180,10 +195,12 @@ def conf_check_not_recommended() -> None:
 
 def conf_check_invalid() -> None:
     error = False
-    if OIDC_REDIRECT_URI_PAGE != "index" \
-       and OIDC_REDIRECT_URI_PAGE != "auth":
-        logger.error("INVALID: GFARM_HTTP_OIDC_REDIRECT_URI_PAGE")
-        error = True
+    for p in OIDC_PROVIDERS:
+        if p.redirect_uri_page not in ("index", "auth"):
+            logger.error(
+                f"INVALID: redirect_uri_page for OIDC provider '{p.id}'"
+            )
+            error = True
     if error:
         exit_error()
 
@@ -460,54 +477,74 @@ app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET,
 
 # TODO disable OIDC authorization if OIDC_CLIENT_ID is None
 oauth = OAuth()
-oauth.register(
-    name="my_oidc_provider",
-    server_metadata_url=OIDC_META_URL,
-    client_id=OIDC_CLIENT_ID,
-    client_secret=OIDC_CLIENT_SECRET,
-    client_kwargs={
-        # 'scope': 'hpci',
-        'verify': VERIFY_CERT,
-    },
-)
-provider = oauth.my_oidc_provider
-metadata = None  # cached forever
+oauth_clients: dict[str, Any] = {}
+for oidc_cfg in OIDC_PROVIDERS:
+    oauth.register(
+        name=oidc_cfg.id,
+        server_metadata_url=oidc_cfg.meta_url,
+        client_id=oidc_cfg.client_id,
+        client_secret=oidc_cfg.client_secret,
+        client_kwargs={
+            # 'scope': 'hpci',
+            'verify': VERIFY_CERT,
+        },
+    )
+    oauth_clients[oidc_cfg.id] = oauth.create_client(oidc_cfg.id)
+provider = oauth_clients[DEFAULT_OIDC_PROVIDER_ID]
+metadata_cache: dict[str, Any] = {}
 
 
-async def oidc_metadata() -> Any:
-    global metadata
-    if metadata is None:
+def _get_oidc_provider_config(
+    provider_id: str | None = None,
+) -> OidcProviderConfig:
+    if provider_id and provider_id in OIDC_PROVIDERS_BY_ID:
+        return OIDC_PROVIDERS_BY_ID[provider_id]
+    return get_default_oidc_provider()
+
+
+def _get_oauth_client(provider_id: str | None = None) -> Any:
+    pid = provider_id or DEFAULT_OIDC_PROVIDER_ID
+    if pid == DEFAULT_OIDC_PROVIDER_ID or pid not in oauth_clients:
+        return provider
+    return oauth_clients[pid]
+
+
+async def oidc_metadata(provider_id: str | None = None) -> Any:
+    pid = _get_oidc_provider_config(provider_id).id
+    if pid not in metadata_cache:
         # cache
-        metadata = await provider.load_server_metadata()
+        metadata_cache[pid] = await _get_oauth_client(pid).load_server_metadata()
         if DEBUG:
-            logger.debug("oidc_metadata:\n" + pf(metadata))
-    return metadata
+            logger.debug(f"oidc_metadata[{pid}]:\n" + pf(metadata_cache[pid]))
+    return metadata_cache[pid]
 
 
-async def oidc_keys_url() -> Any:
-    if OIDC_KEYS_URL:
-        return OIDC_KEYS_URL
+async def oidc_keys_url(provider_id: str | None = None) -> Any:
+    cfg = _get_oidc_provider_config(provider_id)
+    if cfg.keys_url:
+        return cfg.keys_url
     try:
-        metadata = await oidc_metadata()
+        meta = await oidc_metadata(cfg.id)
     except Exception as e:
         logger.error(f"oidc_keys_url error: {str(e)}")
         return None
-    jwks_uri = metadata.get("jwks_uri")
+    jwks_uri = meta.get("jwks_uri")
     if jwks_uri is None:
         logger.error("UNEXPECTED: jwks_uri is None")
     logger.debug(f"jwks_uri={jwks_uri}")
     return jwks_uri
 
 
-async def oidc_logout_url() -> Any:
-    if OIDC_LOGOUT_URL:
-        return OIDC_LOGOUT_URL
+async def oidc_logout_url(provider_id: str | None = None) -> Any:
+    cfg = _get_oidc_provider_config(provider_id)
+    if cfg.logout_url:
+        return cfg.logout_url
     try:
-        metadata = await oidc_metadata()
+        meta = await oidc_metadata(cfg.id)
     except Exception as e:
         logger.error(f"oidc_logout_url error: {str(e)}")
         return None
-    logout_url = metadata.get("end_session_endpoint")
+    logout_url = meta.get("end_session_endpoint")
     if logout_url is None:
         logger.error("UNEXPECTED: end_session_endpoint is None")
     logger.debug(f"logout_url(end_session_endpoint)={logout_url}")
@@ -729,12 +766,16 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
     else:
         refresh_token = token.get("refresh_token")
     try:
-        meta = await oidc_metadata()
+        provider_id = request.session.get(
+            OIDC_PROVIDER_SESSION_KEY, DEFAULT_OIDC_PROVIDER_ID
+        )
+        provider_cfg = _get_oidc_provider_config(provider_id)
+        meta = await oidc_metadata(provider_cfg.id)
         data = {
             "grant_type": "refresh_token",
             "refresh_token": refresh_token,
-            "client_id": OIDC_CLIENT_ID,
-            "client_secret": OIDC_CLIENT_SECRET,
+            "client_id": provider_cfg.client_id,
+            "client_secret": provider_cfg.client_secret,
         }
         token_endpoint_url = meta.get('token_endpoint')
         response = await http_post(token_endpoint_url, data)
@@ -760,34 +801,45 @@ def jwt_error(msg: Any) -> Any:
     return HTTPException(status_code=500, detail=f"JWT error: {msg}")
 
 
-jwks_cache = None
-jwks_cache_time = None
+jwks_cache: dict[str, dict[str, Any]] = {}
+jwks_cache_time: dict[str, int] = {}
 jwks_cache_timeout = 600  # sec.
 
 
 # caching jwks
-async def oidc_jwks() -> Any:
-    global jwks_cache
-    global jwks_cache_time
+async def oidc_jwks(provider_id: str | None = None) -> Any:
+    pid = _get_oidc_provider_config(provider_id).id
     now = int(time.time())
-    if jwks_cache_time is None or now > jwks_cache_time + jwks_cache_timeout:
+    cached_time = jwks_cache_time.get(pid)
+    if cached_time is None or now > cached_time + jwks_cache_timeout:
         # timeout
-        jwks_cache_time = now
-        jwks_url = await oidc_keys_url()
+        jwks_cache_time[pid] = now
+        jwks_url = await oidc_keys_url(pid)
         try:
             response = await http_get(jwks_url)
-            jwks_cache = response.json()
+            jwks_cache[pid] = response.json()
         except Exception as e:
             logger.error(f"http_get :{str(e)}")
-        return jwks_cache
+        return jwks_cache.get(pid)
     else:
         logger.debug("use cached jwks")
-        return jwks_cache
+        return jwks_cache.get(pid)
+
+
+async def _all_oidc_jwks() -> Any:
+    if len(OIDC_PROVIDERS) == 1:
+        return await oidc_jwks()
+    merged_keys: list[Any] = []
+    for p in OIDC_PROVIDERS:
+        jwks = await oidc_jwks(p.id)
+        if isinstance(jwks, dict) and isinstance(jwks.get("keys"), list):
+            merged_keys.extend(jwks["keys"])
+    return {"keys": merged_keys} if merged_keys else None
 
 
 async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
     try:
-        jwks = await oidc_jwks()
+        jwks = await _all_oidc_jwks()
         # if DEBUG:
         #     logger.debug("jwks=\n" + pf(jwks))
     except Exception:
@@ -897,7 +949,11 @@ def gen_csrf(request: Request) -> Any:
 
 async def oidc_auth_common(request: Any) -> Any:
     try:
-        token = await provider.authorize_access_token(request)
+        provider_id = request.session.get(
+            OIDC_PROVIDER_SESSION_KEY, DEFAULT_OIDC_PROVIDER_ID
+        )
+        client = _get_oauth_client(provider_id)
+        token = await client.authorize_access_token(request)
         delete_user_passwd(request)
         await set_token(request, token)
         access_token = await get_access_token(request)
@@ -960,14 +1016,22 @@ async def debug_page(request: Request,
     logout_url_base = str(request.url_for("logout"))
     logout_url = logout_url_base + "?state=" + csrf_token
     logout_url_with_oidc = ""
-    logout_url_oidc_only = await oidc_logout_url()
+    provider_id = request.session.get(
+        OIDC_PROVIDER_SESSION_KEY, DEFAULT_OIDC_PROVIDER_ID
+    )
+    provider_cfg = _get_oidc_provider_config(provider_id)
+    logout_url_oidc_only = (
+        await oidc_logout_url()
+        if provider_cfg.id == DEFAULT_OIDC_PROVIDER_ID
+        else await oidc_logout_url(provider_cfg.id)
+    )
     exp = -1
     current_time = int(time.time())
     if login_ok and access_token:
         pat = parse_access_token(access_token)
         # NOTE: post_logout_redirect_uri for Keycloak 19 or later
         logout_url_with_oidc = logout_url_oidc_only + "?client_id=" \
-            + OIDC_CLIENT_ID + "&post_logout_redirect_uri=" \
+            + provider_cfg.client_id + "&post_logout_redirect_uri=" \
             + logout_url + "&state=" + csrf_token
         claims = jwt.get_unverified_claims(access_token)
         exp = claims.get("exp")
@@ -1041,27 +1105,52 @@ async def login_page(request: Request,
     request.session["next_url"] = redirect
     return template_response(request, "login.html",
                              {"error": error,
-                              "csrf_token": csrf_token})
+                              "csrf_token": csrf_token,
+                              "oidc_providers": OIDC_PROVIDERS})
 
 
 @app.get("/login_oidc")
 async def login_oidc(request: Request,
-                     username: str | None = Query(None)) -> Any:
+                     username: str | None = Query(None),
+                     provider: Annotated[str | None, Query()] = None) -> Any:
     """
     start OIDC login
     """
+    if provider:
+        if provider not in OIDC_PROVIDERS_BY_ID:
+            raise HTTPException(
+                status_code=400, detail=f"Unknown OIDC provider: {provider}"
+            )
+        selected = OIDC_PROVIDERS_BY_ID[provider]
+        request.session[OIDC_PROVIDER_SESSION_KEY] = selected.id
+    else:
+        selected = get_default_oidc_provider()
+        request.session.pop(OIDC_PROVIDER_SESSION_KEY, None)
+
     if username is not None:
         username = username.strip()
         if username:
             request.session[GFARM_USERNAME_SESSION_KEY] = username
         else:
             request.session.pop(GFARM_USERNAME_SESSION_KEY, None)
-    if OIDC_OVERRIDE_REDIRECT_URI:
-        redirect_uri = OIDC_OVERRIDE_REDIRECT_URI
+    override_uri = (
+        OIDC_OVERRIDE_REDIRECT_URI
+        if selected.id == DEFAULT_OIDC_PROVIDER_ID
+        else selected.override_redirect_uri
+    )
+    redirect_page = (
+        OIDC_REDIRECT_URI_PAGE
+        if selected.id == DEFAULT_OIDC_PROVIDER_ID
+        else selected.redirect_uri_page
+    )
+    if override_uri:
+        redirect_uri = override_uri
     else:
-        redirect_uri = str(request.url_for(OIDC_REDIRECT_URI_PAGE))
+        redirect_uri = str(request.url_for(redirect_page))
     try:
-        return await provider.authorize_redirect(request, redirect_uri)
+        return await _get_oauth_client(selected.id).authorize_redirect(
+            request, redirect_uri
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e)) from e
 
@@ -1107,6 +1196,7 @@ async def logout(request: Request,
     delete_token(request)
     delete_user_passwd(request)
     request.session.pop(GFARM_USERNAME_SESSION_KEY, None)
+    request.session.pop(OIDC_PROVIDER_SESSION_KEY, None)
     request.session.pop("error", None)
     url = request.url_for("login_page")
     return RedirectResponse(url=url)

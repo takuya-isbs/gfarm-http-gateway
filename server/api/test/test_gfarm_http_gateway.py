@@ -13,7 +13,10 @@ import gfarm_http_gateway
 import pytest
 import pytest_asyncio
 from fastapi import HTTPException
+from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
+
+from config import OidcProviderConfig
 
 client = TestClient(gfarm_http_gateway.app)
 
@@ -1082,6 +1085,226 @@ async def test_user_info_None(mock_claims: Any, mock_gfwhoami: Any) -> None:
     response = client.get("/user_info",
                           headers=req_headers_oidc_auth)
     assert response.status_code == 401
+
+
+# ID: API-AUTH-012
+def test_login_page_renders_provider_select_only_for_multiple_providers(
+    monkeypatch: Any,
+) -> None:
+    single = [gfarm_http_gateway.OIDC_PROVIDERS[0]]
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", single)
+    single_resp = client.get("/login")
+    assert single_resp.status_code == 200
+    assert 'name="provider"' not in single_resp.text
+
+    p1 = OidcProviderConfig(
+        id="z-last",
+        display_name="First in File",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp1.example",
+        meta_url="https://idp1.example/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    p2 = OidcProviderConfig(
+        id="a-first",
+        display_name="Second in File",
+        redirect_uri_page="auth",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret="s2",
+        base_url="https://idp2.example",
+        meta_url="https://idp2.example/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
+    multi_resp = client.get("/login")
+    assert multi_resp.status_code == 200
+    assert 'name="provider"' in multi_resp.text
+    first_pos = multi_resp.text.index(
+        '<option value="z-last">First in File</option>'
+    )
+    second_pos = multi_resp.text.index(
+        '<option value="a-first">Second in File</option>'
+    )
+    assert first_pos < second_pos
+
+
+# ID: API-AUTH-013
+def test_login_oidc_selects_provider_and_rejects_unknown(monkeypatch: Any) -> None:
+    p1 = gfarm_http_gateway.OIDC_PROVIDERS[0]
+    p2 = OidcProviderConfig(
+        id="second",
+        display_name="Second IdP",
+        redirect_uri_page="auth",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret="s2",
+        base_url="https://idp2.example",
+        meta_url="https://idp2.example/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    c1_mock = MagicMock()
+    c1_mock.authorize_redirect = AsyncMock(
+        return_value=RedirectResponse(url="https://idp1.example/auth")
+    )
+    c2_mock = MagicMock()
+    c2_mock.authorize_redirect = AsyncMock(
+        return_value=RedirectResponse(url="https://idp2.example/auth")
+    )
+
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
+    monkeypatch.setattr(
+        gfarm_http_gateway, "OIDC_PROVIDERS_BY_ID", {p1.id: p1, p2.id: p2}
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "DEFAULT_OIDC_PROVIDER_ID", p1.id)
+    monkeypatch.setattr(gfarm_http_gateway, "provider", c1_mock)
+    monkeypatch.setattr(
+        gfarm_http_gateway, "oauth_clients", {p1.id: c1_mock, p2.id: c2_mock}
+    )
+
+    tc = TestClient(gfarm_http_gateway.app)
+    bad = tc.get("/login_oidc?provider=unknown", follow_redirects=False)
+    assert bad.status_code == 400
+
+    default_resp = tc.get("/login_oidc", follow_redirects=False)
+    assert default_resp.status_code == 307
+    assert c1_mock.authorize_redirect.await_count == 1
+
+    second_resp = tc.get("/login_oidc?provider=second", follow_redirects=False)
+    assert second_resp.status_code == 307
+    assert c2_mock.authorize_redirect.await_count == 1
+    called_redirect_uri = c2_mock.authorize_redirect.await_args.args[1]
+    assert called_redirect_uri.endswith("/auth")
+
+
+# ID: API-AUTH-014
+@pytest.mark.asyncio
+async def test_auth_callback_and_refresh_use_session_provider(
+    monkeypatch: Any,
+) -> None:
+    p1 = gfarm_http_gateway.OIDC_PROVIDERS[0]
+    p2 = OidcProviderConfig(
+        id="second",
+        display_name="Second IdP",
+        redirect_uri_page="auth",
+        override_redirect_uri="",
+        client_id="client-2",
+        client_secret="secret-2",
+        base_url="https://idp2.example",
+        meta_url="https://idp2.example/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    c1_mock = MagicMock()
+    c2_mock = MagicMock()
+    c2_mock.authorize_redirect = AsyncMock(
+        return_value=RedirectResponse(url="https://idp2.example/auth")
+    )
+    c2_mock.authorize_access_token = AsyncMock(
+        return_value={"access_token": "tok2", "refresh_token": "rt2"}
+    )
+
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
+    monkeypatch.setattr(
+        gfarm_http_gateway, "OIDC_PROVIDERS_BY_ID", {p1.id: p1, p2.id: p2}
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "DEFAULT_OIDC_PROVIDER_ID", p1.id)
+    monkeypatch.setattr(gfarm_http_gateway, "provider", c1_mock)
+    monkeypatch.setattr(
+        gfarm_http_gateway, "oauth_clients", {p1.id: c1_mock, p2.id: c2_mock}
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway, "set_token", AsyncMock(return_value=None)
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway, "get_access_token", AsyncMock(return_value="tok2")
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway, "get_user_from_access_token", lambda _t: "user2"
+    )
+
+    tc = TestClient(gfarm_http_gateway.app)
+    tc.get("/login_oidc?provider=second", follow_redirects=False)
+    auth_resp = tc.get("/auth?code=abc", follow_redirects=False)
+    assert auth_resp.status_code == 307
+    assert c2_mock.authorize_access_token.await_count == 1
+
+    fake_request = SimpleNamespace(
+        session={gfarm_http_gateway.OIDC_PROVIDER_SESSION_KEY: "second"}
+    )
+    posted: list[tuple[str, dict[str, Any]]] = []
+
+    async def fake_http_post(url: str, data: dict[str, Any]) -> Any:
+        posted.append((url, data))
+        resp = MagicMock()
+        resp.raise_for_status = MagicMock()
+        resp.json = MagicMock(return_value={"access_token": "new_tok2"})
+        return resp
+
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_metadata",
+        AsyncMock(return_value={"token_endpoint": "https://idp2.example/token"}),
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "http_post", fake_http_post)
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_STORE", "session")
+
+    new_tok = await gfarm_http_gateway.use_refresh_token(
+        fake_request,  # type: ignore[arg-type]
+        {"refresh_token": "rt2"},
+    )
+    assert new_tok == {"access_token": "new_tok2"}
+    assert posted[0][0] == "https://idp2.example/token"
+    assert posted[0][1]["client_id"] == "client-2"
+    assert posted[0][1]["client_secret"] == "secret-2"
+
+
+# ID: API-AUTH-015
+@pytest.mark.asyncio
+async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> None:
+    p1 = gfarm_http_gateway.OIDC_PROVIDERS[0]
+    p2 = OidcProviderConfig(
+        id="second",
+        display_name="Second IdP",
+        redirect_uri_page="auth",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret=None,
+        base_url="https://idp2.example",
+        meta_url="https://idp2.example/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_jwks",
+        AsyncMock(
+            side_effect=[
+                {"keys": [{"kid": "k1"}]},
+                {"keys": [{"kid": "k2"}]},
+            ]
+        ),
+    )
+
+    merged = await gfarm_http_gateway._all_oidc_jwks()
+    assert merged == {"keys": [{"kid": "k1"}, {"kid": "k2"}]}
 
 
 expect_gfls_stdout_data1 = (

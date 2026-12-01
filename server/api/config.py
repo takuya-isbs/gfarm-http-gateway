@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import logging
-import logging.handlers
 import os
 import shlex
 import socket
@@ -18,6 +16,8 @@ DEFAULT_TOML_VALUES_FILE = Path(__file__).resolve().with_name("config-default.to
 DEFAULT_TOML_CONFIG_FILE = "gfarm-http-gateway.toml"
 DEFAULT_LEGACY_CONFIG_FILE = "gfarm-http-gateway.conf"
 
+# Required keys (presence checked by validate_conf). Built-in defaults for optional
+# keys are defined in server/api/config-default.toml rather than here.
 CONF_REQUIRED_KEYS: tuple[str, ...] = (
     "GFARM_HTTP_DEBUG",
     "GFARM_HTTP_GFARM_CONFIG_FILE",
@@ -45,6 +45,23 @@ CONF_REQUIRED_KEYS: tuple[str, ...] = (
     "GFARM_HTTP_SESSION_MAX_AGE",
     "GFARM_HTTP_RECURSIVE_MAX_DEPTH",
     "GFARM_HTTP_TMPDIR",
+)
+
+# Required keys where "" or [] is meaningful as an explicit disabled/auto value.
+CONF_EMPTY_ALLOWED_KEYS: frozenset[str] = frozenset(
+    {
+        "GFARM_HTTP_GFARM_CONFIG_FILE",
+        "GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI",
+        "GFARM_HTTP_OIDC_CLIENT_SECRET",
+        "GFARM_HTTP_OIDC_KEYS_URL",
+        "GFARM_HTTP_OIDC_LOGOUT_URL",
+        "GFARM_HTTP_TOKEN_AUDIENCE",
+        "GFARM_HTTP_TOKEN_ISSUERS",
+    }
+)
+
+CONF_NON_EMPTY_KEYS: tuple[str, ...] = tuple(
+    key for key in CONF_REQUIRED_KEYS if key not in CONF_EMPTY_ALLOWED_KEYS
 )
 
 # Mapping from TOML section/key path to legacy GFARM_HTTP_* key name.
@@ -202,10 +219,15 @@ class AppConfig:
     async_gfexport: bool
     session: SessionConfig
     auth: AuthConfig
-    oidc: OidcProviderConfig
+    oidc_providers: list[OidcProviderConfig]
     token: TokenConfig
     redis: RedisConfig
     logging: LoggingConfig
+
+    @property
+    def oidc(self) -> OidcProviderConfig:
+        """Return the first (default) OpenID Connect provider."""
+        return self.oidc_providers[0]
 
 
 def str2bool(s: Any) -> bool:
@@ -294,6 +316,18 @@ def _extract_toml_section(
             dest[legacy_key] = section_data[toml_key]
 
 
+def _extract_oidc_entry(oidc_entry: Mapping[str, Any]) -> dict[str, Any]:
+    extracted: dict[str, Any] = {}
+    for toml_key, legacy_key in _TOML_OIDC_MAP.items():
+        if toml_key in oidc_entry:
+            extracted[legacy_key] = oidc_entry[toml_key]
+    if "id" in oidc_entry:
+        extracted["_OIDC_ID"] = str(oidc_entry["id"])
+    if "display_name" in oidc_entry:
+        extracted["_OIDC_DISPLAY_NAME"] = str(oidc_entry["display_name"])
+    return extracted
+
+
 def load_toml_config_from_file(fpath: str | os.PathLike[str]) -> dict[str, Any]:
     try:
         with open(fpath, "rb") as f:
@@ -317,16 +351,11 @@ def load_toml_config_from_file(fpath: str | os.PathLike[str]) -> dict[str, Any]:
             raise ConfigError("TOML [[oidc]] must be an array of tables")
         if len(oidc_entries) == 0:
             raise ConfigError("TOML [[oidc]] must contain at least one provider")
-        if len(oidc_entries) > 1:
-            raise ConfigError("Multiple [[oidc]] providers are not supported yet")
-        oidc_entry = oidc_entries[0]
-        for toml_key, legacy_key in _TOML_OIDC_MAP.items():
-            if toml_key in oidc_entry:
-                data[legacy_key] = oidc_entry[toml_key]
-        if "id" in oidc_entry:
-            data["_OIDC_ID"] = str(oidc_entry["id"])
-        if "display_name" in oidc_entry:
-            data["_OIDC_DISPLAY_NAME"] = str(oidc_entry["display_name"])
+        provider_dicts = [_extract_oidc_entry(entry) for entry in oidc_entries]
+        data["_OIDC_PROVIDERS"] = provider_dicts
+        # Populate top-level GFARM_HTTP_OIDC_* from the first provider so
+        # GFARM_HTTP_OIDC_* env overrides and validation apply uniformly.
+        data.update(provider_dicts[0])
 
     return data
 
@@ -345,11 +374,17 @@ def validate_conf(
     data: Mapping[str, Any],
     required_keys: Sequence[str],
     logger_obj: Any = None,
+    non_empty_keys: Sequence[str] = (),
 ) -> None:
+    non_empty_set = set(non_empty_keys)
     last_err: str | None = None
     for key in required_keys:
         if key not in data:
             last_err = f"REQUIRED: {key}"
+            if logger_obj is not None:
+                logger_obj.error(last_err)
+        elif key in non_empty_set and data[key] in ("", None, []):
+            last_err = f"REQUIRED (non-empty): {key}"
             if logger_obj is not None:
                 logger_obj.error(last_err)
     if last_err:
@@ -363,35 +398,82 @@ def format_conf(data: MutableMapping[str, Any], required_keys: Sequence[str]) ->
             data[key] = val.format(**data)
 
 
-def _get_int(
-    data: Mapping[str, Any],
-    key: str,
-    default: int,
-    warn_label: str | None = None,
+def _parse_int_or_fallback(
+    value: Any,
+    fallback: int,
+    warn_label: str,
     logger_obj: Any = None,
 ) -> int:
-    if key not in data:
-        return default
     try:
-        return int(data[key])
+        return int(value)
     except Exception as exc:
-        if warn_label and logger_obj is not None:
+        if logger_obj is not None:
             logger_obj.warning(f"Invalid value for {warn_label}: {exc}")
-        return default
+        return fallback
 
 
-def _get_float(data: Mapping[str, Any], key: str, default: float) -> float:
-    if key not in data:
-        return default
-    try:
-        return float(data[key])
-    except Exception:
-        return default
+_OIDC_REQUIRED_KEYS: tuple[str, ...] = tuple(
+    key for key in CONF_REQUIRED_KEYS if key.startswith("GFARM_HTTP_OIDC_")
+)
+_OIDC_NON_EMPTY_KEYS: tuple[str, ...] = tuple(
+    key for key in CONF_NON_EMPTY_KEYS if key.startswith("GFARM_HTTP_OIDC_")
+)
+
+
+def _build_oidc_provider(
+    data: Mapping[str, Any],
+    logger_obj: Any = None,
+) -> OidcProviderConfig:
+    validate_conf(
+        data,
+        _OIDC_REQUIRED_KEYS,
+        logger_obj=logger_obj,
+        non_empty_keys=_OIDC_NON_EMPTY_KEYS,
+    )
+    provider_id = str(data["_OIDC_ID"]).strip()
+    if not provider_id:
+        raise ConfigError("[[oidc]].id must not be empty")
+    return OidcProviderConfig(
+        id=provider_id,
+        display_name=str(data["_OIDC_DISPLAY_NAME"]),
+        redirect_uri_page=str(data["GFARM_HTTP_OIDC_REDIRECT_URI_PAGE"]),
+        override_redirect_uri=str(data["GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI"]),
+        client_id=str(data["GFARM_HTTP_OIDC_CLIENT_ID"]),
+        client_secret=str2none(data["GFARM_HTTP_OIDC_CLIENT_SECRET"]),
+        base_url=str(data["GFARM_HTTP_OIDC_BASE_URL"]),
+        meta_url=str(data["GFARM_HTTP_OIDC_META_URL"]),
+        keys_url=str2none(data["GFARM_HTTP_OIDC_KEYS_URL"]),
+        logout_url=str2none(data["GFARM_HTTP_OIDC_LOGOUT_URL"]),
+        max_attempts=int(data["GFARM_HTTP_OIDC_MAX_ATTEMPTS"]),
+        retry_interval=float(data["GFARM_HTTP_OIDC_RETRY_INTERVAL"]),
+    )
+
+
+def _build_oidc_providers(
+    data: Mapping[str, Any],
+    default_oidc_template: Mapping[str, Any],
+    logger_obj: Any = None,
+) -> list[OidcProviderConfig]:
+    # First provider reflects top-level data (including GFARM_HTTP_OIDC_* overrides).
+    providers = [_build_oidc_provider(data, logger_obj=logger_obj)]
+    raw_extra = data.get("_OIDC_PROVIDERS", [])[1:]
+    for entry in raw_extra:
+        merged_entry = dict(default_oidc_template)
+        merged_entry.update(entry)
+        providers.append(_build_oidc_provider(merged_entry, logger_obj=logger_obj))
+
+    seen_ids: set[str] = set()
+    for p in providers:
+        if p.id in seen_ids:
+            raise ConfigError(f"Duplicate [[oidc]] id: {p.id}")
+        seen_ids.add(p.id)
+    return providers
 
 
 def _build_app_config(
     data: Mapping[str, Any],
     env_map: Mapping[str, str],
+    default_oidc_template: Mapping[str, Any],
     logger_obj: Any = None,
 ) -> AppConfig:
     debug = str2bool(data["GFARM_HTTP_DEBUG"])
@@ -402,19 +484,17 @@ def _build_app_config(
     session_secret = str(data["GFARM_HTTP_SESSION_SECRET"])
     session_encrypt = str2bool(data["GFARM_HTTP_SESSION_ENCRYPT"])
     session_compress_type = str(data["GFARM_HTTP_SESSION_COMPRESS_TYPE"])
-    session_max_age = _get_int(
-        data,
-        "GFARM_HTTP_SESSION_MAX_AGE",
+    session_max_age = _parse_int_or_fallback(
+        data["GFARM_HTTP_SESSION_MAX_AGE"],
         60 * 60 * 24,
         warn_label="SESSION_MAX_AGE",
         logger_obj=logger_obj,
     )
 
-    recursive_max_depth = _get_int(
-        data,
-        "GFARM_HTTP_RECURSIVE_MAX_DEPTH",
+    recursive_max_depth = _parse_int_or_fallback(
+        data["GFARM_HTTP_RECURSIVE_MAX_DEPTH"],
         16,
-        warn_label="SESSION_MAX_AGE",
+        warn_label="RECURSIVE_MAX_DEPTH",
         logger_obj=logger_obj,
     )
 
@@ -428,22 +508,11 @@ def _build_app_config(
     auth = AuthConfig(
         sasl_mechanism_for_password=str(data["GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD"]),
         allow_anonymous=str2bool(data["GFARM_HTTP_ALLOW_ANONYMOUS"]),
-        anonymous_username=str(data.get("GFARM_HTTP_ANONYMOUS_USERNAME", "Guest")),
+        anonymous_username=str(data["GFARM_HTTP_ANONYMOUS_USERNAME"]),
     )
 
-    oidc = OidcProviderConfig(
-        id=str(data.get("_OIDC_ID", "default")),
-        display_name=str(data.get("_OIDC_DISPLAY_NAME", "OpenID provider")),
-        redirect_uri_page=str(data["GFARM_HTTP_OIDC_REDIRECT_URI_PAGE"]),
-        override_redirect_uri=str(data["GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI"]),
-        client_id=str(data["GFARM_HTTP_OIDC_CLIENT_ID"]),
-        client_secret=str2none(data["GFARM_HTTP_OIDC_CLIENT_SECRET"]),
-        base_url=str(data["GFARM_HTTP_OIDC_BASE_URL"]),
-        meta_url=str(data["GFARM_HTTP_OIDC_META_URL"]),
-        keys_url=str2none(data["GFARM_HTTP_OIDC_KEYS_URL"]),
-        logout_url=str2none(data["GFARM_HTTP_OIDC_LOGOUT_URL"]),
-        max_attempts=_get_int(data, "GFARM_HTTP_OIDC_MAX_ATTEMPTS", 3),
-        retry_interval=_get_float(data, "GFARM_HTTP_OIDC_RETRY_INTERVAL", 0.5),
+    oidc_providers = _build_oidc_providers(
+        data, default_oidc_template, logger_obj=logger_obj
     )
 
     raw_issuers = data["GFARM_HTTP_TOKEN_ISSUERS"]
@@ -462,49 +531,49 @@ def _build_app_config(
         user_claim=str(data["GFARM_HTTP_TOKEN_USER_CLAIM"]),
     )
 
+    redis_ttl = session_max_age
+    if "GFARM_HTTP_REDIS_TTL" in data:
+        try:
+            redis_ttl = int(data["GFARM_HTTP_REDIS_TTL"])
+        except Exception:
+            redis_ttl = session_max_age
+
     redis = RedisConfig(
-        host=str(data.get("GFARM_HTTP_REDIS_HOST", "gfarm-redis")),
-        port=_get_int(data, "GFARM_HTTP_REDIS_PORT", 6379),
-        db=_get_int(data, "GFARM_HTTP_REDIS_DB", 0),
-        ssl=str2bool(data.get("GFARM_HTTP_REDIS_SSL", False)),
-        ssl_certfile=str2none(data.get("GFARM_HTTP_REDIS_SSL_CERTFILE")),
-        ssl_keyfile=str2none(data.get("GFARM_HTTP_REDIS_SSL_KEYFILE")),
-        ssl_ca_certs=str2none(data.get("GFARM_HTTP_REDIS_SSL_CA_CERTS")),
-        id_prefix=str(data.get("GFARM_HTTP_REDIS_ID_PREFIX", "")),
-        ttl=_get_int(data, "GFARM_HTTP_REDIS_TTL", session_max_age),
-        username=str2none(data.get("GFARM_HTTP_REDIS_USERNAME")),
-        password=str2none(data.get("GFARM_HTTP_REDIS_PASSWORD")),
-        lock_ttl=_get_int(data, "GFARM_HTTP_REDIS_LOCK_TTL", 5),
-        lock_max_attempts=_get_int(data, "GFARM_HTTP_REDIS_LOCK_MAX_ATTEMPTS", 10),
-        lock_interval=_get_float(data, "GFARM_HTTP_REDIS_LOCK_INTERVAL", 1.0),
+        host=str(data["GFARM_HTTP_REDIS_HOST"]),
+        port=int(data["GFARM_HTTP_REDIS_PORT"]),
+        db=int(data["GFARM_HTTP_REDIS_DB"]),
+        ssl=str2bool(data["GFARM_HTTP_REDIS_SSL"]),
+        ssl_certfile=str2none(data["GFARM_HTTP_REDIS_SSL_CERTFILE"]),
+        ssl_keyfile=str2none(data["GFARM_HTTP_REDIS_SSL_KEYFILE"]),
+        ssl_ca_certs=str2none(data["GFARM_HTTP_REDIS_SSL_CA_CERTS"]),
+        id_prefix=str(data["GFARM_HTTP_REDIS_ID_PREFIX"]),
+        ttl=redis_ttl,
+        username=str2none(data["GFARM_HTTP_REDIS_USERNAME"]),
+        password=str2none(data["GFARM_HTTP_REDIS_PASSWORD"]),
+        lock_ttl=int(data["GFARM_HTTP_REDIS_LOCK_TTL"]),
+        lock_max_attempts=int(data["GFARM_HTTP_REDIS_LOCK_MAX_ATTEMPTS"]),
+        lock_interval=float(data["GFARM_HTTP_REDIS_LOCK_INTERVAL"]),
     )
 
-    raw_compression = data.get("GFARM_HTTP_LOCAL_LOGFILE_COMPRESSION")
+    raw_compression = data["GFARM_HTTP_LOCAL_LOGFILE_COMPRESSION"]
     local_logfile_compression = str(raw_compression) if raw_compression else None
 
-    raw_sock_type = str(data.get("GFARM_HTTP_SYSLOG_SOCK_TYPE", "udp")).lower()
+    raw_sock_type = str(data["GFARM_HTTP_SYSLOG_SOCK_TYPE"]).lower()
     syslog_sock_type = (
         socket.SOCK_STREAM if raw_sock_type == "tcp" else socket.SOCK_DGRAM
     )
 
     logging_cfg = LoggingConfig(
-        local_logfile=str2none(data.get("GFARM_HTTP_LOCAL_LOGFILE")),
-        local_logfile_rotation=str(
-            data.get("GFARM_HTTP_LOCAL_LOGFILE_ROTATION", "100 MB")
-        ),
-        local_logfile_retention=str(
-            data.get("GFARM_HTTP_LOCAL_LOGFILE_RETENTION", "10 days")
-        ),
+        local_logfile=str2none(data["GFARM_HTTP_LOCAL_LOGFILE"]),
+        local_logfile_rotation=str(data["GFARM_HTTP_LOCAL_LOGFILE_ROTATION"]),
+        local_logfile_retention=str(data["GFARM_HTTP_LOCAL_LOGFILE_RETENTION"]),
         local_logfile_compression=local_logfile_compression,
         syslog=parse_syslog_address(
-            data.get("GFARM_HTTP_SYSLOG")
-            if isinstance(data.get("GFARM_HTTP_SYSLOG"), bool)
-            else str2none(data.get("GFARM_HTTP_SYSLOG"))
+            data["GFARM_HTTP_SYSLOG"]
+            if isinstance(data["GFARM_HTTP_SYSLOG"], bool)
+            else str2none(data["GFARM_HTTP_SYSLOG"])
         ),
-        syslog_facility=data.get(
-            "GFARM_HTTP_SYSLOG_FACILITY",
-            logging.handlers.SysLogHandler.LOG_LOCAL0,
-        ),
+        syslog_facility=data["GFARM_HTTP_SYSLOG_FACILITY"],
         syslog_sock_type=syslog_sock_type,
     )
 
@@ -523,7 +592,7 @@ def _build_app_config(
             encrypt=session_encrypt,
         ),
         auth=auth,
-        oidc=oidc,
+        oidc_providers=oidc_providers,
         token=token,
         redis=redis,
         logging=logging_cfg,
@@ -542,6 +611,7 @@ def load_config(
     # First load built-in defaults, then overlay user config and environment variables.
     defaults_path = DEFAULT_TOML_VALUES_FILE if default_file is None else default_file
     merged_dict: dict[str, Any] = load_toml_config_from_file(defaults_path)
+    default_oidc_template = dict(merged_dict.get("_OIDC_PROVIDERS", [{}])[0])
 
     suffixes = {s.lower() for s in Path(resolved_file).suffixes}
     is_toml = ".toml" in suffixes
@@ -554,7 +624,14 @@ def load_config(
         merged_dict.update(user_dict)
 
     merged_dict.update(load_config_from_env(env_map))
-    validate_conf(merged_dict, CONF_REQUIRED_KEYS, logger_obj=logger_obj)
+    validate_conf(
+        merged_dict,
+        CONF_REQUIRED_KEYS,
+        logger_obj=logger_obj,
+        non_empty_keys=CONF_NON_EMPTY_KEYS,
+    )
     if not is_toml:
         format_conf(merged_dict, CONF_REQUIRED_KEYS)
-    return _build_app_config(merged_dict, env_map, logger_obj=logger_obj)
+    return _build_app_config(
+        merged_dict, env_map, default_oidc_template, logger_obj=logger_obj
+    )

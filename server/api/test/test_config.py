@@ -217,7 +217,7 @@ def test_toml_syslog_parsing_variants(tmp_path: Path) -> None:
 
 
 # ID: API-CONF-008
-def test_toml_invalid_syntax_and_multiple_oidc_rejected(tmp_path: Path) -> None:
+def test_toml_invalid_syntax_and_multiple_oidc_validation(tmp_path: Path) -> None:
     bad_toml = tmp_path / "bad.toml"
     bad_toml.write_text("debug = [unclosed", encoding="utf-8")
     with pytest.raises(gw_config.ConfigError, match="Invalid TOML syntax"):
@@ -225,11 +225,36 @@ def test_toml_invalid_syntax_and_multiple_oidc_rejected(tmp_path: Path) -> None:
 
     multi_oidc = tmp_path / "multi.toml"
     multi_oidc.write_text(
-        MINIMAL_TOML_CONF + '\n[[oidc]]\nid = "second"\nclient_id = "c2"\n',
+        MINIMAL_TOML_CONF
+        + '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
+        + 'redirect_uri_page = "auth"\noverride_redirect_uri = ""\n'
+        + 'client_id = "c2"\nclient_secret = "s2"\n'
+        + 'base_url = "https://kc2.test/realms/r2"\n'
+        + 'meta_url = "https://kc2.test/realms/r2/.well-known/openid-configuration"\n'
+        + 'keys_url = ""\nlogout_url = ""\n',
         encoding="utf-8",
     )
-    with pytest.raises(gw_config.ConfigError, match="Multiple \\[\\[oidc\\]\\]"):
-        gw_config.load_config(str(multi_oidc), env={})
+    cfg = gw_config.load_config(str(multi_oidc), env={})
+    assert [p.id for p in cfg.oidc_providers] == ["default", "second"]
+    assert [p.display_name for p in cfg.oidc_providers] == [
+        "OpenID provider",
+        "Second IdP",
+    ]
+    assert cfg.oidc_providers[1].client_id == "c2"
+    assert cfg.oidc_providers[1].max_attempts == 3
+
+    dup_oidc = tmp_path / "dup.toml"
+    dup_oidc.write_text(
+        MINIMAL_TOML_CONF
+        + '\n[[oidc]]\nid = "default"\n'
+        + 'redirect_uri_page = "index"\noverride_redirect_uri = ""\n'
+        + 'client_id = "c2"\nclient_secret = ""\n'
+        + 'base_url = "https://kc2.test"\nmeta_url = "https://kc2.test/.well-known/openid-configuration"\n'
+        + 'keys_url = ""\nlogout_url = ""\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(gw_config.ConfigError, match="Duplicate \\[\\[oidc\\]\\] id"):
+        gw_config.load_config(str(dup_oidc), env={})
 
 
 # ID: API-CONF-009
@@ -281,8 +306,15 @@ def test_bundled_sample_configs_load_cleanly() -> None:
     sample_conf = server_dir / "gfarm-http-gateway.conf.sample"
     sample_toml = server_dir / "gfarm-http-gateway.toml.sample"
 
-    conf_cfg = gw_config.load_config(str(sample_conf), env={})
-    toml_cfg = gw_config.load_config(str(sample_toml), env={})
+    with pytest.raises(gw_config.ConfigError, match="non-empty"):
+        gw_config.load_config(str(sample_toml), env={})
+
+    required_env = {
+        "GFARM_HTTP_SESSION_SECRET": "test-secret",
+        "GFARM_HTTP_OIDC_CLIENT_ID": "test-client-id",
+    }
+    conf_cfg = gw_config.load_config(str(sample_conf), env=required_env)
+    toml_cfg = gw_config.load_config(str(sample_toml), env=required_env)
 
     assert toml_cfg.oidc == conf_cfg.oidc
     assert toml_cfg.session == conf_cfg.session
@@ -301,6 +333,8 @@ def test_env_only_without_config_file(tmp_path: Path) -> None:
         Path(__file__).resolve().parents[2] / "gfarm-http-gateway.conf.sample"
     ))
     env["GFARM_HTTP_DEBUG"] = "yes"
+    env["GFARM_HTTP_SESSION_SECRET"] = "test-secret"
+    env["GFARM_HTTP_OIDC_CLIENT_ID"] = "test-client-id"
 
     cfg = gw_config.load_config(str(missing_file), env=env)
     assert cfg.debug is True
@@ -367,3 +401,58 @@ def test_gateway_exits_on_config_error(tmp_path: Path) -> None:
     assert proc.returncode == 1
     assert "REQUIRED:" in proc.stderr
     assert "Exit (error)" in proc.stderr
+
+
+# ID: API-CONF-016
+@pytest.mark.parametrize("missing_key", gw_config.CONF_REQUIRED_KEYS)
+def test_missing_required_key_raises_config_error(
+    tmp_path: Path, missing_key: str
+) -> None:
+    base_conf = tmp_path / "base.conf"
+    base_conf.write_text(MINIMAL_LEGACY_CONF, encoding="utf-8")
+    env = gw_config.load_legacy_config_from_file(str(base_conf))
+    env.pop(missing_key)
+
+    with pytest.raises(gw_config.ConfigError, match=f"REQUIRED: {missing_key}"):
+        gw_config.load_config(str(tmp_path / "missing.conf"), env=env)
+
+
+# ID: API-CONF-017
+def test_config_default_toml_excludes_required_keys() -> None:
+    defaults = gw_config.load_toml_config_from_file(gw_config.DEFAULT_TOML_VALUES_FILE)
+    overlap = set(defaults.keys()) & set(gw_config.CONF_REQUIRED_KEYS)
+    assert overlap == set()
+
+
+# ID: API-CONF-018
+def test_env_oidc_overrides_only_first_provider(tmp_path: Path) -> None:
+    multi_oidc = tmp_path / "multi_env.toml"
+    multi_oidc.write_text(
+        MINIMAL_TOML_CONF
+        + '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
+        + 'redirect_uri_page = "auth"\noverride_redirect_uri = ""\n'
+        + 'client_id = "client-2"\nclient_secret = "secret-2"\n'
+        + 'base_url = "https://kc2.test/realms/r2"\n'
+        + 'meta_url = "https://kc2.test/realms/r2/.well-known/openid-configuration"\n'
+        + 'keys_url = ""\nlogout_url = ""\n',
+        encoding="utf-8",
+    )
+    cfg = gw_config.load_config(
+        str(multi_oidc),
+        env={"GFARM_HTTP_OIDC_CLIENT_ID": "env-first-client"},
+    )
+    assert cfg.oidc_providers[0].client_id == "env-first-client"
+    assert cfg.oidc_providers[1].client_id == "client-2"
+
+
+# ID: API-CONF-019
+@pytest.mark.parametrize("empty_key", gw_config.CONF_NON_EMPTY_KEYS)
+def test_empty_non_empty_required_key_raises_config_error(
+    tmp_path: Path, empty_key: str
+) -> None:
+    toml_path = tmp_path / "empty_req.toml"
+    toml_path.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+
+    pattern = f"REQUIRED \\(non-empty\\): {empty_key}"
+    with pytest.raises(gw_config.ConfigError, match=pattern):
+        gw_config.load_config(str(toml_path), env={empty_key: ""})

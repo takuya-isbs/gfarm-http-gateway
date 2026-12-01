@@ -224,8 +224,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (10) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (15) | `Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (11) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (19) | `Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (15) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |
@@ -281,7 +281,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-009`: `test_check_tempdir_mode_rejects_insecure_directory`
 - `API-CORE-010`: `test_classify_gfarm_error`
 
-#### `API-CONF-*` (API-CONF-001..API-CONF-015)
+#### `API-CONF-*` (API-CONF-001..API-CONF-019)
 
 Location: `server/api/test/test_config.py`
 
@@ -300,8 +300,12 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-013`: `test_parse_syslog_address_variants`
 - `API-CONF-014`: `test_bundled_other_conf_samples_load_cleanly`
 - `API-CONF-015`: `test_gateway_exits_on_config_error`
+- `API-CONF-016`: `test_missing_required_key_raises_config_error`
+- `API-CONF-017`: `test_config_default_toml_excludes_required_keys`
+- `API-CONF-018`: `test_env_oidc_overrides_only_first_provider`
+- `API-CONF-019`: `test_empty_non_empty_required_key_raises_config_error`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-011)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-015)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -316,6 +320,10 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-009`: `test_user_info_with_access_token`
 - `API-AUTH-010`: `test_user_info_with_password`
 - `API-AUTH-011`: `test_user_info_None`
+- `API-AUTH-012`: `test_login_page_renders_provider_select_only_for_multiple_providers`
+- `API-AUTH-013`: `test_login_oidc_selects_provider_and_rejects_unknown`
+- `API-AUTH-014`: `test_auth_callback_and_refresh_use_session_provider`
+- `API-AUTH-015`: `test_all_oidc_jwks_merges_multiple_provider_keys`
 
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 
