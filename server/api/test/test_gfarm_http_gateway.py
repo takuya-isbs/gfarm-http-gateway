@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
 
+import config as gw_config
 from config import OidcProviderConfig
 
 client = TestClient(gfarm_http_gateway.app)
@@ -55,7 +56,7 @@ def test_openapi_documents_streaming_response_content_types() -> None:
      ("0", False), ("no", False)],
 )
 def test_str2bool(value: Any, expected: Any) -> None:
-    assert gfarm_http_gateway.str2bool(value) is expected
+    assert gw_config.str2bool(value) is expected
 
 
 # ID: API-CORE-003
@@ -64,7 +65,7 @@ def test_str2bool(value: Any, expected: Any) -> None:
     [("a,b", ["a", "b"]), ("", [""])],
 )
 def test_str2list(value: Any, expected: Any) -> None:
-    assert gfarm_http_gateway.str2list(value) == expected
+    assert gw_config.str2list(value) == expected
 
 
 # ID: API-CORE-004
@@ -74,7 +75,7 @@ def test_str2list(value: Any, expected: Any) -> None:
      (123, None)],
 )
 def test_str2none(value: Any, expected: Any) -> None:
-    assert gfarm_http_gateway.str2none(value) == expected
+    assert gw_config.str2none(value) == expected
 
 
 # ID: API-CORE-005
@@ -117,7 +118,7 @@ def test_load_config_from_file_filters_and_unquotes(tmp_path: Any) -> None:
         'invalid line\n'
     )
 
-    config = gfarm_http_gateway.load_config_from_file(config_file)
+    config = gw_config.load_legacy_config_from_file(config_file)
 
     assert config == {
         "GFARM_HTTP_DEBUG": "yes",
@@ -137,7 +138,7 @@ def test_load_config_from_env_filters_keys(monkeypatch: Any) -> None:
         },
     )
 
-    config = gfarm_http_gateway.load_config_from_env()
+    config = gw_config.load_config_from_env()
 
     assert config == {
         "GFARM_HTTP_DEBUG": "yes",

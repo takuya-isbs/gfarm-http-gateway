@@ -47,19 +47,6 @@ from config import (
     ConfigError,
     OidcProviderConfig,
     load_config,
-    load_legacy_config_from_file,
-)
-from config import (
-    load_config_from_env as load_config_from_env,
-)
-from config import (
-    str2bool as str2bool,
-)
-from config import (
-    str2list as str2list,
-)
-from config import (
-    str2none as str2none,
 )
 
 
@@ -72,9 +59,6 @@ STORAGE_URL_PREFIX = "#/ui"
 
 #############################################################################
 # Configuration variables
-
-# Preserve backward-compatible symbol for unit tests.
-load_config_from_file = load_legacy_config_from_file
 
 try:
     app_config = load_config(logger_obj=logger)
