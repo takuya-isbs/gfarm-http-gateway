@@ -91,6 +91,7 @@ def test_raise_gfarm_http_error_maps_exception_status() -> None:
     }
 
 
+# ID: API-CORE-011
 def test_normalize_fernet_key_converts_standard_base64() -> None:
     standard_b64 = "qU70WDyIpXdSOT9/7l0hICy0597EPRs+aPb5Mj5Xniw="
     normalized = gfarm_http_gateway.normalize_fernet_key(standard_b64)
@@ -1118,6 +1119,42 @@ async def test_user_info_None(mock_claims: Any, mock_gfwhoami: Any) -> None:
     response = client.get("/user_info",
                           headers=req_headers_oidc_auth)
     assert response.status_code == 401
+
+
+# ID: API-AUTH-022
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mock_gfwhoami, expected_error, hidden_detail",
+    [
+        (
+            (None, b"gfwhoami: authentication error for unknown user", 1),
+            "Authentication failed",
+            "authentication error for unknown user",
+        ),
+        (
+            (None, b"gfwhoami: connection refused by gfmd", 1),
+            "Failed to connect to Gfarm",
+            "connection refused by gfmd",
+        ),
+    ],
+    indirect=["mock_gfwhoami"],
+)
+async def test_user_info_distinguishes_auth_and_connection_error(
+    mock_claims: Any,
+    mock_gfwhoami: Any,
+    expected_error: str,
+    hidden_detail: str,
+) -> None:
+    local_client = TestClient(gfarm_http_gateway.app)
+    response = local_client.get(
+        "/user_info", headers=req_headers_oidc_auth
+    )
+    assert response.status_code == 401
+
+    login_response = local_client.get("/login")
+    assert login_response.status_code == 200
+    assert expected_error in login_response.text
+    assert hidden_detail not in login_response.text
 
 
 # ID: API-AUTH-012

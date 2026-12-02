@@ -237,9 +237,9 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 | Category | Scope | Src | Run |
 |---|---|---|---|
-| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (10) | `Src1` | `Run1, Run5` |
+| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (11) | `Src1` | `Run1, Run5` |
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (22) | `Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (21) | `Src1` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (22) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |
@@ -280,7 +280,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 ### Case ID list
 
-#### `API-CORE-*` (API-CORE-001..API-CORE-010)
+#### `API-CORE-*` (API-CORE-001..API-CORE-011)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -294,6 +294,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-008`: `test_manage_tempfiles_creates_private_directories`
 - `API-CORE-009`: `test_check_tempdir_mode_rejects_insecure_directory`
 - `API-CORE-010`: `test_classify_gfarm_error`
+- `API-CORE-011`: `test_normalize_fernet_key_converts_standard_base64`
 
 #### `API-CONF-*` (API-CONF-001..API-CONF-022)
 
@@ -322,7 +323,7 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-021`: `test_oidc_scopes_and_token_required_scopes_parsing`
 - `API-CONF-022`: `test_oidc_allow_username_and_allowed_usernames_parsing`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-021)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-022)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -347,6 +348,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-019`: `test_index_oidc_callback_requires_only_code`
 - `API-AUTH-020`: `test_oidc_client_kwargs_and_token_required_scopes`
 - `API-AUTH-021`: `test_oidc_username_selection_disabled_and_allowed_list`
+- `API-AUTH-022`: `test_user_info_distinguishes_auth_and_connection_error`
 
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 

@@ -1150,7 +1150,7 @@ async def user_info(request: Request,
     if user or authorization:
         try:
             env = await set_env(request, authorization)
-            username = await get_username(env)
+            username = await get_username(env, raise_on_error=True)
             if username:
                 name, _, home_directory, _ = await gfuser_info(env, username)
                 return JSONResponse(content={"username": name,
@@ -1158,6 +1158,9 @@ async def user_info(request: Request,
                                              "home_directory": home_directory})
             else:
                 raise RuntimeError("user not found")
+        except AuthenticationError as e:
+            logger.error(f"login error: {str(e)}")
+            request.session["error"] = "Authentication failed"
         except Exception as e:
             logger.error(f"login error: {str(e)}")
             request.session["error"] = "Failed to connect to Gfarm"
@@ -2390,7 +2393,7 @@ async def gfgetfacl(env: Any, path: Any) -> Any:
         stderr=asyncio.subprocess.PIPE), args
 
 
-async def get_username(env: Any) -> Any:
+async def get_username(env: Any, raise_on_error: bool = False) -> Any:
     p = await gfwhoami(env)
     elist: list[str] = []
     stderr_task = asyncio.create_task(log_stderr("gfwhoami", p, elist))
@@ -2403,6 +2406,8 @@ async def get_username(env: Any) -> Any:
         ipaddr = get_client_ip_from_env(env)
         err = ','.join(elist)
         logger.error(f"{ipaddr}:0 user={user}, cmd=gfwhoami, {err}")
+        if raise_on_error:
+            raise classify_gfarm_error(elist)
         return None
     return stdout.rstrip()
 
