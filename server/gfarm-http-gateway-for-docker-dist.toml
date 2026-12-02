@@ -19,7 +19,7 @@ debug = false
 # Sessions
 # ========================================
 [session]
-secret = "qU70WDyIpXdSOT9/7l0hICy0597EPRs/aPb5Mj5Xniw="
+secret = "qU70WDyIpXdSOT9_7l0hICy0597EPRs_aPb5Mj5Xniw="
 max_age = 86400
 compress_type = "gzip"
 encrypt = true

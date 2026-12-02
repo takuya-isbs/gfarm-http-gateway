@@ -17,7 +17,7 @@ debug = false
 # Sessions
 # ========================================
 [session]
-# [required] Uncomment and set your own key (`openssl rand -base64 32`).
+# [required] Uncomment and set your own key (`openssl rand -base64 32 | tr '+/' '-_'`).
 #secret = "PASTE_GENERATED_SECRET_HERE"
 max_age = 604800
 compress_type = "gzip"

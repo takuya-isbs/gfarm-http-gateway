@@ -90,6 +90,7 @@ setup-latest-freeze:
 	$(MAKE) clear-venv
 	$(MAKE) setup-latest
 	./venv/bin/pip3 freeze > requirements.txt
+	git --no-pager diff -- requirements.txt 2>/dev/null || true
 
 clear-venv:
 	rm -rf ./venv

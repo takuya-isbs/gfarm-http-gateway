@@ -91,6 +91,19 @@ def test_raise_gfarm_http_error_maps_exception_status() -> None:
     }
 
 
+def test_normalize_fernet_key_converts_standard_base64() -> None:
+    standard_b64 = "qU70WDyIpXdSOT9/7l0hICy0597EPRs+aPb5Mj5Xniw="
+    normalized = gfarm_http_gateway.normalize_fernet_key(standard_b64)
+    assert normalized == b"qU70WDyIpXdSOT9_7l0hICy0597EPRs-aPb5Mj5Xniw="
+
+    from cryptography.fernet import Fernet
+
+    fernet = Fernet(normalized)
+    token = fernet.encrypt(b"session-payload")
+    assert fernet.decrypt(token) == b"session-payload"
+    assert gfarm_http_gateway.normalize_fernet_key(normalized.decode()) == normalized
+
+
 # ID: API-CORE-006
 def test_load_config_from_file_filters_and_unquotes(tmp_path: Any) -> None:
     config_file = tmp_path / "gateway.conf"

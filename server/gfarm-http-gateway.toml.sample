@@ -43,7 +43,7 @@ debug = false
 # Sessions
 # ========================================
 [session]
-# [required] Uncomment and set random 32 url-safe base64-encoded bytes (ex. `openssl rand -base64 32`).
+# [required] Uncomment and set random 32 url-safe base64-encoded bytes (ex. `openssl rand -base64 32 | tr '+/' '-_'`).
 # Must be non-empty before starting the server.
 # (env: GFARM_HTTP_SESSION_SECRET)
 #secret = ""

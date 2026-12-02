@@ -32,8 +32,8 @@ GFARM_HTTP_TMPDIR="/tmp/gfarm-http-gateway"
 
 # GFARM_HTTP_SESSION_SECRET (required, must be non-empty; uncomment and set)
 #   value: random 32 url-safe base64-encoded bytes
-#          (ex. `openssl rand -base64 32`)
-#   ex.: GFARM_HTTP_SESSION_SECRET="qU70WDyIpXdSOT9/7l0hICy0597EPRs/aPb5Mj5Xniw="
+#          (ex. `openssl rand -base64 32 | tr '+/' '-_'`)
+#   ex.: GFARM_HTTP_SESSION_SECRET="qU70WDyIpXdSOT9_7l0hICy0597EPRs_aPb5Mj5Xniw="
 #GFARM_HTTP_SESSION_SECRET=
 
 # GFARM_HTTP_SESSION_MAX_AGE

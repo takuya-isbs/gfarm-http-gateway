@@ -22,7 +22,7 @@ fi
 
 # 2. Generate gfarm-http-gateway.toml with developer-local origins and session secret.
 if [ ! -f config/gfarm-http-gateway.toml ]; then
-    SECRET="$(openssl rand -base64 32)"
+    SECRET="$(openssl rand -base64 32 | tr '+/' '-_')"
     python3 - "${SERVER_DIR}/gfarm-http-gateway-for-HPCI.toml.sample" "config/gfarm-http-gateway.toml" "${SECRET}" <<'EOF'
 import sys
 

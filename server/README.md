@@ -348,7 +348,7 @@ Place the TLS certificate and key files for NGINX under `nginx/certs/` (`cert.pe
 In `./config/gfarm-http-gateway.toml` (see [gfarm-http-gateway-for-HPCI.toml.sample](gfarm-http-gateway-for-HPCI.toml.sample) for the full configuration):
 
 - Uncomment and set `origins` for your host.
-- Uncomment and set `[session].secret` (`openssl rand -base64 32`).
+- Uncomment and set `[session].secret` (`openssl rand -base64 32 | tr '+/' '-_'`).
 - Both HPCI (`metis.hpci.nii.ac.jp`) and HPCI Secondary (`metis-c.hpci.nii.ac.jp`) `[[oidc]]` blocks are enabled by default (comment out `hpci-secondary` if unused).
 - When two or more `[[oidc]]` blocks are configured, `/login` shows a provider dropdown (`<select name="provider">`) in configuration-file order, and `/login_oidc?provider=<id>` targets a specific provider (omitting `provider` uses the first entry).
 - `GFARM_HTTP_OIDC_*` environment variable overrides apply only to the first `[[oidc]]` entry.
