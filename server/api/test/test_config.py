@@ -579,3 +579,43 @@ def test_oidc_scopes_and_token_required_scopes_parsing(tmp_path: Path) -> None:
     assert env_cfg.oidc_providers[0].required_scopes == ["openid", "hpci"]
     assert env_cfg.oidc_providers[1].request_scopes == ["openid", "profile"]
     assert env_cfg.oidc_providers[1].required_scopes == ["gfarm:read"]
+
+
+# ID: API-CONF-022
+def test_oidc_allow_username_and_allowed_usernames_parsing(tmp_path: Path) -> None:
+    base_toml = MINIMAL_TOML_CONF.replace(
+        'issuers = ["https://issuer1.test", "https://issuer2.test"]\n',
+        "",
+    )
+    toml_path = tmp_path / "allow_username.toml"
+    raw = base_toml.replace(
+        "retry_interval = 0.5\n",
+        "retry_interval = 0.5\nallow_username = true\n"
+        'allowed_usernames = ["grp1", "grp2"]\n',
+        1,
+    ) + (
+        '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
+        'redirect_uri_page = "auth"\noverride_redirect_uri = ""\n'
+        'client_id = "client-2"\nclient_secret = "secret-2"\n'
+        'base_url = "https://kc2.test/realms/r2"\n'
+        'meta_url = "https://kc2.test/realms/r2/.well-known/openid-configuration"\n'
+        'keys_url = ""\nlogout_url = ""\n'
+    )
+    toml_path.write_text(raw, encoding="utf-8")
+
+    cfg = gw_config.load_config(str(toml_path))
+    assert cfg.oidc_providers[0].allow_username is True
+    assert cfg.oidc_providers[0].allowed_usernames == ["grp1", "grp2"]
+    assert cfg.oidc_providers[1].allow_username is False
+    assert cfg.oidc_providers[1].allowed_usernames is None
+
+    env_cfg = gw_config.load_config(
+        str(toml_path),
+        env={
+            "GFARM_HTTP_OIDC_ALLOW_USERNAME": "no",
+            "GFARM_HTTP_OIDC_ALLOWED_USERNAMES": "grp3, grp4",
+        },
+    )
+    assert env_cfg.oidc_providers[0].allow_username is False
+    assert env_cfg.oidc_providers[0].allowed_usernames == ["grp3", "grp4"]
+    assert env_cfg.oidc_providers[1].allow_username is False

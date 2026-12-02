@@ -134,6 +134,17 @@ logout_url = ""
 # (env: GFARM_HTTP_OIDC_REQUIRED_SCOPES, space/comma-separated string)
 #required_scopes = []
 
+# [optional] Allow specifying Gfarm username on OIDC login (default false).
+# (env: GFARM_HTTP_OIDC_ALLOW_USERNAME)
+#allow_username = false
+
+# [optional] Allowed Gfarm usernames when allow_username = true.
+# (env: GFARM_HTTP_OIDC_ALLOWED_USERNAMES, space/comma-separated string)
+#   Empty [] (or omitted) allows free-text input:
+#allowed_usernames = []
+#   Non-empty list shows a dropdown and rejects unlisted names:
+#allowed_usernames = ["grpusr1", "grpusr2"]
+
 # [optional] (env: GFARM_HTTP_OIDC_MAX_ATTEMPTS)
 #max_attempts = 3
 

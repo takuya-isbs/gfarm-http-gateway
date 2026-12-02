@@ -148,6 +148,15 @@ GFARM_HTTP_OIDC_LOGOUT_URL=
 #   ex.: GFARM_HTTP_OIDC_REQUIRED_SCOPES="openid profile"
 #GFARM_HTTP_OIDC_REQUIRED_SCOPES=
 
+# [optional] GFARM_HTTP_OIDC_ALLOW_USERNAME
+#   allow specifying Gfarm username on OIDC login (yes/no, default: no)
+#GFARM_HTTP_OIDC_ALLOW_USERNAME=no
+
+# [optional] GFARM_HTTP_OIDC_ALLOWED_USERNAMES
+#   allowed Gfarm usernames when GFARM_HTTP_OIDC_ALLOW_USERNAME=yes (empty allows any)
+#   ex.: GFARM_HTTP_OIDC_ALLOWED_USERNAMES="grpusr1 grpusr2"
+#GFARM_HTTP_OIDC_ALLOWED_USERNAMES=
+
 # GFARM_HTTP_OIDC_MAX_ATTEMPTS
 #   Max attempts per OIDC HTTP request.
 #     - Network/timeout errors

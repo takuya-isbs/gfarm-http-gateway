@@ -193,7 +193,7 @@ test("Should submit a selected Gfarm group user for OIDC login", async ({ page }
     await page.locator("summary").click();
     await page.fill("#gfarm-username", "groupuser1");
     const loginRequest = page.waitForRequest((request) => request.url().includes("/login_oidc"));
-    await page.click("text=Login with OpenID provider");
+    await page.click("#oidc-btn");
 
     expect((await loginRequest).url()).toContain("username=groupuser1");
 });
@@ -203,7 +203,7 @@ test("Should log in via OIDC and show the file list", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
 
-    await page.click("text=Login with OpenID provider");
+    await page.click("#oidc-btn");
 
     await isVisible(page, expectedFilename);
 });

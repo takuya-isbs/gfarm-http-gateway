@@ -193,6 +193,26 @@ async def test_login_oidc_username_is_used_by_set_env(monkeypatch: Any) -> None:
     request = Mock()
     request.client.host = "127.0.0.1"
     request.session = {}
+    p_allow = OidcProviderConfig(
+        id="default",
+        display_name="Default",
+        redirect_uri_page="index",
+        override_redirect_uri="https://example.test/auth",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp.test",
+        meta_url="https://idp.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+        allow_username=True,
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p_allow])
+    monkeypatch.setattr(
+        gfarm_http_gateway, "OIDC_PROVIDERS_BY_ID", {p_allow.id: p_allow}
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "DEFAULT_OIDC_PROVIDER_ID", p_allow.id)
     monkeypatch.setattr(
         gfarm_http_gateway,
         "OIDC_OVERRIDE_REDIRECT_URI",
@@ -1618,6 +1638,119 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
     assert await gfarm_http_gateway.verify_token(no_scope_tok) is None
     # Provider p2 does not require scopes, so its token passes without scope claims.
     assert (await gfarm_http_gateway.verify_token(p2_no_scope_tok))["sub"] == "u2"
+
+
+# ID: API-AUTH-021
+@pytest.mark.asyncio
+async def test_oidc_username_selection_disabled_and_allowed_list(
+    monkeypatch: Any,
+) -> None:
+    from fastapi import HTTPException
+
+    p_disabled = OidcProviderConfig(
+        id="p1",
+        display_name="Disabled",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp1.test",
+        meta_url="https://idp1.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+        allow_username=False,
+    )
+    p_allowed = OidcProviderConfig(
+        id="p2",
+        display_name="Allowed List",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret=None,
+        base_url="https://idp2.test",
+        meta_url="https://idp2.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        max_attempts=3,
+        retry_interval=0.5,
+        allow_username=True,
+        allowed_usernames=["grp1", "grp2"],
+    )
+    c1 = MagicMock()
+    c1.authorize_redirect = AsyncMock(return_value=RedirectResponse(url="https://idp1"))
+    c2 = MagicMock()
+    c2.authorize_redirect = AsyncMock(return_value=RedirectResponse(url="https://idp2"))
+
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p_disabled])
+    monkeypatch.setattr(
+        gfarm_http_gateway, "OIDC_PROVIDERS_BY_ID", {p_disabled.id: p_disabled}
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "DEFAULT_OIDC_PROVIDER_ID", p_disabled.id)
+    monkeypatch.setattr(gfarm_http_gateway, "provider", c1)
+    monkeypatch.setattr(
+        gfarm_http_gateway, "oauth_clients", {p_disabled.id: c1}
+    )
+
+    # Disabled: /login hides username UI.
+    login_disabled = client.get("/login")
+    assert login_disabled.status_code == 200
+    assert 'id="gfarm-username-box"' not in login_disabled.text
+
+    # Disabled: /login_oidc ignores username and clears any stale session value.
+    req = Mock()
+    req.client.host = "127.0.0.1"
+    req.session = {gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY: "stale-user"}
+    await gfarm_http_gateway.login_oidc(req, username="attacker")
+    assert gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY not in req.session
+
+    # Disabled: set_env ignores GFARM_USERNAME_SESSION_KEY even if present in session.
+    req_env = Mock()
+    req_env.client.host = "127.0.0.1"
+    req_env.session = {gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY: "stale-user"}
+    with (
+        patch(
+            "gfarm_http_gateway.switch_auth_from_session",
+            new=AsyncMock(
+                return_value=(gfarm_http_gateway.AUTHZ_TYPE_OAUTH, None, "tok")
+            ),
+        ),
+        patch("gfarm_http_gateway.get_user_from_access_token", return_value="claim"),
+    ):
+        env = await gfarm_http_gateway.set_env(req_env, None)
+    assert env["GFARM_SASL_USER"] == "claim"
+
+    # Multi-provider with allowed_usernames on second provider.
+    monkeypatch.setattr(
+        gfarm_http_gateway, "OIDC_PROVIDERS", [p_disabled, p_allowed]
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "OIDC_PROVIDERS_BY_ID",
+        {p_disabled.id: p_disabled, p_allowed.id: p_allowed},
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway, "oauth_clients", {p_disabled.id: c1, p_allowed.id: c2}
+    )
+
+    login_multi = client.get("/login")
+    assert login_multi.status_code == 200
+    assert "grp1" in login_multi.text
+    assert "grp2" in login_multi.text
+
+    req_ok = Mock()
+    req_ok.client.host = "127.0.0.1"
+    req_ok.session = {}
+    await gfarm_http_gateway.login_oidc(req_ok, username="grp1", provider="p2")
+    assert req_ok.session[gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY] == "grp1"
+
+    with pytest.raises(HTTPException) as exc_info:
+        await gfarm_http_gateway.login_oidc(req_ok, username="other", provider="p2")
+    assert exc_info.value.status_code == 400
+
+    await gfarm_http_gateway.login_oidc(req_ok, username="", provider="p2")
+    assert gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY not in req_ok.session
 
 
 expect_gfls_stdout_data1 = (

@@ -130,6 +130,8 @@ _TOML_OIDC_MAP: dict[str, str] = {
     "issuers": "GFARM_HTTP_OIDC_ISSUERS",
     "request_scopes": "GFARM_HTTP_OIDC_REQUEST_SCOPES",
     "required_scopes": "GFARM_HTTP_OIDC_REQUIRED_SCOPES",
+    "allow_username": "GFARM_HTTP_OIDC_ALLOW_USERNAME",
+    "allowed_usernames": "GFARM_HTTP_OIDC_ALLOWED_USERNAMES",
     "max_attempts": "GFARM_HTTP_OIDC_MAX_ATTEMPTS",
     "retry_interval": "GFARM_HTTP_OIDC_RETRY_INTERVAL",
 }
@@ -171,6 +173,8 @@ class OidcProviderConfig:
     issuers: list[str] | None = None
     request_scopes: list[str] | None = None
     required_scopes: list[str] | None = None
+    allow_username: bool = False
+    allowed_usernames: list[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -486,6 +490,10 @@ def _build_oidc_provider(
         issuers=_parse_str_list(data.get("GFARM_HTTP_OIDC_ISSUERS")),
         request_scopes=_parse_scope_list(data.get("GFARM_HTTP_OIDC_REQUEST_SCOPES")),
         required_scopes=_parse_scope_list(data.get("GFARM_HTTP_OIDC_REQUIRED_SCOPES")),
+        allow_username=str2bool(data.get("GFARM_HTTP_OIDC_ALLOW_USERNAME", False)),
+        allowed_usernames=_parse_scope_list(
+            data.get("GFARM_HTTP_OIDC_ALLOWED_USERNAMES")
+        ),
     )
 
 

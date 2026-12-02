@@ -1199,12 +1199,21 @@ async def login_oidc(request: Request,
         selected = get_default_oidc_provider()
         request.session.pop(OIDC_PROVIDER_SESSION_KEY, None)
 
-    if username is not None:
+    if not selected.allow_username:
+        request.session.pop(GFARM_USERNAME_SESSION_KEY, None)
+    elif username is not None:
         username = username.strip()
-        if username:
-            request.session[GFARM_USERNAME_SESSION_KEY] = username
-        else:
+        if not username:
             request.session.pop(GFARM_USERNAME_SESSION_KEY, None)
+        elif (
+            selected.allowed_usernames
+            and username not in selected.allowed_usernames
+        ):
+            raise HTTPException(
+                status_code=400, detail=f"Invalid Gfarm username: {username}"
+            )
+        else:
+            request.session[GFARM_USERNAME_SESSION_KEY] = username
     override_uri = (
         OIDC_OVERRIDE_REDIRECT_URI
         if selected.id == DEFAULT_OIDC_PROVIDER_ID
@@ -1492,7 +1501,15 @@ async def set_env(request: Any, authorization: Any) -> Any:
     if authz_type == AUTHZ_TYPE_OAUTH:
         access_token = passwd
         try:
-            user = request.session.get(GFARM_USERNAME_SESSION_KEY)
+            provider_id = request.session.get(
+                OIDC_PROVIDER_SESSION_KEY, DEFAULT_OIDC_PROVIDER_ID
+            )
+            provider_cfg = _get_oidc_provider_config(provider_id)
+            user = (
+                request.session.get(GFARM_USERNAME_SESSION_KEY)
+                if provider_cfg.allow_username
+                else None
+            )
             if user is None:
                 user = get_user_from_access_token(access_token)
         except Exception as e:

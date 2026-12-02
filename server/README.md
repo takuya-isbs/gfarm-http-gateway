@@ -12,17 +12,15 @@ To run gfarm-http-gateway, you need:
 
 ### Gfarm username for OpenID Connect login
 
-On the login page, you can optionally enter the Gfarm account name to use for
-Gfarm SASL authentication. This may be a group representative configured with
-`xoauth2_group_user`. When specified, this name takes precedence over the
-username from the OpenID Connect token claim. If it is left empty, the token
-claim is used as before.
+By default, the Gfarm username is taken from the OpenID Connect token claim configured by `user_claim` (in `[token]`).
 
-When using `xoauth2_group_user`, configure the mapping in the SASL
-configuration on the Gfarm servers (`gfmd` and `gfsd`). Restart `gfmd` and
-all relevant `gfsd` processes after changing the configuration. See the
-[cyrus-sasl-xoauth2-idp configuration guide](https://github.com/oss-tsukuba/cyrus-sasl-xoauth2-idp/blob/feature/keycloak/doc/configuration.md#xoauth2_group_user-optional)
-for the server-side setting.
+To allow users to specify a shared Gfarm account (called a group user, configured with `xoauth2_group_user`), enable `allow_username = true` on the corresponding `[[oidc]]` provider (disabled by default). You can also set `allowed_usernames` to restrict selection to a dropdown list, or leave it empty for free-text input. If left blank at login, the username from the OIDC token is used.
+
+> NOTE (Security model): Specifying a Gfarm username on gfarm-http-gateway only selects the requested `GFARM_SASL_USER`; authorization is enforced by the Gfarm servers. Unless that group user is permitted for the token's `issuer` in the Gfarm server-side SASL configuration, a user cannot become that Gfarm user.
+>
+> For `xoauth2_group_user` and server-side SASL setup details, see:
+> - [Gfarm SASL Authentication](https://oss-tsukuba.org/share/doc/gfarm/html/en/user/auth-sasl.html)
+> - [cyrus-sasl-xoauth2-idp configuration guide](https://github.com/oss-tsukuba/cyrus-sasl-xoauth2-idp/blob/feature/keycloak/doc/configuration.md#xoauth2_group_user-optional)
 
 ### gfarm-http-gateway
 `gfarm-http-gateway.toml` (or legacy `gfarm-http-gateway.conf`) is required to run gfarm-http-gateway.

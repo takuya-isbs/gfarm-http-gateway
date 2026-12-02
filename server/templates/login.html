@@ -27,13 +27,30 @@
           </select>
         </div>
         {% endif %}
-        <details class="mb-3">
+        {% set first_p = oidc_providers[0] if (oidc_providers is defined and oidc_providers | length > 0) else none %}
+        {% set any_username = (oidc_providers is defined and (oidc_providers | selectattr("allow_username") | list | length > 0)) %}
+        {% if any_username %}
+        <details id="gfarm-username-box" class="mb-3{{ '' if (first_p and first_p.allow_username) else ' d-none' }}">
           <summary class="text-primary" style="cursor: pointer;">
             Gfarm username (optional)
           </summary>
           <div class="pt-2">
-            <input type="text" class="form-control" id="gfarm-username"
-              name="username" autocomplete="off" />
+            <div id="gfarm-username-input-wrap" class="{{ '' if (first_p and first_p.allow_username and not first_p.allowed_usernames) else 'd-none' }}">
+              <input type="text" class="form-control" id="gfarm-username"
+                name="username" autocomplete="off"
+                {{ '' if (first_p and first_p.allow_username and not first_p.allowed_usernames) else 'disabled' }} />
+            </div>
+            <div id="gfarm-username-select-wrap" class="{{ '' if (first_p and first_p.allow_username and first_p.allowed_usernames) else 'd-none' }}">
+              <select class="form-select" id="gfarm-username-select" name="username"
+                {{ '' if (first_p and first_p.allow_username and first_p.allowed_usernames) else 'disabled' }}>
+                <option value="">(Use username from token)</option>
+                {% if first_p and first_p.allowed_usernames %}
+                {% for u in first_p.allowed_usernames %}
+                <option value="{{ u }}">{{ u }}</option>
+                {% endfor %}
+                {% endif %}
+              </select>
+            </div>
             <div class="form-text">
               Specify the Gfarm account to use, including a group representative
               configured with <code>xoauth2_group_user</code>. Leave blank to use
@@ -41,8 +58,21 @@
             </div>
           </div>
         </details>
+        {% endif %}
+        {% if any_username %}
+        <script id="oidc-provider-username-config" type="application/json">
+          {
+            {% for p in oidc_providers %}
+            {{ p.id | tojson }}: {
+              "allow": {{ 'true' if p.allow_username else 'false' }},
+              "allowed": {{ (p.allowed_usernames or []) | tojson }}
+            }{{ ',' if not loop.last else '' }}
+            {% endfor %}
+          }
+        </script>
+        {% endif %}
         <button id="oidc-btn" class="btn btn-info mb-3 w-100" type="submit">
-          Login with OpenID provider
+          Login
         </button>
       </form>
 
@@ -80,6 +110,60 @@
     if (decoded) {
       errorBox.textContent = decoded;
       errorBox.classList.remove("d-none");
+    }
+
+    const providerSelect = document.getElementById("oidc-provider");
+    const usernameBox = document.getElementById("gfarm-username-box");
+    const inputWrap = document.getElementById("gfarm-username-input-wrap");
+    const inputEl = document.getElementById("gfarm-username");
+    const selectWrap = document.getElementById("gfarm-username-select-wrap");
+    const selectEl = document.getElementById("gfarm-username-select");
+    let providerUsernameConfigs = {};
+    const configEl = document.getElementById("oidc-provider-username-config");
+    if (configEl) {
+      try {
+        providerUsernameConfigs = JSON.parse(configEl.textContent || "{}");
+      } catch (_e) {
+        providerUsernameConfigs = {};
+      }
+    }
+
+    function updateUsernameUi() {
+      if (!providerSelect || !usernameBox) return;
+      const cfg = providerUsernameConfigs[providerSelect.value];
+      if (!cfg) return;
+      const allow = !!cfg.allow;
+      const allowed = Array.isArray(cfg.allowed) ? cfg.allowed : [];
+      if (!allow) {
+        usernameBox.classList.add("d-none");
+        if (inputEl) inputEl.disabled = true;
+        if (selectEl) selectEl.disabled = true;
+        return;
+      }
+      usernameBox.classList.remove("d-none");
+      if (allowed.length > 0 && selectWrap && selectEl && inputWrap && inputEl) {
+        selectEl.innerHTML = '<option value="">(Use username from token)</option>';
+        for (const u of allowed) {
+          const item = document.createElement("option");
+          item.value = u;
+          item.textContent = u;
+          selectEl.appendChild(item);
+        }
+        selectWrap.classList.remove("d-none");
+        selectEl.disabled = false;
+        inputWrap.classList.add("d-none");
+        inputEl.disabled = true;
+      } else if (inputWrap && inputEl && selectWrap && selectEl) {
+        inputWrap.classList.remove("d-none");
+        inputEl.disabled = false;
+        selectWrap.classList.add("d-none");
+        selectEl.disabled = true;
+      }
+    }
+
+    if (providerSelect) {
+      providerSelect.addEventListener("change", updateUsernameUi);
+      updateUsernameUi();
     }
   </script>
   <script src="./static/js/pwa.js"></script>
