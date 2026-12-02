@@ -30,8 +30,10 @@ test-unit-verbose test-unit-v:
 test-client:
 	../client/test/gfarm-http-test.sh /tmp
 
+# Enforce PEP 8 blank-line rules (E301-E306), which require --preview in ruff.
 test-ruff:
 	./venv/bin/ruff check api
+	./venv/bin/ruff check --preview --select E301,E302,E303,E304,E305,E306 api
 
 test-mypy:
 	./venv/bin/mypy api

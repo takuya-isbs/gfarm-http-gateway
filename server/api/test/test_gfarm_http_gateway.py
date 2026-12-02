@@ -9,9 +9,11 @@ from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
 
+import gfarm_commands
 import gfarm_http_gateway
 import pytest
 import pytest_asyncio
+import routes
 from fastapi import HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
@@ -78,7 +80,7 @@ def test_str2none(value: Any, expected: Any) -> None:
 # ID: API-CORE-005
 def test_raise_gfarm_http_error_maps_exception_status() -> None:
     with pytest.raises(HTTPException) as caught:
-        gfarm_http_gateway.raise_gfarm_http_error(
+        routes.raise_gfarm_http_error(
             "gfls", PermissionError("permission denied"), "stdout", ["stderr"])
 
     assert caught.value.status_code == 403
@@ -191,12 +193,12 @@ def test_check_tempdir_mode_rejects_insecure_directory(
         ("Unknown host", FileNotFoundError),
         ("Permission denied", PermissionError),
         ("Connection refused", ConnectionRefusedError),
-        ("Authentication error", gfarm_http_gateway.AuthenticationError),
+        ("Authentication error", gfarm_commands.AuthenticationError),
         ("unexpected error", RuntimeError),
     ],
 )
 def test_classify_gfarm_error(error: Any, exception: Any) -> None:
-    result = gfarm_http_gateway.classify_gfarm_error([error])
+    result = gfarm_commands.classify_gfarm_error([error])
 
     assert isinstance(result, exception)
 
@@ -240,7 +242,7 @@ async def test_login_oidc_username_is_used_by_set_env(monkeypatch: Any) -> None:
         authorize_redirect,
     )
 
-    response = await gfarm_http_gateway.login_oidc(
+    response = await routes.login_oidc(
         request,
         username=" selected-user ",
     )
@@ -305,12 +307,12 @@ def mock_user_passwd() -> Any:
 
 @pytest.fixture
 def mock_get_file_info() -> Any:
-    with patch("gfarm_http_gateway.get_file_info") as mock:
+    with patch("gfarm_commands.get_file_info") as mock:
         existing = True
         is_file = True
         size = 1
         mtime = 1717232400
-        mock.return_value = gfarm_http_gateway.FileInfo(
+        mock.return_value = gfarm_commands.FileInfo(
             exists=existing, is_file=is_file, size=size, mtime=mtime)
         yield mock
 
@@ -347,38 +349,38 @@ async def mock_exec(request: Any) -> Any:
 @pytest_asyncio.fixture(scope="function")
 async def mock_gfstat(request: Any) -> Any:
     stdout, stderr, result = request.param
-    with patch('gfarm_http_gateway.gfstat') as mock:
+    with patch('gfarm_commands.gfstat') as mock:
         yield mock_exec_common(mock, stdout, stderr, result)
 
 
 @pytest_asyncio.fixture(scope="function")
 async def mock_gfmv(request: Any) -> Any:
     stdout, stderr, result = request.param
-    with patch('gfarm_http_gateway.gfmv') as mock:
+    with patch('gfarm_commands.gfmv') as mock:
         yield mock_exec_common(mock, stdout, stderr, result)
 
 
 @pytest_asyncio.fixture(scope="function")
 async def mock_gfrm(request: Any) -> Any:
     stdout, stderr, result = request.param
-    with patch('gfarm_http_gateway.gfrm') as mock:
+    with patch('gfarm_commands.gfrm') as mock:
         yield mock_exec_common(mock, stdout, stderr, result)
 
 
 @pytest_asyncio.fixture(scope="function")
 async def mock_get_file_info_not_file(request: Any) -> Any:
-    with patch("gfarm_http_gateway.get_file_info") as mock:
+    with patch("gfarm_commands.get_file_info") as mock:
         existing = True
         is_file = False
         size = 1
-        mock.return_value = gfarm_http_gateway.FileInfo(
+        mock.return_value = gfarm_commands.FileInfo(
             exists=existing, is_file=is_file, size=size, mtime=0)
         yield mock
 
 
 @pytest_asyncio.fixture(scope="function")
 async def mock_get_file_info_not_found(request: Any) -> Any:
-    with patch("gfarm_http_gateway.get_file_info") as mock:
+    with patch("gfarm_commands.get_file_info") as mock:
         err = FileNotFoundError("no such file or directory")
         mock.side_effect = err
         yield mock
@@ -387,14 +389,14 @@ async def mock_get_file_info_not_found(request: Any) -> Any:
 @pytest_asyncio.fixture(scope="function")
 async def mock_gfls(request: Any) -> Any:
     stdout, stderr, result = request.param
-    with patch('gfarm_http_gateway.gfls') as mock:
+    with patch('gfarm_commands.gfls') as mock:
         yield mock_exec_common(mock, stdout, stderr, result)
 
 
 @pytest_asyncio.fixture(scope="function")
 async def mock_gfexport(request: Any) -> Any:
     stderr, result = request.param
-    with patch('gfarm_http_gateway.gfexport') as mock:
+    with patch('gfarm_commands.gfexport') as mock:
         def _gfexport_dynamic_side_effect(env_arg: Any, filepath_arg: Any) -> Any:
             mock_proc = MagicMock()
 
@@ -426,7 +428,7 @@ async def mock_gfexport(request: Any) -> Any:
 @pytest_asyncio.fixture(scope="function")
 async def mock_gfwhoami(request: Any) -> Any:
     stdout, stderr, result = request.param
-    with patch('gfarm_http_gateway.gfwhoami') as mock:
+    with patch('gfarm_commands.gfwhoami') as mock:
         yield mock_exec_common(mock, stdout, stderr, result)
 
 
@@ -482,7 +484,7 @@ async def mock_gfptar(request: Any) -> Any:
         b""
     ])
 
-    with patch("gfarm_http_gateway.gfptar",
+    with patch("gfarm_commands.gfptar",
                return_value=(mock_proc, ["test"])):
         yield mock_proc
 
@@ -581,7 +583,7 @@ parsed_stat = {
 
 
 def parse_gfstat() -> None:
-    st = gfarm_http_gateway.parse_gfstat(gfstat_dir_stdout).model_dump()
+    st = gfarm_commands.parse_gfstat(gfstat_dir_stdout).model_dump()
     print(st)
     assert st == parsed_stat
 
@@ -1556,7 +1558,7 @@ async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
     called = AsyncMock(return_value=RedirectResponse(url="/after-auth"))
     monkeypatch.setattr(gfarm_http_gateway, "oidc_auth_common", called)
     monkeypatch.setattr(
-        gfarm_http_gateway, "FileResponse", lambda _path: HTMLResponse("index-ok")
+        routes, "FileResponse", lambda _path: HTMLResponse("index-ok")
     )
 
     tc = TestClient(gfarm_http_gateway.app)
@@ -1752,7 +1754,7 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
     req = Mock()
     req.client.host = "127.0.0.1"
     req.session = {gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY: "stale-user"}
-    await gfarm_http_gateway.login_oidc(req, username="attacker")
+    await routes.login_oidc(req, username="attacker")
     assert gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY not in req.session
 
     # Disabled: set_env ignores GFARM_USERNAME_SESSION_KEY even if present in session.
@@ -1792,14 +1794,14 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
     req_ok = Mock()
     req_ok.client.host = "127.0.0.1"
     req_ok.session = {}
-    await gfarm_http_gateway.login_oidc(req_ok, username="grp1", provider="p2")
+    await routes.login_oidc(req_ok, username="grp1", provider="p2")
     assert req_ok.session[gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY] == "grp1"
 
     with pytest.raises(HTTPException) as exc_info:
-        await gfarm_http_gateway.login_oidc(req_ok, username="other", provider="p2")
+        await routes.login_oidc(req_ok, username="other", provider="p2")
     assert exc_info.value.status_code == 400
 
-    await gfarm_http_gateway.login_oidc(req_ok, username="", provider="p2")
+    await routes.login_oidc(req_ok, username="", provider="p2")
     assert gfarm_http_gateway.GFARM_USERNAME_SESSION_KEY not in req_ok.session
 
 
