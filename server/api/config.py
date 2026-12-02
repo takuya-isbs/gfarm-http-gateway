@@ -7,7 +7,7 @@ import shlex
 import socket
 import tomllib
 from collections.abc import Mapping, MutableMapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
@@ -33,10 +33,6 @@ CONF_REQUIRED_KEYS: tuple[str, ...] = (
     "GFARM_HTTP_OIDC_META_URL",
     "GFARM_HTTP_OIDC_KEYS_URL",
     "GFARM_HTTP_OIDC_LOGOUT_URL",
-    "GFARM_HTTP_TOKEN_VERIFY",
-    "GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING",
-    "GFARM_HTTP_TOKEN_AUDIENCE",
-    "GFARM_HTTP_TOKEN_USER_CLAIM",
     "GFARM_HTTP_VERIFY_CERT",
     "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
     "GFARM_HTTP_ALLOW_ANONYMOUS",
@@ -54,7 +50,6 @@ CONF_EMPTY_ALLOWED_KEYS: frozenset[str] = frozenset(
         "GFARM_HTTP_OIDC_CLIENT_SECRET",
         "GFARM_HTTP_OIDC_KEYS_URL",
         "GFARM_HTTP_OIDC_LOGOUT_URL",
-        "GFARM_HTTP_TOKEN_AUDIENCE",
     }
 )
 
@@ -70,6 +65,8 @@ _TOML_TOP_LEVEL_MAP: dict[str, str] = {
     "recursive_max_depth": "GFARM_HTTP_RECURSIVE_MAX_DEPTH",
     "verify_cert": "GFARM_HTTP_VERIFY_CERT",
     "async_gfexport": "GFARM_HTTP_ASYNC_GFEXPORT",
+    "oidc_max_attempts": "GFARM_HTTP_OIDC_MAX_ATTEMPTS",
+    "oidc_retry_interval": "GFARM_HTTP_OIDC_RETRY_INTERVAL",
     "debug": "GFARM_HTTP_DEBUG",
 }
 
@@ -84,12 +81,6 @@ _TOML_SECTION_MAPS: dict[str, dict[str, str]] = {
         "sasl_mechanism_for_password": "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
         "allow_anonymous": "GFARM_HTTP_ALLOW_ANONYMOUS",
         "anonymous_username": "GFARM_HTTP_ANONYMOUS_USERNAME",
-    },
-    "token": {
-        "verify": "GFARM_HTTP_TOKEN_VERIFY",
-        "min_valid_time_remaining": "GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING",
-        "audience": "GFARM_HTTP_TOKEN_AUDIENCE",
-        "user_claim": "GFARM_HTTP_TOKEN_USER_CLAIM",
     },
     "redis": {
         "host": "GFARM_HTTP_REDIS_HOST",
@@ -129,11 +120,13 @@ _TOML_OIDC_MAP: dict[str, str] = {
     "logout_url": "GFARM_HTTP_OIDC_LOGOUT_URL",
     "issuers": "GFARM_HTTP_OIDC_ISSUERS",
     "request_scopes": "GFARM_HTTP_OIDC_REQUEST_SCOPES",
-    "required_scopes": "GFARM_HTTP_OIDC_REQUIRED_SCOPES",
-    "allow_username": "GFARM_HTTP_OIDC_ALLOW_USERNAME",
-    "allowed_usernames": "GFARM_HTTP_OIDC_ALLOWED_USERNAMES",
-    "max_attempts": "GFARM_HTTP_OIDC_MAX_ATTEMPTS",
-    "retry_interval": "GFARM_HTTP_OIDC_RETRY_INTERVAL",
+    "token_required_scopes": "GFARM_HTTP_OIDC_TOKEN_REQUIRED_SCOPES",
+    "allow_gfarm_username": "GFARM_HTTP_OIDC_ALLOW_GFARM_USERNAME",
+    "allowed_gfarm_usernames": "GFARM_HTTP_OIDC_ALLOWED_GFARM_USERNAMES",
+    "token_verify": "GFARM_HTTP_OIDC_TOKEN_VERIFY",
+    "token_min_valid_time_remaining": "GFARM_HTTP_OIDC_TOKEN_MIN_VALID_TIME_REMAINING",
+    "token_audience": "GFARM_HTTP_OIDC_TOKEN_AUDIENCE",
+    "token_user_claim": "GFARM_HTTP_OIDC_TOKEN_USER_CLAIM",
 }
 
 
@@ -168,21 +161,15 @@ class OidcProviderConfig:
     meta_url: str
     keys_url: str | None
     logout_url: str | None
-    max_attempts: int
-    retry_interval: float
     issuers: list[str] | None = None
     request_scopes: list[str] | None = None
-    required_scopes: list[str] | None = None
-    allow_username: bool = False
-    allowed_usernames: list[str] | None = None
-
-
-@dataclass(frozen=True)
-class TokenConfig:
-    verify: bool
-    min_valid_time_remaining: int
-    audience: str | None
-    user_claim: str
+    token_required_scopes: list[str] | None = None
+    allow_gfarm_username: bool = False
+    allowed_gfarm_usernames: list[str] | None = None
+    token_verify: bool = True
+    token_min_valid_time_remaining: int = 60
+    token_audience: str | None = None
+    token_user_claim: str = "sub"
 
 
 @dataclass(frozen=True)
@@ -223,10 +210,11 @@ class AppConfig:
     recursive_max_depth: int
     verify_cert: bool | str
     async_gfexport: bool
+    oidc_max_attempts: int
+    oidc_retry_interval: float
     session: SessionConfig
     auth: AuthConfig
     oidc_providers: list[OidcProviderConfig]
-    token: TokenConfig
     redis: RedisConfig
     logging: LoggingConfig
 
@@ -352,6 +340,13 @@ def load_toml_config_from_file(fpath: str | os.PathLike[str]) -> dict[str, Any]:
     for toml_key, legacy_key in _TOML_TOP_LEVEL_MAP.items():
         if toml_key in raw_toml:
             data[legacy_key] = raw_toml[toml_key]
+
+    if "token" in raw_toml:
+        raise ConfigError(
+            "TOML section [token] is no longer supported; move token_verify, "
+            "token_min_valid_time_remaining, token_audience, and token_user_claim "
+            "into [[oidc]]"
+        )
 
     for section, key_map in _TOML_SECTION_MAPS.items():
         _extract_toml_section(raw_toml, section, key_map, data)
@@ -485,15 +480,23 @@ def _build_oidc_provider(
         meta_url=str(data["GFARM_HTTP_OIDC_META_URL"]),
         keys_url=str2none(data["GFARM_HTTP_OIDC_KEYS_URL"]),
         logout_url=str2none(data["GFARM_HTTP_OIDC_LOGOUT_URL"]),
-        max_attempts=int(data["GFARM_HTTP_OIDC_MAX_ATTEMPTS"]),
-        retry_interval=float(data["GFARM_HTTP_OIDC_RETRY_INTERVAL"]),
         issuers=_parse_str_list(data.get("GFARM_HTTP_OIDC_ISSUERS")),
         request_scopes=_parse_scope_list(data.get("GFARM_HTTP_OIDC_REQUEST_SCOPES")),
-        required_scopes=_parse_scope_list(data.get("GFARM_HTTP_OIDC_REQUIRED_SCOPES")),
-        allow_username=str2bool(data.get("GFARM_HTTP_OIDC_ALLOW_USERNAME", False)),
-        allowed_usernames=_parse_scope_list(
-            data.get("GFARM_HTTP_OIDC_ALLOWED_USERNAMES")
+        token_required_scopes=_parse_scope_list(
+            data.get("GFARM_HTTP_OIDC_TOKEN_REQUIRED_SCOPES")
         ),
+        allow_gfarm_username=str2bool(
+            data.get("GFARM_HTTP_OIDC_ALLOW_GFARM_USERNAME", False)
+        ),
+        allowed_gfarm_usernames=_parse_scope_list(
+            data.get("GFARM_HTTP_OIDC_ALLOWED_GFARM_USERNAMES")
+        ),
+        token_verify=str2bool(data.get("GFARM_HTTP_OIDC_TOKEN_VERIFY", True)),
+        token_min_valid_time_remaining=int(
+            data.get("GFARM_HTTP_OIDC_TOKEN_MIN_VALID_TIME_REMAINING", 60)
+        ),
+        token_audience=str2none(data.get("GFARM_HTTP_OIDC_TOKEN_AUDIENCE")),
+        token_user_claim=str(data.get("GFARM_HTTP_OIDC_TOKEN_USER_CLAIM", "sub")),
     )
 
 
@@ -571,30 +574,7 @@ def _build_app_config(
         and len(oidc_providers) == 1
         and oidc_providers[0].issuers is None
     ):
-        oidc_providers = [
-            OidcProviderConfig(
-                id=oidc_providers[0].id,
-                display_name=oidc_providers[0].display_name,
-                redirect_uri_page=oidc_providers[0].redirect_uri_page,
-                override_redirect_uri=oidc_providers[0].override_redirect_uri,
-                client_id=oidc_providers[0].client_id,
-                client_secret=oidc_providers[0].client_secret,
-                base_url=oidc_providers[0].base_url,
-                meta_url=oidc_providers[0].meta_url,
-                keys_url=oidc_providers[0].keys_url,
-                logout_url=oidc_providers[0].logout_url,
-                max_attempts=oidc_providers[0].max_attempts,
-                retry_interval=oidc_providers[0].retry_interval,
-                issuers=token_issuers,
-            )
-        ]
-
-    token = TokenConfig(
-        verify=str2bool(data["GFARM_HTTP_TOKEN_VERIFY"]),
-        min_valid_time_remaining=int(data["GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING"]),
-        audience=str2none(data["GFARM_HTTP_TOKEN_AUDIENCE"]),
-        user_claim=str(data["GFARM_HTTP_TOKEN_USER_CLAIM"]),
-    )
+        oidc_providers = [replace(oidc_providers[0], issuers=token_issuers)]
 
     redis_ttl = session_max_age
     if "GFARM_HTTP_REDIS_TTL" in data:
@@ -650,6 +630,8 @@ def _build_app_config(
         recursive_max_depth=recursive_max_depth,
         verify_cert=verify_cert,
         async_gfexport=async_gfexport,
+        oidc_max_attempts=int(data["GFARM_HTTP_OIDC_MAX_ATTEMPTS"]),
+        oidc_retry_interval=float(data["GFARM_HTTP_OIDC_RETRY_INTERVAL"]),
         session=SessionConfig(
             secret=session_secret,
             max_age=session_max_age,
@@ -658,10 +640,27 @@ def _build_app_config(
         ),
         auth=auth,
         oidc_providers=oidc_providers,
-        token=token,
         redis=redis,
         logging=logging_cfg,
     )
+
+
+_LEGACY_TOKEN_KEY_MAP: dict[str, str] = {
+    "GFARM_HTTP_TOKEN_VERIFY": "GFARM_HTTP_OIDC_TOKEN_VERIFY",
+    "GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING": (
+        "GFARM_HTTP_OIDC_TOKEN_MIN_VALID_TIME_REMAINING"
+    ),
+    "GFARM_HTTP_TOKEN_AUDIENCE": "GFARM_HTTP_OIDC_TOKEN_AUDIENCE",
+    "GFARM_HTTP_TOKEN_USER_CLAIM": "GFARM_HTTP_OIDC_TOKEN_USER_CLAIM",
+}
+
+
+def _apply_legacy_token_fallback(
+    merged_dict: MutableMapping[str, Any], source: Mapping[str, Any]
+) -> None:
+    for legacy_key, new_key in _LEGACY_TOKEN_KEY_MAP.items():
+        if new_key not in source and legacy_key in source:
+            merged_dict[new_key] = source[legacy_key]
 
 
 def load_config(
@@ -687,8 +686,11 @@ def load_config(
             else load_legacy_config_from_file(resolved_file)
         )
         merged_dict.update(user_dict)
+        _apply_legacy_token_fallback(merged_dict, user_dict)
 
-    merged_dict.update(load_config_from_env(env_map))
+    env_dict = load_config_from_env(env_map)
+    merged_dict.update(env_dict)
+    _apply_legacy_token_fallback(merged_dict, env_dict)
     validate_conf(
         merged_dict,
         CONF_REQUIRED_KEYS,

@@ -28,24 +28,24 @@
         </div>
         {% endif %}
         {% set first_p = oidc_providers[0] if (oidc_providers is defined and oidc_providers | length > 0) else none %}
-        {% set any_username = (oidc_providers is defined and (oidc_providers | selectattr("allow_username") | list | length > 0)) %}
+        {% set any_username = (oidc_providers is defined and (oidc_providers | selectattr("allow_gfarm_username") | list | length > 0)) %}
         {% if any_username %}
-        <details id="gfarm-username-box" class="mb-3{{ '' if (first_p and first_p.allow_username) else ' d-none' }}">
+        <details id="gfarm-username-box" class="mb-3{{ '' if (first_p and first_p.allow_gfarm_username) else ' d-none' }}">
           <summary class="text-primary" style="cursor: pointer;">
             Gfarm username (optional)
           </summary>
           <div class="pt-2">
-            <div id="gfarm-username-input-wrap" class="{{ '' if (first_p and first_p.allow_username and not first_p.allowed_usernames) else 'd-none' }}">
+            <div id="gfarm-username-input-wrap" class="{{ '' if (first_p and first_p.allow_gfarm_username and not first_p.allowed_gfarm_usernames) else 'd-none' }}">
               <input type="text" class="form-control" id="gfarm-username"
                 name="username" autocomplete="off"
-                {{ '' if (first_p and first_p.allow_username and not first_p.allowed_usernames) else 'disabled' }} />
+                {{ '' if (first_p and first_p.allow_gfarm_username and not first_p.allowed_gfarm_usernames) else 'disabled' }} />
             </div>
-            <div id="gfarm-username-select-wrap" class="{{ '' if (first_p and first_p.allow_username and first_p.allowed_usernames) else 'd-none' }}">
+            <div id="gfarm-username-select-wrap" class="{{ '' if (first_p and first_p.allow_gfarm_username and first_p.allowed_gfarm_usernames) else 'd-none' }}">
               <select class="form-select" id="gfarm-username-select" name="username"
-                {{ '' if (first_p and first_p.allow_username and first_p.allowed_usernames) else 'disabled' }}>
+                {{ '' if (first_p and first_p.allow_gfarm_username and first_p.allowed_gfarm_usernames) else 'disabled' }}>
                 <option value="">(Use username from token)</option>
-                {% if first_p and first_p.allowed_usernames %}
-                {% for u in first_p.allowed_usernames %}
+                {% if first_p and first_p.allowed_gfarm_usernames %}
+                {% for u in first_p.allowed_gfarm_usernames %}
                 <option value="{{ u }}">{{ u }}</option>
                 {% endfor %}
                 {% endif %}
@@ -64,8 +64,8 @@
           {
             {% for p in oidc_providers %}
             {{ p.id | tojson }}: {
-              "allow": {{ 'true' if p.allow_username else 'false' }},
-              "allowed": {{ (p.allowed_usernames or []) | tojson }}
+              "allow": {{ 'true' if p.allow_gfarm_username else 'false' }},
+              "allowed": {{ (p.allowed_gfarm_usernames or []) | tojson }}
             }{{ ',' if not loop.last else '' }}
             {% endfor %}
           }

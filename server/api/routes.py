@@ -106,7 +106,7 @@ async def user_info(request: Request,
         request.session["error"] = "Failed to get access_token"
     user = None
     if access_token:
-        user = gw.get_user_from_access_token(access_token)
+        user = gw.get_user_from_access_token(access_token, request)
     else:
         user_passwd = gw.get_user_passwd(request)
         if user_passwd:
@@ -177,15 +177,15 @@ async def login_oidc(request: Request,
         selected = gw.get_default_oidc_provider()
         request.session.pop(gw.OIDC_PROVIDER_SESSION_KEY, None)
 
-    if not selected.allow_username:
+    if not selected.allow_gfarm_username:
         request.session.pop(gw.GFARM_USERNAME_SESSION_KEY, None)
     elif username is not None:
         username = username.strip()
         if not username:
             request.session.pop(gw.GFARM_USERNAME_SESSION_KEY, None)
         elif (
-            selected.allowed_usernames
-            and username not in selected.allowed_usernames
+            selected.allowed_gfarm_usernames
+            and username not in selected.allowed_gfarm_usernames
         ):
             raise HTTPException(
                 status_code=400, detail=f"Invalid Gfarm username: {username}"

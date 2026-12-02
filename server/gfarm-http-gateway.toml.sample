@@ -31,6 +31,12 @@ tmpdir = "/tmp/gfarm-http-gateway"
 # (env: GFARM_HTTP_RECURSIVE_MAX_DEPTH)
 recursive_max_depth = 16
 
+# [optional] (env: GFARM_HTTP_OIDC_MAX_ATTEMPTS)
+#oidc_max_attempts = 3
+
+# [optional] (env: GFARM_HTTP_OIDC_RETRY_INTERVAL)
+#oidc_retry_interval = 0.5
+
 # Development & Debug (for production, keep default values).
 # [required] (env: GFARM_HTTP_VERIFY_CERT, or REQUESTS_CA_BUNDLE for custom CA path)
 verify_cert = true
@@ -131,45 +137,35 @@ logout_url = ""
 #request_scopes = ["openid", "profile", "email"]
 
 # [optional] Required scopes in access tokens for this provider (all listed scopes must be present; empty [] disables check).
-# (env: GFARM_HTTP_OIDC_REQUIRED_SCOPES, space/comma-separated string)
-#required_scopes = []
+# (env: GFARM_HTTP_OIDC_TOKEN_REQUIRED_SCOPES, space/comma-separated string)
+#token_required_scopes = []
 
 # [optional] Allow specifying Gfarm username on OIDC login (default false).
-# (env: GFARM_HTTP_OIDC_ALLOW_USERNAME)
-#allow_username = false
+# (env: GFARM_HTTP_OIDC_ALLOW_GFARM_USERNAME)
+#allow_gfarm_username = false
 
-# [optional] Allowed Gfarm usernames when allow_username = true.
-# (env: GFARM_HTTP_OIDC_ALLOWED_USERNAMES, space/comma-separated string)
+# [optional] Allowed Gfarm usernames when allow_gfarm_username = true.
+# (env: GFARM_HTTP_OIDC_ALLOWED_GFARM_USERNAMES, space/comma-separated string)
 #   Empty [] (or omitted) allows free-text input:
-#allowed_usernames = []
+#allowed_gfarm_usernames = []
 #   Non-empty list shows a dropdown and rejects unlisted names:
-#allowed_usernames = ["grpusr1", "grpusr2"]
+#allowed_gfarm_usernames = ["grpusr1", "grpusr2"]
 
-# [optional] (env: GFARM_HTTP_OIDC_MAX_ATTEMPTS)
-#max_attempts = 3
+# [optional] Verify access token claims (false checks "exp" claim only).
+# (env: GFARM_HTTP_OIDC_TOKEN_VERIFY)
+#token_verify = true
 
-# [optional] (env: GFARM_HTTP_OIDC_RETRY_INTERVAL)
-#retry_interval = 0.5
+# [optional] Minimum remaining valid time (sec) before using refresh token.
+# (env: GFARM_HTTP_OIDC_TOKEN_MIN_VALID_TIME_REMAINING)
+#token_min_valid_time_remaining = 60
 
-# ========================================
-# Tokens
-# ========================================
-[token]
-# [required] Verify access token claims (false checks "exp" claim only).
-# (env: GFARM_HTTP_TOKEN_VERIFY)
-verify = true
+# [optional] Allowed audience ("aud" claim); empty "" allows any.
+# (env: GFARM_HTTP_OIDC_TOKEN_AUDIENCE)
+#token_audience = ""
 
-# [required] Minimum remaining valid time (sec) before using refresh token.
-# (env: GFARM_HTTP_TOKEN_MIN_VALID_TIME_REMAINING)
-min_valid_time_remaining = 60
-
-# [required] Allowed audience ("aud" claim); empty "" allows any.
-# (env: GFARM_HTTP_TOKEN_AUDIENCE)
-audience = ""
-
-# [required] Claim in access token logged as username.
-# (env: GFARM_HTTP_TOKEN_USER_CLAIM)
-user_claim = "sub"
+# [optional] Claim in access token logged as username.
+# (env: GFARM_HTTP_OIDC_TOKEN_USER_CLAIM)
+#token_user_claim = "sub"
 
 # ========================================
 # Database (Redis) - [optional]; defaults are in server/api/config-default.toml

@@ -53,6 +53,8 @@ gfarm_config_file = ""
 origins = ["http://localhost:8000", "http://localhost:8080"]
 tmpdir = "/tmp/gfarm-http-gateway"
 recursive_max_depth = 16
+oidc_max_attempts = 3
+oidc_retry_interval = 0.5
 verify_cert = true
 async_gfexport = true
 debug = false
@@ -80,14 +82,10 @@ meta_url = "https://keycloak.test:8443/auth/realms/HPCI/.well-known/openid-confi
 keys_url = ""
 logout_url = ""
 issuers = ["https://issuer1.test", "https://issuer2.test"]
-max_attempts = 3
-retry_interval = 0.5
-
-[token]
-verify = true
-min_valid_time_remaining = 60
-audience = "hpci"
-user_claim = "sub"
+token_verify = true
+token_min_valid_time_remaining = 60
+token_audience = "hpci"
+token_user_claim = "sub"
 
 [redis]
 host = "gfarm-redis"
@@ -244,7 +242,8 @@ def test_toml_invalid_syntax_and_multiple_oidc_validation(tmp_path: Path) -> Non
         "Second IdP",
     ]
     assert cfg.oidc_providers[1].client_id == "c2"
-    assert cfg.oidc_providers[1].max_attempts == 3
+    assert cfg.oidc_max_attempts == 3
+    assert cfg.oidc_retry_interval == 0.5
 
     dup_oidc = tmp_path / "dup.toml"
     dup_oidc.write_text(
@@ -327,7 +326,6 @@ def test_bundled_sample_configs_load_cleanly() -> None:
     assert toml_cfg.oidc == conf_cfg.oidc
     assert toml_cfg.session == conf_cfg.session
     assert toml_cfg.auth == conf_cfg.auth
-    assert toml_cfg.token == conf_cfg.token
     assert toml_cfg.redis == conf_cfg.redis
     assert toml_cfg.oidc.redirect_uri_page == "index"
     assert toml_cfg.redis.host == "gfarm-redis"
@@ -546,9 +544,9 @@ def test_oidc_scopes_and_token_required_scopes_parsing(tmp_path: Path) -> None:
     )
     toml_path = tmp_path / "scopes.toml"
     raw = base_toml.replace(
-        "retry_interval = 0.5\n",
-        'retry_interval = 0.5\nrequest_scopes = ["openid", "hpci"]\n'
-        'required_scopes = ["hpci", "read"]\n',
+        'token_user_claim = "sub"\n',
+        'token_user_claim = "sub"\nrequest_scopes = ["openid", "hpci"]\n'
+        'token_required_scopes = ["hpci", "read"]\n',
         1,
     ) + (
         '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
@@ -558,40 +556,42 @@ def test_oidc_scopes_and_token_required_scopes_parsing(tmp_path: Path) -> None:
         'meta_url = "https://kc2.test/realms/r2/.well-known/openid-configuration"\n'
         'keys_url = ""\nlogout_url = ""\n'
         'request_scope = "openid profile"\n'
-        'required_scopes = "gfarm:read"\n'
+        'token_required_scopes = "gfarm:read"\n'
     )
     toml_path.write_text(raw, encoding="utf-8")
 
     cfg = gw_config.load_config(str(toml_path))
     assert cfg.oidc_providers[0].request_scopes == ["openid", "hpci"]
-    assert cfg.oidc_providers[0].required_scopes == ["hpci", "read"]
+    assert cfg.oidc_providers[0].token_required_scopes == ["hpci", "read"]
     assert cfg.oidc_providers[1].request_scopes == ["openid", "profile"]
-    assert cfg.oidc_providers[1].required_scopes == ["gfarm:read"]
+    assert cfg.oidc_providers[1].token_required_scopes == ["gfarm:read"]
 
     env_cfg = gw_config.load_config(
         str(toml_path),
         env={
             "GFARM_HTTP_OIDC_REQUEST_SCOPES": "openid,email",
-            "GFARM_HTTP_OIDC_REQUIRED_SCOPES": "openid hpci",
+            "GFARM_HTTP_OIDC_TOKEN_REQUIRED_SCOPES": "openid hpci",
         },
     )
     assert env_cfg.oidc_providers[0].request_scopes == ["openid", "email"]
-    assert env_cfg.oidc_providers[0].required_scopes == ["openid", "hpci"]
+    assert env_cfg.oidc_providers[0].token_required_scopes == ["openid", "hpci"]
     assert env_cfg.oidc_providers[1].request_scopes == ["openid", "profile"]
-    assert env_cfg.oidc_providers[1].required_scopes == ["gfarm:read"]
+    assert env_cfg.oidc_providers[1].token_required_scopes == ["gfarm:read"]
 
 
 # ID: API-CONF-022
-def test_oidc_allow_username_and_allowed_usernames_parsing(tmp_path: Path) -> None:
+def test_oidc_allow_gfarm_username_and_allowed_gfarm_usernames_parsing(
+    tmp_path: Path,
+) -> None:
     base_toml = MINIMAL_TOML_CONF.replace(
         'issuers = ["https://issuer1.test", "https://issuer2.test"]\n',
         "",
     )
-    toml_path = tmp_path / "allow_username.toml"
+    toml_path = tmp_path / "allow_gfarm_username.toml"
     raw = base_toml.replace(
-        "retry_interval = 0.5\n",
-        "retry_interval = 0.5\nallow_username = true\n"
-        'allowed_usernames = ["grp1", "grp2"]\n',
+        'token_user_claim = "sub"\n',
+        'token_user_claim = "sub"\nallow_gfarm_username = true\n'
+        'allowed_gfarm_usernames = ["grp1", "grp2"]\n',
         1,
     ) + (
         '\n[[oidc]]\nid = "second"\ndisplay_name = "Second IdP"\n'
@@ -604,18 +604,69 @@ def test_oidc_allow_username_and_allowed_usernames_parsing(tmp_path: Path) -> No
     toml_path.write_text(raw, encoding="utf-8")
 
     cfg = gw_config.load_config(str(toml_path))
-    assert cfg.oidc_providers[0].allow_username is True
-    assert cfg.oidc_providers[0].allowed_usernames == ["grp1", "grp2"]
-    assert cfg.oidc_providers[1].allow_username is False
-    assert cfg.oidc_providers[1].allowed_usernames is None
+    assert cfg.oidc_providers[0].allow_gfarm_username is True
+    assert cfg.oidc_providers[0].allowed_gfarm_usernames == ["grp1", "grp2"]
+    assert cfg.oidc_providers[1].allow_gfarm_username is False
+    assert cfg.oidc_providers[1].allowed_gfarm_usernames is None
 
     env_cfg = gw_config.load_config(
         str(toml_path),
         env={
-            "GFARM_HTTP_OIDC_ALLOW_USERNAME": "no",
-            "GFARM_HTTP_OIDC_ALLOWED_USERNAMES": "grp3, grp4",
+            "GFARM_HTTP_OIDC_ALLOW_GFARM_USERNAME": "no",
+            "GFARM_HTTP_OIDC_ALLOWED_GFARM_USERNAMES": "grp3, grp4",
         },
     )
-    assert env_cfg.oidc_providers[0].allow_username is False
-    assert env_cfg.oidc_providers[0].allowed_usernames == ["grp3", "grp4"]
-    assert env_cfg.oidc_providers[1].allow_username is False
+    assert env_cfg.oidc_providers[0].allow_gfarm_username is False
+    assert env_cfg.oidc_providers[0].allowed_gfarm_usernames == ["grp3", "grp4"]
+    assert env_cfg.oidc_providers[1].allow_gfarm_username is False
+
+
+# ID: API-CONF-023
+def test_oidc_per_provider_token_settings(tmp_path: Path) -> None:
+    toml_path = tmp_path / "per_oidc_token.toml"
+    toml_path.write_text(
+        'debug = false\ngfarm_config_file = ""\norigins = ["http://localhost:8000"]\n'
+        'tmpdir = "/tmp/gw"\nrecursive_max_depth = 16\nverify_cert = true\n'
+        'async_gfexport = false\n\n'
+        '[session]\nsecret = "s"\nmax_age = 60\n'
+        'compress_type = "gzip"\nencrypt = true\n\n'
+        '[auth]\nsasl_mechanism_for_password = "PLAIN"\nallow_anonymous = false\n\n'
+        '[[oidc]]\nid = "first"\ndisplay_name = "First"\n'
+        'redirect_uri_page = "index"\noverride_redirect_uri = ""\n'
+        'client_id = "c1"\nclient_secret = ""\n'
+        'base_url = "https://idp1.test"\nmeta_url = "https://idp1.test/meta"\n'
+        'keys_url = ""\nlogout_url = ""\n'
+        'token_verify = false\ntoken_min_valid_time_remaining = 120\n'
+        'token_audience = "hpci"\ntoken_user_claim = "hpci.id"\n\n'
+        '[[oidc]]\nid = "second"\ndisplay_name = "Second"\n'
+        'redirect_uri_page = "index"\noverride_redirect_uri = ""\n'
+        'client_id = "c2"\nclient_secret = ""\n'
+        'base_url = "https://idp2.test"\nmeta_url = "https://idp2.test/meta"\n'
+        'keys_url = ""\nlogout_url = ""\n',
+        encoding="utf-8",
+    )
+    cfg = gw_config.load_config(str(toml_path), env={})
+    assert cfg.oidc_providers[0].token_verify is False
+    assert cfg.oidc_providers[0].token_min_valid_time_remaining == 120
+    assert cfg.oidc_providers[0].token_audience == "hpci"
+    assert cfg.oidc_providers[0].token_user_claim == "hpci.id"
+    assert cfg.oidc_providers[1].token_verify is True
+    assert cfg.oidc_providers[1].token_min_valid_time_remaining == 60
+    assert cfg.oidc_providers[1].token_audience is None
+    assert cfg.oidc_providers[1].token_user_claim == "sub"
+
+    env_cfg = gw_config.load_config(
+        str(toml_path),
+        env={
+            "GFARM_HTTP_OIDC_TOKEN_VERIFY": "yes",
+            "GFARM_HTTP_TOKEN_VERIFY": "no",
+            "GFARM_HTTP_OIDC_TOKEN_MIN_VALID_TIME_REMAINING": "30",
+            "GFARM_HTTP_TOKEN_AUDIENCE": "legacy-aud",
+            "GFARM_HTTP_OIDC_TOKEN_USER_CLAIM": "preferred_username",
+        },
+    )
+    assert env_cfg.oidc_providers[0].token_verify is True
+    assert env_cfg.oidc_providers[0].token_min_valid_time_remaining == 30
+    assert env_cfg.oidc_providers[0].token_audience == "legacy-aud"
+    assert env_cfg.oidc_providers[0].token_user_claim == "preferred_username"
+    assert env_cfg.oidc_providers[1].token_user_claim == "sub"

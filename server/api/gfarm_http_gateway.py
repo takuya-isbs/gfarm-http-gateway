@@ -116,11 +116,6 @@ OIDC_META_URL = app_config.oidc.meta_url
 OIDC_KEYS_URL = app_config.oidc.keys_url
 OIDC_LOGOUT_URL = app_config.oidc.logout_url
 
-TOKEN_VERIFY = app_config.token.verify
-TOKEN_MIN_VALID_TIME_REMAINING = app_config.token.min_valid_time_remaining
-TOKEN_AUDIENCE = app_config.token.audience
-TOKEN_USER_CLAIM = app_config.token.user_claim
-
 VERIFY_CERT = app_config.verify_cert
 SASL_MECHANISM_FOR_PASSWORD = app_config.auth.sasl_mechanism_for_password
 ALLOW_ANONYMOUS = app_config.auth.allow_anonymous
@@ -159,8 +154,8 @@ SYSLOG = app_config.logging.syslog
 SYSLOG_FACILITY = app_config.logging.syslog_facility
 SYSLOG_SOCK_TYPE = app_config.logging.syslog_sock_type
 
-HTTP_MAX_ATTEMPTS = app_config.oidc.max_attempts
-HTTP_RETRY_INTERVAL = app_config.oidc.retry_interval
+HTTP_MAX_ATTEMPTS = app_config.oidc_max_attempts
+HTTP_RETRY_INTERVAL = app_config.oidc_retry_interval
 
 GFARM_PREFIX = "gfarm"
 
@@ -887,14 +882,65 @@ def _extract_token_scopes(claims: dict[str, Any]) -> set[str]:
 def _has_required_scopes(
     claims: dict[str, Any], providers: list[OidcProviderConfig]
 ) -> bool:
-    if any(not p.required_scopes for p in providers):
+    if any(not p.token_required_scopes for p in providers):
         return True
     token_scopes = _extract_token_scopes(claims)
     return any(
-        set(p.required_scopes).issubset(token_scopes)
+        set(p.token_required_scopes).issubset(token_scopes)
         for p in providers
-        if p.required_scopes
+        if p.token_required_scopes
     )
+
+
+def _resolve_oidc_provider_sync(
+    access_token: Any = None, request: Any = None
+) -> OidcProviderConfig:
+    """Resolve the matching OIDC provider synchronously from token iss or session."""
+    if request is not None:
+        provider_id = request.session.get(OIDC_PROVIDER_SESSION_KEY)
+        if provider_id:
+            for p in OIDC_PROVIDERS:
+                if p.id == provider_id:
+                    return p
+
+    if isinstance(access_token, str) and access_token:
+        try:
+            claims = jwt.get_unverified_claims(access_token)
+            iss = claims.get("iss") if isinstance(claims, dict) else None
+            if isinstance(iss, str) and iss.strip():
+                iss_norm = iss.rstrip("/")
+                for p in OIDC_PROVIDERS:
+                    if p.issuers is not None and iss in p.issuers:
+                        return p
+                    if p.base_url.rstrip("/") == iss_norm:
+                        return p
+        except Exception:
+            pass
+
+    return get_default_oidc_provider()
+
+
+async def _resolve_oidc_providers_for_token(
+    access_token: Any, request: Any = None
+) -> list[OidcProviderConfig]:
+    """Resolve matching OIDC providers for a token, preferring session provider."""
+    if isinstance(access_token, str) and access_token:
+        try:
+            claims = jwt.get_unverified_claims(access_token)
+            iss = claims.get("iss") if isinstance(claims, dict) else None
+            if isinstance(iss, str) and iss.strip():
+                matched = await _matching_oidc_providers(iss)
+                if matched:
+                    if request is not None:
+                        provider_id = request.session.get(OIDC_PROVIDER_SESSION_KEY)
+                        if provider_id:
+                            preferred = [p for p in matched if p.id == provider_id]
+                            if preferred:
+                                return preferred
+                    return matched
+        except Exception:
+            pass
+    return [_resolve_oidc_provider_sync(access_token, request)]
 
 
 async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
@@ -915,18 +961,27 @@ async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
         if not jwks:
             raise jwt_error(f"Untrusted issuer or missing JWKS: {iss}")
         alg = header.get("alg")
-        options = {'leeway': -TOKEN_MIN_VALID_TIME_REMAINING}
-        claims = jwt.decode(
-            access_token,
-            jwks,
-            algorithms=alg,
-            audience=TOKEN_AUDIENCE,
-            issuer=iss,
-            options=options,
-        )
-        if not _has_required_scopes(claims, matched_providers):
-            raise jwt_error(f"Missing required scope(s) for issuer: {iss}")
-        return claims
+        last_error: Exception | None = None
+        for provider_cfg in matched_providers:
+            options = {'leeway': -provider_cfg.token_min_valid_time_remaining}
+            try:
+                claims = jwt.decode(
+                    access_token,
+                    jwks,
+                    algorithms=alg,
+                    audience=provider_cfg.token_audience,
+                    issuer=iss,
+                    options=options,
+                )
+            except Exception as exc:
+                last_error = exc
+                continue
+            if _has_required_scopes(claims, [provider_cfg]):
+                return claims
+            last_error = jwt_error(f"Missing required scope(s) for issuer: {iss}")
+        if last_error is not None:
+            raise last_error
+        raise jwt_error(f"Untrusted issuer or missing JWKS: {iss}")
     except Exception as e:
         logger.error(f"Access token verification error: {e}")
         if use_raise:
@@ -934,9 +989,12 @@ async def verify_token(access_token: Any, use_raise: Any=False) -> Any:
         return None
 
 
-async def is_expired_token(token: Any, use_raise: Any=False) -> Any:
-    if TOKEN_VERIFY:
-        access_token = token.get("access_token")
+async def is_expired_token(
+    token: Any, use_raise: Any=False, request: Any=None
+) -> Any:
+    access_token = token.get("access_token")
+    providers = await _resolve_oidc_providers_for_token(access_token, request)
+    if any(p.token_verify for p in providers):
         claims = await verify_token(access_token, use_raise)
         if not claims:
             return True  # expired
@@ -944,18 +1002,14 @@ async def is_expired_token(token: Any, use_raise: Any=False) -> Any:
         logger.debug(f"token expired time: {datetime.fromtimestamp(exp)}")
         return False
     try:
-        access_token = token.get("access_token")
         claims = jwt.get_unverified_claims(access_token)
-        # print(pf(claims))
-        # header = jwt.get_unverified_header(access_token)
-        # print(pf(header))
         exp = claims.get("exp")
         if exp is None:
             raise jwt_error("no exp claim")
         current_time = int(time.time())
         logger.debug(f"token expired time: {datetime.fromtimestamp(exp)}")
-
-        return (current_time + TOKEN_MIN_VALID_TIME_REMAINING) > exp
+        min_remaining = providers[0].token_min_valid_time_remaining
+        return (current_time + min_remaining) > exp
     except Exception as e:
         logger.exception("is_expired_token: " + str(e))
         return True  # expired
@@ -969,11 +1023,11 @@ async def get_token(request: Request) -> Any:
     if not token:
         delete_token(request)
         return None
-    if not await is_expired_token(token):
+    if not await is_expired_token(token, request=request):
         return token
     new_token = await use_refresh_token(request, token)
     if new_token:
-        if not await is_expired_token(new_token, use_raise=True):
+        if not await is_expired_token(new_token, use_raise=True, request=request):
             return new_token
     delete_token(request)
     return None  # not login
@@ -998,9 +1052,12 @@ def parse_access_token(access_token: Any) -> Any:
     return pf(header) + "\n" + pf(claims)
 
 
-def get_user_from_access_token(access_token: Any) -> Any:
+def get_user_from_access_token(
+    access_token: Any, request: Any = None
+) -> Any:
     claims = jwt.get_unverified_claims(access_token)
-    return claims.get(TOKEN_USER_CLAIM, None)
+    provider_cfg = _resolve_oidc_provider_sync(access_token, request)
+    return claims.get(provider_cfg.token_user_claim, None)
 
 
 def get_csrf(request: Request) -> Any:
@@ -1023,7 +1080,7 @@ async def oidc_auth_common(request: Any) -> Any:
         delete_user_passwd(request)
         await set_token(request, token)
         access_token = await get_access_token(request)
-        user = get_user_from_access_token(access_token)
+        user = get_user_from_access_token(access_token, request)
         log_login(request, user, "access_token")
     except Exception as e:
         # raise HTTPException(status_code=401, detail=str(e))
@@ -1171,7 +1228,8 @@ async def parse_authorization(authz_str: str) -> Any:
         else:
             raise INVALID_AUTHZ
     elif authz_key == AUTHZ_KEY_BEARER.lower():
-        if TOKEN_VERIFY:
+        providers = await _resolve_oidc_providers_for_token(authz_token)
+        if any(p.token_verify for p in providers):
             claims = await verify_token(authz_token, use_raise=False)
             if not claims:
                 raise INVALID_AUTHZ
@@ -1238,11 +1296,11 @@ async def set_env(request: Any, authorization: Any) -> Any:
             provider_cfg = _get_oidc_provider_config(provider_id)
             user = (
                 request.session.get(GFARM_USERNAME_SESSION_KEY)
-                if provider_cfg.allow_username
+                if provider_cfg.allow_gfarm_username
                 else None
             )
             if user is None:
-                user = get_user_from_access_token(access_token)
+                user = get_user_from_access_token(access_token, request)
         except Exception as e:
             logger.error(f"{ipaddr} Invalid Bearer token:"
                          f" access_token={access_token}, error={e}")
@@ -1300,8 +1358,9 @@ async def update_token_file(
     token_file = filepath
 
     if expire is not None:
+        provider_cfg = _resolve_oidc_provider_sync(None, request)
         current_time = int(time.time())
-        if (current_time + TOKEN_MIN_VALID_TIME_REMAINING) <= expire:
+        if (current_time + provider_cfg.token_min_valid_time_remaining) <= expire:
             return token_file, env, expire
 
     access_token = await get_access_token(request)
@@ -1311,7 +1370,8 @@ async def update_token_file(
     claims = jwt.get_unverified_claims(access_token)
     exp = claims.get("exp", None)
 
-    user = claims.get(TOKEN_USER_CLAIM, None)
+    provider_cfg = _resolve_oidc_provider_sync(access_token, request)
+    user = claims.get(provider_cfg.token_user_claim, None)
     # Create token file
     tmpdir = f"{TMPDIR_TOKENS}/{user}/" if user is not None else TMPDIR_TOKENS
     env.pop('GFARM_SASL_PASSWORD', None)

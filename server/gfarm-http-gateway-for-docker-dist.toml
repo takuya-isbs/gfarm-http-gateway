@@ -7,6 +7,8 @@
 origins = ["http://c2:8000", "http://c3:8000", "http://c2", "http://c3"]
 tmpdir = "/tmp/gfarm-http-gateway"
 recursive_max_depth = 16
+oidc_max_attempts = 3
+oidc_retry_interval = 0.5
 
 # ========================================
 # Development & Debug (for production, keep default values)
@@ -47,8 +49,10 @@ base_url = "https://keycloak:8443/auth/realms/HPCI"
 meta_url = "https://keycloak:8443/auth/realms/HPCI/.well-known/openid-configuration"
 keys_url = ""
 logout_url = ""
-max_attempts = 3
-retry_interval = 0.5
+token_verify = true
+token_min_valid_time_remaining = 60
+token_audience = "hpci"
+token_user_claim = "hpci.id"
 
 [[oidc]]
 id = "keycloak-2"
@@ -61,18 +65,10 @@ base_url = "https://keycloak:8443/auth/realms/HPCI"
 meta_url = "https://keycloak:8443/auth/realms/HPCI/.well-known/openid-configuration"
 keys_url = ""
 logout_url = ""
-max_attempts = 3
-retry_interval = 0.5
-
-# ========================================
-# Tokens
-# ========================================
-[token]
-verify = true
-min_valid_time_remaining = 60
-audience = "hpci"
-issuers = ["https://keycloak:8443/auth/realms/HPCI"]
-user_claim = "hpci.id"
+token_verify = true
+token_min_valid_time_remaining = 60
+token_audience = "hpci"
+token_user_claim = "hpci.id"
 
 # ========================================
 # Database (Redis) settings

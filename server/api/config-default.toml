@@ -5,15 +5,20 @@
 # server/api/config.py and intentionally omitted here so missing or empty
 # required settings still fail validation.
 
+oidc_max_attempts = 3
+oidc_retry_interval = 0.5
+
 [auth]
 anonymous_username = "Guest"
 
 [[oidc]]
 id = "default"
 display_name = "OpenID provider"
-allow_username = false
-max_attempts = 3
-retry_interval = 0.5
+allow_gfarm_username = false
+token_verify = true
+token_min_valid_time_remaining = 60
+token_audience = ""
+token_user_claim = "sub"
 
 [redis]
 host = "gfarm-redis"

@@ -220,9 +220,7 @@ async def test_login_oidc_username_is_used_by_set_env(monkeypatch: Any) -> None:
         meta_url="https://idp.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
-        allow_username=True,
+        allow_gfarm_username=True,
     )
     monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p_allow])
     monkeypatch.setattr(
@@ -1159,6 +1157,105 @@ async def test_user_info_distinguishes_auth_and_connection_error(
     assert hidden_detail not in login_response.text
 
 
+# ID: API-AUTH-023
+@pytest.mark.asyncio
+async def test_per_provider_token_settings_in_verify_and_user_claim(
+    monkeypatch: Any,
+) -> None:
+    from jose import jwt as jose_jwt
+
+    p1 = OidcProviderConfig(
+        id="p1",
+        display_name="P1",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url="https://idp1.test",
+        meta_url="https://idp1.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        token_verify=True,
+        token_min_valid_time_remaining=60,
+        token_audience="aud-1",
+        token_user_claim="hpci.id",
+    )
+    p2 = OidcProviderConfig(
+        id="p2",
+        display_name="P2",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret=None,
+        base_url="https://idp2.test",
+        meta_url="https://idp2.test/.well-known/openid-configuration",
+        keys_url=None,
+        logout_url=None,
+        token_verify=False,
+        token_min_valid_time_remaining=120,
+        token_audience="aud-2",
+        token_user_claim="preferred_username",
+    )
+    jwk1 = {"kty": "oct", "k": "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2", "kid": "k1"}
+
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_metadata",
+        AsyncMock(return_value={"issuer": "https://idp1.test"}),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_jwks",
+        AsyncMock(return_value={"keys": [jwk1]}),
+    )
+
+    exp_soon = int(time.time()) + 90
+    tok1 = jose_jwt.encode(
+        {
+            "iss": "https://idp1.test",
+            "aud": "aud-1",
+            "hpci.id": "user-one",
+            "sub": "sub-one",
+            "exp": exp_soon,
+        },
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    tok1_wrong_aud = jose_jwt.encode(
+        {
+            "iss": "https://idp1.test",
+            "aud": "aud-2",
+            "hpci.id": "user-one",
+            "exp": exp_soon,
+        },
+        jwk1,
+        algorithm="HS256",
+        headers={"kid": "k1"},
+    )
+    tok2 = jose_jwt.encode(
+        {
+            "iss": "https://idp2.test",
+            "aud": "aud-2",
+            "preferred_username": "user-two",
+            "sub": "sub-two",
+            "exp": exp_soon,
+        },
+        jwk1,
+        algorithm="HS256",
+    )
+
+    assert await gfarm_http_gateway.verify_token(tok1) is not None
+    assert await gfarm_http_gateway.verify_token(tok1_wrong_aud) is None
+    assert gfarm_http_gateway.get_user_from_access_token(tok1) == "user-one"
+    assert gfarm_http_gateway.get_user_from_access_token(tok2) == "user-two"
+    # p1 has min_valid_time_remaining=60 (not expired for +90s);
+    # p2 has verify=False and min_valid_time_remaining=120 (expired).
+    assert await gfarm_http_gateway.is_expired_token({"access_token": tok1}) is False
+    assert await gfarm_http_gateway.is_expired_token({"access_token": tok2}) is True
+
+
 # ID: API-AUTH-012
 def test_login_page_renders_provider_select_only_for_multiple_providers(
     monkeypatch: Any,
@@ -1180,8 +1277,6 @@ def test_login_page_renders_provider_select_only_for_multiple_providers(
         meta_url="https://idp1.example/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     p2 = OidcProviderConfig(
         id="a-first",
@@ -1194,8 +1289,6 @@ def test_login_page_renders_provider_select_only_for_multiple_providers(
         meta_url="https://idp2.example/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
     multi_resp = client.get("/login")
@@ -1224,8 +1317,6 @@ def test_login_oidc_selects_provider_and_rejects_unknown(monkeypatch: Any) -> No
         meta_url="https://idp2.example/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     c1_mock = MagicMock()
     c1_mock.authorize_redirect = AsyncMock(
@@ -1278,8 +1369,6 @@ async def test_auth_callback_and_refresh_use_session_provider(
         meta_url="https://idp2.example/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     c1_mock = MagicMock()
     c2_mock = MagicMock()
@@ -1363,8 +1452,6 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
         meta_url="https://idp2.example/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
     monkeypatch.setattr(
@@ -1400,13 +1487,10 @@ async def test_verify_token_auto_fetches_issuer_from_metadata(
         meta_url="https://idp1.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     jwk1 = {"kty": "oct", "k": "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2", "kid": "k1"}
 
     monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1])
-    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_AUDIENCE", None)
     monkeypatch.setattr(
         gfarm_http_gateway,
         "oidc_metadata",
@@ -1463,8 +1547,6 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
         meta_url="https://idp1.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
         issuers=["https://idp1.test"],
     )
     p2 = OidcProviderConfig(
@@ -1478,8 +1560,6 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
         meta_url="https://idp2.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
     )
     jwk1 = {"kty": "oct", "k": "a2V5LW9uZS1zZWNyZXQtMTIzNDU2Nzg5MDEyMzQ1", "kid": "k1"}
     jwk2 = {"kty": "oct", "k": "a2V5LXR3by1zZWNyZXQtMTIzNDU2Nzg5MDEyMzQ1", "kid": "k2"}
@@ -1497,7 +1577,6 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
         return {"keys": []}
 
     monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p1, p2])
-    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_AUDIENCE", None)
     monkeypatch.setattr(gfarm_http_gateway, "oidc_metadata", fake_meta)
     monkeypatch.setattr(gfarm_http_gateway, "oidc_jwks", fake_jwks)
 
@@ -1539,7 +1618,10 @@ async def test_parse_authorization_scheme_case_insensitive(monkeypatch: Any) -> 
         res = await gfarm_http_gateway.parse_authorization(f"{scheme} {basic_cred}")
         assert res == (gfarm_http_gateway.AUTHZ_TYPE_PASSWORD, "alice", "s3cr3t")
 
-    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_VERIFY", False)
+    from dataclasses import replace
+
+    p_no_verify = replace(gfarm_http_gateway.OIDC_PROVIDERS[0], token_verify=False)
+    monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p_no_verify])
     for scheme in ("Bearer", "bearer", "BEARER", "BeArEr"):
         res = await gfarm_http_gateway.parse_authorization(f"{scheme} tok123")
         assert res == (gfarm_http_gateway.AUTHZ_TYPE_OAUTH, None, "tok123")
@@ -1597,11 +1679,9 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
         meta_url="https://idp1.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
         issuers=["https://idp1.test"],
         request_scopes=["openid", "hpci"],
-        required_scopes=["openid", "hpci"],
+        token_required_scopes=["openid", "hpci"],
     )
     p_without_scopes = OidcProviderConfig(
         id="p2",
@@ -1614,8 +1694,6 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
         meta_url="https://idp2.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
         issuers=["https://idp2.test"],
     )
     assert gfarm_http_gateway._build_oauth_client_kwargs(p_with_scopes) == {
@@ -1639,7 +1717,6 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
     monkeypatch.setattr(
         gfarm_http_gateway, "OIDC_PROVIDERS", [p_with_scopes, p_without_scopes]
     )
-    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_AUDIENCE", None)
     monkeypatch.setattr(gfarm_http_gateway, "oidc_jwks", fake_jwks)
 
     exp = int(time.time()) + 3600
@@ -1710,9 +1787,7 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
         meta_url="https://idp1.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
-        allow_username=False,
+        allow_gfarm_username=False,
     )
     p_allowed = OidcProviderConfig(
         id="p2",
@@ -1725,10 +1800,8 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
         meta_url="https://idp2.test/.well-known/openid-configuration",
         keys_url=None,
         logout_url=None,
-        max_attempts=3,
-        retry_interval=0.5,
-        allow_username=True,
-        allowed_usernames=["grp1", "grp2"],
+        allow_gfarm_username=True,
+        allowed_gfarm_usernames=["grp1", "grp2"],
     )
     c1 = MagicMock()
     c1.authorize_redirect = AsyncMock(return_value=RedirectResponse(url="https://idp1"))
@@ -1773,7 +1846,7 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
         env = await gfarm_http_gateway.set_env(req_env, None)
     assert env["GFARM_SASL_USER"] == "claim"
 
-    # Multi-provider with allowed_usernames on second provider.
+    # Multi-provider with allowed_gfarm_usernames on second provider.
     monkeypatch.setattr(
         gfarm_http_gateway, "OIDC_PROVIDERS", [p_disabled, p_allowed]
     )
