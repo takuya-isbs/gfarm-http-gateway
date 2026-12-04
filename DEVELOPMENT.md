@@ -37,7 +37,8 @@ Use this setup to run the checkout directly on c2 with debug logging and automat
   bin/gfarm-http-gateway-dev-for-docker-dist.sh --port 8000
   ```
 
-  The script selects `server/gfarm2.conf-for-docker-dist` relative to itself and exits if the file is missing, so it cannot fall back to the runtime user's `~/.gfarm2rc`.
+  The script defaults `GFARM_HTTP_CONFIG_FILE` and `GFARM_HTTP_GFARM_CONFIG_FILE` to `server/gfarm-http-gateway-for-docker-dist.toml` and `server/gfarm2.conf-for-docker-dist` when unset or empty, and the server validates that both files exist.
+  To start the server using environment variables only (without a config file), set `GFARM_HTTP_CONFIG_FILE=/dev/null`.
 - To use c3, repeat the dependency and Redis setup there before starting the server.
 
 ## Development tests
@@ -238,7 +239,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (11) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (23) | `Src2` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (24) | `Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (23) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
@@ -296,7 +297,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-010`: `test_classify_gfarm_error`
 - `API-CORE-011`: `test_normalize_fernet_key_converts_standard_base64`
 
-#### `API-CONF-*` (API-CONF-001..API-CONF-023)
+#### `API-CONF-*` (API-CONF-001..API-CONF-024)
 
 Location: `server/api/test/test_config.py`
 
@@ -323,6 +324,7 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-021`: `test_oidc_scopes_and_token_required_scopes_parsing`
 - `API-CONF-022`: `test_oidc_allow_gfarm_username_and_allowed_gfarm_usernames_parsing`
 - `API-CONF-023`: `test_oidc_per_provider_token_settings`
+- `API-CONF-024`: `test_empty_gfarm_config_file_raises_config_error`
 
 #### `API-AUTH-*` (API-AUTH-001..API-AUTH-023)
 

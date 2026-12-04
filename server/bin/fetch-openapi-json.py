@@ -17,6 +17,9 @@ os.environ.setdefault(
     "GFARM_HTTP_CONFIG_FILE", str(SERVER_DIR / "gfarm-http-gateway.conf.sample")
 )
 os.environ.setdefault(
+    "GFARM_HTTP_GFARM_CONFIG_FILE", str(SERVER_DIR / "gfarm2.conf-for-docker-dist")
+)
+os.environ.setdefault(
     "GFARM_HTTP_ORIGINS", "http://localhost:8000,http://localhost:8080"
 )
 os.environ.setdefault(

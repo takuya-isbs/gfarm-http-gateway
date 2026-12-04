@@ -11,10 +11,12 @@
 * support `cryptography >= 51.0.0` by normalizing standard Base64
   characters (`+`, `/`) in `[session].secret` / `GFARM_HTTP_SESSION_SECRET`
   to URL-safe Base64 (`-`, `_`)
+* require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE` at startup
 
 ## Bug fix
 
-* *(TBD: to be filled with changes since 0.1)*
+* fail at startup when the gateway configuration file or `gfarm_config_file`
+  does not exist (`/dev/null` is allowed for `GFARM_HTTP_CONFIG_FILE`)
 
 ## Documentation
 

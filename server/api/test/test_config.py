@@ -8,9 +8,12 @@ import pytest
 
 import config as gw_config
 
+SERVER_DIR = Path(__file__).resolve().parents[2]
+DUMMY_GFARM_CONF = str(SERVER_DIR / "gfarm2.conf-for-docker-dist")
+
 MINIMAL_LEGACY_CONF = """\
 GFARM_HTTP_DEBUG=no
-GFARM_HTTP_GFARM_CONFIG_FILE=""
+GFARM_HTTP_GFARM_CONFIG_FILE="/etc/gfarm2.conf"
 GFARM_HTTP_ORIGINS="http://localhost:8000,http://localhost:8080"
 GFARM_HTTP_SESSION_SECRET="secret-value"
 GFARM_HTTP_SESSION_ENCRYPT=yes
@@ -46,10 +49,10 @@ GFARM_HTTP_REDIS_PORT=6379
 GFARM_HTTP_REDIS_DB=0
 GFARM_HTTP_REDIS_SSL=no
 GFARM_HTTP_REDIS_TTL="{GFARM_HTTP_SESSION_MAX_AGE}"
-"""
+""".replace("/etc/gfarm2.conf", DUMMY_GFARM_CONF)
 
 MINIMAL_TOML_CONF = """\
-gfarm_config_file = ""
+gfarm_config_file = "/etc/gfarm2.conf"
 origins = ["http://localhost:8000", "http://localhost:8080"]
 tmpdir = "/tmp/gfarm-http-gateway"
 recursive_max_depth = 16
@@ -93,7 +96,7 @@ port = 6379
 db = 0
 ssl = false
 ttl = 604800
-"""
+""".replace("/etc/gfarm2.conf", DUMMY_GFARM_CONF)
 
 
 # ID: API-CONF-001
@@ -312,6 +315,7 @@ def test_bundled_sample_configs_load_cleanly() -> None:
         gw_config.load_config(str(sample_toml), env={})
 
     required_env = {
+        "GFARM_HTTP_GFARM_CONFIG_FILE": DUMMY_GFARM_CONF,
         "GFARM_HTTP_ORIGINS": "http://localhost:8000,http://localhost:8080",
         "GFARM_HTTP_SESSION_SECRET": "test-secret",
         "GFARM_HTTP_OIDC_CLIENT_ID": "test-client-id",
@@ -333,12 +337,15 @@ def test_bundled_sample_configs_load_cleanly() -> None:
 
 
 # ID: API-CONF-012
-def test_env_only_without_config_file(tmp_path: Path) -> None:
-    missing_file = tmp_path / "missing.conf"
+def test_missing_default_config_file_raises_config_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(tmp_path)
     env = dict(gw_config.load_legacy_config_from_file(
-        Path(__file__).resolve().parents[2] / "gfarm-http-gateway.conf.sample"
+        SERVER_DIR / "gfarm-http-gateway.conf.sample"
     ))
     env["GFARM_HTTP_DEBUG"] = "yes"
+    env["GFARM_HTTP_GFARM_CONFIG_FILE"] = DUMMY_GFARM_CONF
     env["GFARM_HTTP_ORIGINS"] = "http://localhost:8000,http://localhost:8080"
     env["GFARM_HTTP_SESSION_SECRET"] = "test-secret"
     env["GFARM_HTTP_OIDC_CLIENT_ID"] = "test-client-id"
@@ -347,12 +354,11 @@ def test_env_only_without_config_file(tmp_path: Path) -> None:
         "https://keycloak.test/realms/test/.well-known/openid-configuration"
     )
 
-    cfg = gw_config.load_config(str(missing_file), env=env)
-    assert cfg.debug is True
-    assert (
-        cfg.oidc.meta_url
-        == "https://keycloak.test/realms/test/.well-known/openid-configuration"
-    )
+    with pytest.raises(
+        gw_config.ConfigError,
+        match=f"Config file not found: {gw_config.DEFAULT_LEGACY_CONFIG_FILE}",
+    ):
+        gw_config.load_config(env=env)
 
 
 # ID: API-CONF-013
@@ -380,11 +386,12 @@ def test_parse_syslog_address_variants(value: object, expected: object) -> None:
     [
         (
             "gfarm-http-gateway-for-docker-dist.toml",
-            {"GFARM_HTTP_GFARM_CONFIG_FILE": "/etc/gfarm2.conf"},
+            {"GFARM_HTTP_GFARM_CONFIG_FILE": DUMMY_GFARM_CONF},
         ),
         (
             "gfarm-http-gateway-for-HPCI.toml.sample",
             {
+                "GFARM_HTTP_GFARM_CONFIG_FILE": DUMMY_GFARM_CONF,
                 "GFARM_HTTP_ORIGINS": "https://hpci.example",
                 "GFARM_HTTP_SESSION_SECRET": "test-secret",
             },
@@ -416,7 +423,7 @@ def test_gateway_exits_on_config_error(tmp_path: Path) -> None:
         check=False,
     )
     assert proc.returncode == 1
-    assert "REQUIRED:" in proc.stderr
+    assert "Config file not found:" in proc.stderr
     assert "Exit (error)" in proc.stderr
 
 
@@ -429,9 +436,11 @@ def test_missing_required_key_raises_config_error(
     base_conf.write_text(MINIMAL_LEGACY_CONF, encoding="utf-8")
     env = gw_config.load_legacy_config_from_file(str(base_conf))
     env.pop(missing_key)
+    empty_conf = tmp_path / "empty.conf"
+    empty_conf.write_text("", encoding="utf-8")
 
     with pytest.raises(gw_config.ConfigError, match=f"REQUIRED: {missing_key}"):
-        gw_config.load_config(str(tmp_path / "missing.conf"), env=env)
+        gw_config.load_config(str(empty_conf), env=env)
 
 
 # ID: API-CONF-017
@@ -625,7 +634,8 @@ def test_oidc_allow_gfarm_username_and_allowed_gfarm_usernames_parsing(
 def test_oidc_per_provider_token_settings(tmp_path: Path) -> None:
     toml_path = tmp_path / "per_oidc_token.toml"
     toml_path.write_text(
-        'debug = false\ngfarm_config_file = ""\norigins = ["http://localhost:8000"]\n'
+        f'debug = false\ngfarm_config_file = "{DUMMY_GFARM_CONF}"\n'
+        'origins = ["http://localhost:8000"]\n'
         'tmpdir = "/tmp/gw"\nrecursive_max_depth = 16\nverify_cert = true\n'
         'async_gfexport = false\n\n'
         '[session]\nsecret = "s"\nmax_age = 60\n'
@@ -670,3 +680,86 @@ def test_oidc_per_provider_token_settings(tmp_path: Path) -> None:
     assert env_cfg.oidc_providers[0].token_audience == "legacy-aud"
     assert env_cfg.oidc_providers[0].token_user_claim == "preferred_username"
     assert env_cfg.oidc_providers[1].token_user_claim == "sub"
+
+
+# ID: API-CONF-024
+def test_empty_gfarm_config_file_raises_config_error(tmp_path: Path) -> None:
+    toml_path = tmp_path / "empty_gfarm_config.toml"
+    toml_path.write_text(
+        MINIMAL_TOML_CONF.replace(
+            f'gfarm_config_file = "{DUMMY_GFARM_CONF}"',
+            'gfarm_config_file = ""',
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(
+        gw_config.ConfigError, match="GFARM_HTTP_GFARM_CONFIG_FILE"
+    ):
+        gw_config.load_config(str(toml_path), env={})
+
+
+# ID: API-CONF-025
+def test_missing_config_file_raises_config_error(tmp_path: Path) -> None:
+    missing_file = tmp_path / "missing.toml"
+    gfarm_conf = tmp_path / "gfarm2.conf"
+    gfarm_conf.write_text("# dummy\n", encoding="utf-8")
+
+    env = dict(
+        gw_config.load_legacy_config_from_file(
+            Path(__file__).resolve().parents[2] / "gfarm-http-gateway.conf.sample"
+        )
+    )
+    env["GFARM_HTTP_GFARM_CONFIG_FILE"] = str(gfarm_conf)
+    env["GFARM_HTTP_ORIGINS"] = "http://localhost:8000"
+    env["GFARM_HTTP_SESSION_SECRET"] = "test-secret"
+    env["GFARM_HTTP_OIDC_CLIENT_ID"] = "test-client-id"
+    env["GFARM_HTTP_OIDC_BASE_URL"] = "https://keycloak.test/realms/test"
+    env["GFARM_HTTP_OIDC_META_URL"] = (
+        "https://keycloak.test/realms/test/.well-known/openid-configuration"
+    )
+
+    with pytest.raises(gw_config.ConfigError, match="Config file not found"):
+        gw_config.load_config(str(missing_file), env=env)
+
+
+# ID: API-CONF-026
+def test_missing_gfarm_config_file_raises_config_error(tmp_path: Path) -> None:
+    missing_gfarm = tmp_path / "missing-gfarm2.conf"
+    toml_path = tmp_path / "config.toml"
+    toml_path.write_text(
+        MINIMAL_TOML_CONF.replace(
+            f'gfarm_config_file = "{DUMMY_GFARM_CONF}"',
+            f'gfarm_config_file = "{missing_gfarm}"',
+        ),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(
+        gw_config.ConfigError, match="Gfarm client config file not found"
+    ):
+        gw_config.load_config(str(toml_path), env={})
+
+
+# ID: API-CONF-027
+def test_dev_null_config_file_loads_env_only() -> None:
+    if not os.path.exists("/dev/null"):
+        pytest.skip("/dev/null is not available on this platform")
+
+    env = dict(
+        gw_config.load_legacy_config_from_file(
+            SERVER_DIR / "gfarm-http-gateway.conf.sample"
+        )
+    )
+    env["GFARM_HTTP_DEBUG"] = "yes"
+    env["GFARM_HTTP_GFARM_CONFIG_FILE"] = DUMMY_GFARM_CONF
+    env["GFARM_HTTP_ORIGINS"] = "http://localhost:8000"
+    env["GFARM_HTTP_SESSION_SECRET"] = "test-secret"
+    env["GFARM_HTTP_OIDC_CLIENT_ID"] = "test-client-id"
+    env["GFARM_HTTP_OIDC_BASE_URL"] = "https://keycloak.test/realms/test"
+    env["GFARM_HTTP_OIDC_META_URL"] = (
+        "https://keycloak.test/realms/test/.well-known/openid-configuration"
+    )
+
+    cfg = gw_config.load_config("/dev/null", env=env)
+    assert cfg.debug is True
+    assert cfg.gfarm_config_file == DUMMY_GFARM_CONF

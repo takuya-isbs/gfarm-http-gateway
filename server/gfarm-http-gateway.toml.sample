@@ -1,7 +1,7 @@
 # Configuration template for gfarm-http-gateway.
 # - [required]: Must be set in this file or via the corresponding GFARM_HTTP_*
-#   environment variable. Environment-specific required keys (origins,
-#   session.secret, [[oidc]].client_id/base_url/meta_url) are commented out;
+#   environment variable. Environment-specific required keys (gfarm_config_file,
+#   origins, session.secret, [[oidc]].client_id/base_url/meta_url) are commented out;
 #   uncomment and set your values before starting the server. Non-empty values
 #   are required unless noted as `"" allowed` / `[] allowed`.
 # - [optional]: Commented-out settings use the built-in defaults defined in
@@ -14,10 +14,10 @@
 # Basic
 # ========================================
 
-# [required] Specify a Gfarm configuration file instead of ~/.gfarm2rc.
-# Empty string "" uses ~/.gfarm2rc.
+# [required] Uncomment and set path to Gfarm configuration file (must be non-empty).
+# Note: GFARM_CONFIG_FILE and the runtime user's ~/.gfarm2rc are not used; this setting always applies.
 # (env: GFARM_HTTP_GFARM_CONFIG_FILE)
-gfarm_config_file = ""
+#gfarm_config_file = "/etc/gfarm2.conf"
 
 # [required] Uncomment and set allowed URLs for CORS (Cross-Origin Resource Sharing).
 # (env: GFARM_HTTP_ORIGINS, comma-separated string)

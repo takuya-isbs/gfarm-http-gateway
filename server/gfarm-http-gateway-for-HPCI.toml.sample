@@ -3,7 +3,7 @@
 # ========================================
 # Basic
 # ========================================
-gfarm_config_file = ""
+gfarm_config_file = "/config/gfarm2.conf"
 # [required] Uncomment and set allowed URLs for CORS.
 #origins = ["https://your-host.example"]
 tmpdir = "/tmp/gfarm-http"

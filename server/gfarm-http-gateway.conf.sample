@@ -1,8 +1,9 @@
 # Legacy KEY=value configuration template for gfarm-http-gateway (prefer TOML for new setups).
 # - Required keys must be set in this file or via environment variables; non-empty
 #   values are required unless documented as accepting an empty value.
-#   Environment-specific required keys (GFARM_HTTP_ORIGINS,
-#   GFARM_HTTP_SESSION_SECRET, GFARM_HTTP_OIDC_CLIENT_ID/BASE_URL/META_URL)
+#   Environment-specific required keys (GFARM_HTTP_GFARM_CONFIG_FILE,
+#   GFARM_HTTP_ORIGINS, GFARM_HTTP_SESSION_SECRET,
+#   GFARM_HTTP_OIDC_CLIENT_ID/BASE_URL/META_URL)
 #   are commented out; uncomment and set them before starting the server.
 # - Optional keys (e.g. Redis and Logging) fall back to built-in defaults in
 #   server/api/config-default.toml when omitted.
@@ -11,10 +12,10 @@
 # Basic
 # ========================================
 
-# GFARM_HTTP_GFARM_CONFIG_FILE
-#   specify a Gfarm configuration file instead of ~/.gfarm2rc
-#   default: empty string ... use ~/.gfarm2rc
-GFARM_HTTP_GFARM_CONFIG_FILE=
+# GFARM_HTTP_GFARM_CONFIG_FILE (required, must be non-empty; uncomment and set)
+#   path to Gfarm configuration file (e.g. /etc/gfarm2.conf)
+#   Note: GFARM_CONFIG_FILE and the runtime user's ~/.gfarm2rc are not used; this setting always applies.
+#GFARM_HTTP_GFARM_CONFIG_FILE="/etc/gfarm2.conf"
 
 # GFARM_HTTP_ORIGINS (required; uncomment and set)
 #   allowed URLs for CORS (Cross-Origin Resource Sharing)

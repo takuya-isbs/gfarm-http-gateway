@@ -9,7 +9,7 @@ import tomllib
 from collections.abc import Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 CONFIG_KEY_PREFIX = "GFARM_HTTP_"
 DEFAULT_TOML_VALUES_FILE = Path(__file__).resolve().with_name("config-default.toml")
@@ -45,7 +45,6 @@ CONF_REQUIRED_KEYS: tuple[str, ...] = (
 # Required keys where "" or [] is meaningful as an explicit disabled/auto value.
 CONF_EMPTY_ALLOWED_KEYS: frozenset[str] = frozenset(
     {
-        "GFARM_HTTP_GFARM_CONFIG_FILE",
         "GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI",
         "GFARM_HTTP_OIDC_CLIENT_SECRET",
         "GFARM_HTTP_OIDC_KEYS_URL",
@@ -132,6 +131,23 @@ _TOML_OIDC_MAP: dict[str, str] = {
 
 class ConfigError(ValueError):
     """Raised when configuration loading or validation fails."""
+
+
+def _raise_config_error(message: str, logger_obj: Any = None) -> NoReturn:
+    """Log a configuration error when a logger is available and raise ConfigError."""
+    if logger_obj is not None:
+        logger_obj.error(message)
+    raise ConfigError(message)
+
+
+def _require_existing_file(
+    path: str, label: str, logger_obj: Any = None
+) -> None:
+    """Ensure that a required configuration file path exists and is not a directory."""
+    # Allow character devices such as /dev/null (os.path.isfile returns False
+    # for them) so callers can run with env vars alone while rejecting dirs.
+    if not os.path.exists(path) or os.path.isdir(path):
+        _raise_config_error(f"{label} not found: {path}", logger_obj=logger_obj)
 
 
 @dataclass(frozen=True)
@@ -672,6 +688,8 @@ def load_config(
     env_map = os.environ if env is None else env
     resolved_file = resolve_config_file(env_map) if conf_file is None else conf_file
 
+    _require_existing_file(resolved_file, "Config file", logger_obj=logger_obj)
+
     # First load built-in defaults, then overlay user config and environment variables.
     defaults_path = DEFAULT_TOML_VALUES_FILE if default_file is None else default_file
     merged_dict: dict[str, Any] = load_toml_config_from_file(defaults_path)
@@ -679,14 +697,13 @@ def load_config(
 
     suffixes = {s.lower() for s in Path(resolved_file).suffixes}
     is_toml = ".toml" in suffixes
-    if os.path.exists(resolved_file):
-        user_dict = (
-            load_toml_config_from_file(resolved_file)
-            if is_toml
-            else load_legacy_config_from_file(resolved_file)
-        )
-        merged_dict.update(user_dict)
-        _apply_legacy_token_fallback(merged_dict, user_dict)
+    user_dict = (
+        load_toml_config_from_file(resolved_file)
+        if is_toml
+        else load_legacy_config_from_file(resolved_file)
+    )
+    merged_dict.update(user_dict)
+    _apply_legacy_token_fallback(merged_dict, user_dict)
 
     env_dict = load_config_from_env(env_map)
     merged_dict.update(env_dict)
@@ -699,6 +716,17 @@ def load_config(
     )
     if not is_toml:
         format_conf(merged_dict, CONF_REQUIRED_KEYS)
-    return _build_app_config(
+    app_config = _build_app_config(
         merged_dict, env_map, default_oidc_template, logger_obj=logger_obj
     )
+    if app_config.gfarm_config_file is None:
+        _raise_config_error(
+            "REQUIRED (non-empty): GFARM_HTTP_GFARM_CONFIG_FILE",
+            logger_obj=logger_obj,
+        )
+    _require_existing_file(
+        app_config.gfarm_config_file,
+        "Gfarm client config file",
+        logger_obj=logger_obj,
+    )
+    return app_config
