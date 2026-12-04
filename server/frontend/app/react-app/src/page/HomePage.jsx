@@ -35,6 +35,7 @@ function HomePage() {
     const { pathHead, gfarmPath: currentDir } = useGetPath(ROUTE_STORAGE);
     const {
         currentItems,
+        currentItemsDir,
         loading: listLoading,
         listGetError,
         refreshItems,
@@ -83,15 +84,21 @@ function HomePage() {
         setSelectedItems((prev) =>
             prev.filter((selected) => currentItems.some((item) => item.path === selected.path))
         );
-        if (currentItems.length === 1) {
-            if (currentDir === currentItems[0].path) {
-                setLastSelectedItem(currentItems[0]);
-                setSelectedItems([currentItems[0]]);
-                jumpDirectory(getParentPath(currentDir));
-                setShowSidePanel({ show: true, tab: "detail" });
-            }
+        // Redirect direct file URLs to the parent directory and open the detail panel.
+        // Guard against stale currentItems from the previous directory during navigation.
+        if (
+            !listLoading &&
+            currentItemsDir === currentDir &&
+            currentItems.length === 1 &&
+            !currentItems[0].is_dir &&
+            currentDir === currentItems[0].path
+        ) {
+            setLastSelectedItem(currentItems[0]);
+            setSelectedItems([currentItems[0]]);
+            jumpDirectory(getParentPath(currentDir));
+            setShowSidePanel({ show: true, tab: "detail" });
         }
-    }, [currentItems, currentDir, jumpDirectory]);
+    }, [currentItems, currentItemsDir, currentDir, listLoading, jumpDirectory]);
 
     useEffect(() => {
         if (itemsToDelete.length > 0) {

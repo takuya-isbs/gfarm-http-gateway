@@ -824,3 +824,70 @@ test("Should automatically redirect to the home directory when accessing the roo
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
     await expect(page.locator("ol.breadcrumb li button", { hasText: "documents" })).toBeVisible();
 });
+
+// ID: WEB-LIST-024
+test("Should navigate into the sole directory when a directory has only one subdirectory", async ({
+    page,
+}) => {
+    const parentPath = "/solo";
+    const childName = "only_dir";
+    const childPath = `${parentPath}/${childName}`;
+    const innerFileName = "inside.txt";
+
+    await page.route("**/dir/**", async (route, request) => {
+        if (request.method() !== "GET") {
+            return await route.fallback();
+        }
+        const url = new URL(request.url());
+        if (url.searchParams.get("effperm") === "on") {
+            return await route.fallback();
+        }
+        const requestedPath = decodeURIComponent(url.pathname.replace(/^\/dir/, "") || "/");
+        const normalized = requestedPath === "/" ? "" : requestedPath.replace(/\/$/, "");
+        if (normalized === parentPath) {
+            return await route.fulfill({
+                status: 200,
+                contentType: "application/x-ndjson",
+                body: toNDJSON([
+                    {
+                        name: childName,
+                        path: childPath,
+                        is_file: false,
+                        is_dir: true,
+                        is_sym: false,
+                        size: 0,
+                        mtime: 1700000000,
+                    },
+                ]),
+            });
+        }
+        if (normalized === childPath) {
+            return await route.fulfill({
+                status: 200,
+                contentType: "application/x-ndjson",
+                body: toNDJSON([
+                    {
+                        name: innerFileName,
+                        path: `${childPath}/${innerFileName}`,
+                        is_file: true,
+                        is_dir: false,
+                        is_sym: false,
+                        size: 12,
+                        mtime: 1700000000,
+                    },
+                ]),
+            });
+        }
+        return await route.fallback();
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${parentPath}`);
+    await isVisible(page, childName);
+
+    const row = getRowLocator(page, childName);
+    await row.locator(".file-item-name").click();
+
+    await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${childPath}`);
+    await isVisible(page, innerFileName);
+    await expect(page.locator(".custom-sidepanel")).toHaveClass(/hide/);
+});

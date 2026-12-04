@@ -16,7 +16,7 @@ const pickListFields = (x) => ({
 });
 
 function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
-    const [items, setItems] = useState([]);
+    const [itemsState, setItemsState] = useState({ path: null, items: [] });
     const [listGetError, setListGetError] = useState(null);
     const [loading, setLoading] = useState(false);
 
@@ -40,7 +40,7 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
 
             setLoading(true);
             setListGetError(null);
-            setItems([]);
+            setItemsState({ path, items: [] });
             const seen = new Set();
 
             try {
@@ -57,7 +57,12 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
                             seen.add(key);
                             next.push(pickListFields(r));
                         }
-                        if (next.length) setItems((prev) => [...prev, ...next]);
+                        if (next.length) {
+                            setItemsState((prev) => ({
+                                path,
+                                items: prev.path === path ? [...prev.items, ...next] : next,
+                            }));
+                        }
                     },
                     ac.signal,
                     batchSize
@@ -86,7 +91,8 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
     }, [fetchFiles]);
 
     return {
-        currentItems: items,
+        currentItems: itemsState.items,
+        currentItemsDir: itemsState.path,
         listGetError,
         loading,
         refreshItems,
