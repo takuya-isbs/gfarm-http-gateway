@@ -1,4 +1,4 @@
-# Release note for gfarm-http-gateway 0.9
+# Release note for gfarm-http-gateway v0.9.0
 
 [Unreleased]
 
@@ -58,7 +58,7 @@
 
 ---
 
-# Release note for gfarm-http-gateway 0.2
+# Release note for gfarm-http-gateway v0.2.0
 
 [2026.01.26]
 
@@ -66,7 +66,7 @@
 
 ---
 
-# Release note for gfarm-http-gateway 0.1
+# Release note for gfarm-http-gateway v0.1.0
 
 [2025.04.01]
 
