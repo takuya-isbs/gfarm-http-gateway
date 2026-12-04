@@ -168,6 +168,8 @@ jobs:
 
   update-requirements:
     name: Update Python requirements
+    # unit-test-webkit is intentionally excluded: it runs Node.js/Playwright
+    # WebKit tests only (without Python requirements) and is isolated due to flakiness.
     needs:
       - prepare-requirements
       - unit-test
