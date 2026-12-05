@@ -781,9 +781,10 @@ class ZipStreamWriter:
 @router.post("/zip")
 async def zip_export(request: Request,
                      paths: list[str] = Form(...),
+                     csrf_token: str | None = Form(default=None),
                      authorization: str | None = Header(default=None),
                      x_csrf_token: str | None = Header(default=None)) -> Any:
-    gw.check_csrf(request, x_csrf_token=x_csrf_token)
+    gw.check_csrf(request, x_csrf_token=x_csrf_token or csrf_token)
     opname = "gfexport"
     apiname = "/zip"
     env = await gw.set_env(request, authorization)
