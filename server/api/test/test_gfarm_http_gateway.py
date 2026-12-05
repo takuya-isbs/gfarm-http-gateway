@@ -2630,3 +2630,78 @@ def test_readonly_get_routes_do_not_call_check_csrf(
             client.get(req_path, follow_redirects=False)
 
     assert called_paths == []
+
+
+# ID: API-ERR-001
+def test_raise_gfarm_http_error_exc_to_status_mapping() -> None:
+    """Verify EXC_TO_STATUS entries map to HTTP codes and others fall back to 500."""
+    for exc_cls, expected_status in routes.EXC_TO_STATUS.items():
+        with pytest.raises(HTTPException) as exc_info:
+            routes.raise_gfarm_http_error("gfcmd", exc_cls("boom"))
+        assert exc_info.value.status_code == expected_status
+
+    # Unmapped exception should fall back to 500
+    with pytest.raises(HTTPException) as exc_info:
+        routes.raise_gfarm_http_error("gfcmd", ValueError("unmapped"))
+    assert exc_info.value.status_code == 500
+
+
+# ID: API-HTTP-001
+@pytest.mark.asyncio
+async def test_http_request_transient_status_retry(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify http_request retries TRANSIENT_STATUS codes and skips others."""
+    monkeypatch.setattr(gfarm_http_gateway, "HTTP_RETRY_INTERVAL", 0)
+
+    class _DummyResponse:
+        def __init__(self, status_code: int) -> None:
+            self.status_code = status_code
+
+    class _DummyAsyncClient:
+        def __init__(self, status_code: int, calls: list[int]) -> None:
+            self._status_code = status_code
+            self._calls = calls
+
+        async def __aenter__(self) -> "_DummyAsyncClient":
+            return self
+
+        async def __aexit__(self, *_args: Any) -> None:
+            return None
+
+        async def request(self, *_args: Any, **_kwargs: Any) -> _DummyResponse:
+            self._calls.append(self._status_code)
+            return _DummyResponse(self._status_code)
+
+    import httpx
+
+    for code in sorted(gfarm_http_gateway.TRANSIENT_STATUS):
+        calls: list[int] = []
+        monkeypatch.setattr(
+            httpx,
+            "AsyncClient",
+            lambda *_a, _code=code, _calls=calls, **_kw: _DummyAsyncClient(
+                _code, _calls
+            ),
+        )
+        resp = await gfarm_http_gateway.http_request(
+            "GET", "https://example.invalid", attempts=2
+        )
+        assert resp.status_code == code
+        assert len(calls) == 2
+
+    for non_transient in (400, 401, 403, 404):
+        calls = []
+        monkeypatch.setattr(
+            httpx,
+            "AsyncClient",
+            lambda *_a, _code=non_transient, _calls=calls, **_kw: _DummyAsyncClient(
+                _code, _calls
+            ),
+        )
+        resp = await gfarm_http_gateway.http_request(
+            "GET", "https://example.invalid", attempts=2
+        )
+        assert resp.status_code == non_transient
+        assert len(calls) == 1
+

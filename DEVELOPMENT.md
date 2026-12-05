@@ -367,6 +367,14 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-TMPDIR-005`: `test_prepare_tmpdir_requires_tmp_or_temp_token`
 - `API-TMPDIR-006`: `test_tmpdir_subdirs_match_configured_paths`
 
+#### `API-ERR-*` (API-ERR-001)
+
+- `API-ERR-001`: `test_raise_gfarm_http_error_exc_to_status_mapping`
+
+#### `API-HTTP-*` (API-HTTP-001)
+
+- `API-HTTP-001`: `test_http_request_transient_status_retry`
+
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
