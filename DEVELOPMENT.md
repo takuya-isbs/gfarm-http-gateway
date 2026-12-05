@@ -478,6 +478,9 @@ Location: `server/frontend/app/react-app/tests/`
   - `WEB-AUTH-007`: `[Android] Should trigger install prompt when A2HS button is clicked`
   - `WEB-AUTH-008`: `[iOS] Should show instructions modal when A2HS button is clicked`
   - `WEB-AUTH-009`: `[Desktop] Should hide A2HS button`
+  - `WEB-AUTH-010`: `Should fetch CSRF token and submit password login`
+  - `WEB-AUTH-011`: `Should fetch auth state, access token, and logout`
+  - `WEB-AUTH-012`: `Should serve root and debug endpoints`
 - `settings.modal.test.js`:
   - `WEB-AUTH-010`: `Should toggle show hidden files and update directory listing query`
   - `WEB-AUTH-011`: `Should change date format, view mode, and upload parallel limit in Settings`

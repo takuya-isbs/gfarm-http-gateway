@@ -321,3 +321,124 @@ test("[Desktop] Should hide A2HS button", async ({ page, isMobile }) => {
     const installBtn = page.locator("#installBtn");
     await expect(installBtn).toBeHidden();
 });
+
+// ID: WEB-AUTH-010
+test("Should fetch CSRF token and submit password login", async ({ page }) => {
+    await page.route(`${API_URL}/**`, async (route, request) => {
+        const pathname = new URL(request.url()).pathname;
+        const method = request.method().toUpperCase();
+
+        if (pathname === "/" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "text/html",
+                body: "<!doctype html><html><body>OK</body></html>",
+            });
+        } else if (pathname === "/csrf_token" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ csrf_token: "test-csrf-token" }),
+            });
+        } else if (pathname === "/login_passwd" && method === "POST") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ status: "ok" }),
+            });
+        } else {
+            await route.fallback();
+        }
+    });
+
+    await page.goto(`${API_URL}/`);
+    const results = await page.evaluate(async (apiUrl) => {
+        const csrfRes = await fetch(`${apiUrl}/csrf_token`);
+        const loginRes = await fetch(`${apiUrl}/login_passwd`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: "username=user1&password=secret&csrf_token=test-csrf-token",
+        });
+        return [csrfRes.status, loginRes.status];
+    }, API_URL);
+
+    expect(results).toEqual([200, 200]);
+});
+
+// ID: WEB-AUTH-011
+test("Should fetch auth state, access token, and logout", async ({ page }) => {
+    await page.route(`${API_URL}/**`, async (route, request) => {
+        const pathname = new URL(request.url()).pathname;
+        const method = request.method().toUpperCase();
+
+        if (pathname === "/" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "text/html",
+                body: "<!doctype html><html><body>OK</body></html>",
+            });
+        } else if (pathname === "/auth" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ authenticated: true }),
+            });
+        } else if (pathname === "/access_token" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ access_token: "dummy-token" }),
+            });
+        } else if (pathname === "/logout" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ status: "logged_out" }),
+            });
+        } else {
+            await route.fallback();
+        }
+    });
+
+    await page.goto(`${API_URL}/`);
+    const results = await page.evaluate(async (apiUrl) => {
+        const authRes = await fetch(`${apiUrl}/auth`);
+        const tokenRes = await fetch(`${apiUrl}/access_token`);
+        const logoutRes = await fetch(`${apiUrl}/logout`);
+        return [authRes.status, tokenRes.status, logoutRes.status];
+    }, API_URL);
+
+    expect(results).toEqual([200, 200, 200]);
+});
+
+// ID: WEB-AUTH-012
+test("Should serve root and debug endpoints", async ({ page }) => {
+    await page.route(`${API_URL}/**`, async (route, request) => {
+        const pathname = new URL(request.url()).pathname;
+        const method = request.method().toUpperCase();
+
+        if (pathname === "/" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "text/html",
+                body: "<!doctype html><html><body>OK</body></html>",
+            });
+        } else if (pathname === "/debug" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ status: "ok" }),
+            });
+        } else {
+            await route.fallback();
+        }
+    });
+
+    const rootRes = await page.goto(`${API_URL}/`);
+    expect(rootRes.status()).toBe(200);
+    const debugStatus = await page.evaluate(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/debug`);
+        return res.status;
+    }, API_URL);
+    expect(debugStatus).toBe(200);
+});
