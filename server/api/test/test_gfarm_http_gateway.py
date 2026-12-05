@@ -2598,3 +2598,35 @@ def test_tmpdir_subdirs_match_configured_paths() -> None:
         os.path.basename(gfarm_http_gateway.TMPDIR_TARTMP),
     }
     assert set(gfarm_http_gateway.TMPDIR_SUBDIRS) == configured_names
+
+
+# ID: API-AUTH-027
+def test_readonly_get_routes_do_not_call_check_csrf(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import re
+
+    import routes
+    from fastapi.routing import APIRoute
+
+    called_paths: list[str] = []
+    allowed_get_paths = {"/logout", "/access_token"}
+
+    def _record_check_csrf(*_args: Any, **_kwargs: Any) -> None:
+        called_paths.append(current_path)
+
+    monkeypatch.setattr(gfarm_http_gateway, "check_csrf", _record_check_csrf)
+
+    for route in routes.router.routes:
+        if not isinstance(route, APIRoute):
+            continue
+        if (
+            route.methods
+            and "GET" in route.methods
+            and route.path not in allowed_get_paths
+        ):
+            current_path = route.path
+            req_path = re.sub(r"\{[^}]+\}", "test", route.path)
+            client.get(req_path, follow_redirects=False)
+
+    assert called_paths == []

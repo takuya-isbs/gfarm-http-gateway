@@ -1,5 +1,6 @@
 import { encodePath } from "@utils/func";
 import { API_URL } from "@utils/config";
+import { getCsrfToken } from "@utils/apiFetch";
 
 async function download(files, setError) {
     if (!files || files.length === 0) {
@@ -38,6 +39,15 @@ async function download(files, setError) {
             input.name = "paths";
             input.value = path;
             form.appendChild(input);
+        }
+
+        const csrfToken = getCsrfToken();
+        if (csrfToken) {
+            const csrfInput = document.createElement("input");
+            csrfInput.type = "hidden";
+            csrfInput.name = "csrf_token";
+            csrfInput.value = csrfToken;
+            form.appendChild(csrfInput);
         }
 
         document.body.appendChild(form);

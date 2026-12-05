@@ -356,6 +356,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-024`: `test_csrf_required_for_session_state_changing_requests`
 - `API-AUTH-025`: `test_csrf_skipped_for_authorization_header_requests`
 - `API-AUTH-026`: `test_csrf_enforced_on_login_passwd_and_logout_endpoints`
+- `API-AUTH-027`: `test_readonly_get_routes_do_not_call_check_csrf`
 
 #### `API-TMPDIR-*` (API-TMPDIR-001..API-TMPDIR-006)
 

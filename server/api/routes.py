@@ -1398,11 +1398,9 @@ async def change_attr(gfarm_path: str,
 @router.get("/acl/{gfarm_path:path}")
 async def get_acl(gfarm_path: str,
                   request: Request,
-                  authorization: str | None = Header(default=None),
-                  x_csrf_token: str | None = Header(default=None)) -> Any:
+                  authorization: str | None = Header(default=None)) -> Any:
     opname = "gfgetfacl"
     apiname = "/acl"
-    gw.check_csrf(request, x_csrf_token)
     gfarm_path = fullpath(gfarm_path)
     env = await gw.set_env(request, authorization)
     user = gf.get_user_from_env(env)
@@ -1464,7 +1462,6 @@ async def get_name_list(request: Request,
                         exec_func: Callable[..., Any],
                         command: str | None = None,
                         username: str | None = None) -> Any:
-    gw.check_csrf(request, x_csrf_token)
     env = await gw.set_env(request, authorization)
     user = gf.get_user_from_env(env)
     ipaddr = gf.get_client_ip_from_env(env)

@@ -94,9 +94,13 @@ test("Should download a single directory as a ZIP from the context menu", async 
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
 
+    const zipReqPromise = page.waitForRequest(
+        (req) => req.method() === "POST" && req.url().endsWith("/zip")
+    );
     const downloadPromise = page.waitForEvent("download");
     await clickMenuItemFromView(page, testDirectoryName, "download");
-    const download = await downloadPromise;
+    const [zipReq, download] = await Promise.all([zipReqPromise, downloadPromise]);
+    expect(zipReq.postData() || "").toContain("csrf_token=");
 
     expect(download.suggestedFilename()).toBe(ZIPNAME);
 
