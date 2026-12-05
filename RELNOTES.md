@@ -30,6 +30,10 @@
 * update bundled Gfarm in container images to 2.8.12 and the React build
   environment to Node.js 26
 * unify Compose examples into `server/compose.yaml.sample`
+* add CSRF token validation alongside `SameSite=Lax` (defense in depth) via
+  `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
+  mismatch) for session-cookie requests while exempting `Authorization` header
+  requests
 
 ## Bug fix
 

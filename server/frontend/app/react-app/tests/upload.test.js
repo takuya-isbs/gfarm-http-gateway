@@ -56,6 +56,7 @@ test("Should upload a single file using the upload dialog", async ({ page }) => 
     await waitForProgressView(page, testFileName);
     expect(calls).toHaveLength(1);
     expect(calls[0].headers["x-file-timestamp"]).toBeTruthy();
+    expect(calls[0].headers["x-csrf-token"]).toBe("test-csrf-token");
 
     const progressViewHeader = page.locator(".offcanvas-header", { hasText: "Transfers" });
     await progressViewHeader.locator(".btn-close").click();

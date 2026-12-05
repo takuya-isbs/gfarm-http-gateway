@@ -85,6 +85,7 @@ async function setupLoginContext(context, { initialLoggedIn = false, loginError 
                         username: "user1",
                         loginname: "user1",
                         home_directory: "/documents",
+                        csrf_token: "test-csrf-token",
                     }),
                 });
             } else {
@@ -99,6 +100,14 @@ async function setupLoginContext(context, { initialLoggedIn = false, loginError 
                 status: 200,
                 contentType: "text/html",
                 body: renderLoginHtml(loginError),
+            });
+        } else if (pathname === "/logout" && method === "POST") {
+            loggedIn = false;
+            expect(request.headers()["x-csrf-token"]).toBe("test-csrf-token");
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ status: "ok" }),
             });
         } else if (pathname === "/logout" && method === "GET") {
             loggedIn = false;

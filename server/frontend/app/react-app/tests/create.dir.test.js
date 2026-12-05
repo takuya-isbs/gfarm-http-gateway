@@ -44,7 +44,9 @@ test("Should create a new directory from the New menu", async ({ page }) => {
             new URL(response.url()).pathname === "/dir/testdir"
     );
     await confirmButton.click();
-    expect((await creationResponse).status()).toBe(200);
+    const response = await creationResponse;
+    expect(response.status()).toBe(200);
+    expect(response.request().headers()["x-csrf-token"]).toBe("test-csrf-token");
     await expect(newdirModal).not.toBeVisible();
     await isVisible(page, testDirName);
 });

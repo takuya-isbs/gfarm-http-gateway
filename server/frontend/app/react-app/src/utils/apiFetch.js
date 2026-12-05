@@ -1,5 +1,5 @@
 import { closeAllModals } from "@utils/func";
-import { RETRY_COUNT, RETRY_INTERVAL } from "@utils/config";
+import { API_URL, RETRY_COUNT, RETRY_INTERVAL } from "@utils/config";
 
 const EXCLUDE_PATHS = [
     /^.*\/login(?:\?.*)?$/,
@@ -8,6 +8,18 @@ const EXCLUDE_PATHS = [
     /^.*\/users(?:\?.*)?$/,
     /^.*\/groups(?:\?.*)?$/,
 ];
+
+const STATE_CHANGING_METHODS = new Set(["POST", "PUT", "DELETE", "PATCH"]);
+
+let csrfToken = null;
+
+export function setCsrfToken(token) {
+    csrfToken = typeof token === "string" && token ? token : null;
+}
+
+export function getCsrfToken() {
+    return csrfToken;
+}
 
 export const TRANSIENT_STATUS = new Set([408, 429, 502, 503, 504]);
 
@@ -34,7 +46,16 @@ async function fetch_retry(
 }
 
 export async function apiFetch(api_url, options = {}, includeStatus = true) {
-    const res = await fetch_retry(api_url, options, includeStatus);
+    const method = (options.method || "GET").toUpperCase();
+    let requestOptions = options;
+    if (STATE_CHANGING_METHODS.has(method) && csrfToken) {
+        const headers = new Headers(options.headers || {});
+        if (!headers.has("X-CSRF-Token")) {
+            headers.set("X-CSRF-Token", csrfToken);
+        }
+        requestOptions = { ...options, headers };
+    }
+    const res = await fetch_retry(api_url, requestOptions, includeStatus);
 
     const path = new URL(api_url, window.location.origin).pathname;
     if (res.status === 401 && !EXCLUDE_PATHS.some((re) => re.test(path))) {
@@ -44,4 +65,18 @@ export async function apiFetch(api_url, options = {}, includeStatus = true) {
     }
 
     return res;
+}
+
+export async function logoutAndRedirect() {
+    try {
+        await apiFetch(`${API_URL}/logout`, {
+            method: "POST",
+            credentials: "include",
+        });
+    } catch {
+        // Ignore network errors and proceed to login page.
+    } finally {
+        setCsrfToken(null);
+        window.location.href = `${API_URL}/login`;
+    }
 }

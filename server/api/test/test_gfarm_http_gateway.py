@@ -2459,3 +2459,55 @@ async def test_gfptar_error(
 #         assert response.status_code == 200
 #         assert response.text == "testuser"
 #         # assert response.json() == {"name": "Test"}
+
+
+# ID: API-AUTH-024
+def test_csrf_required_for_session_state_changing_requests() -> None:
+    req = Mock()
+    req.headers = {}
+    req.session = {"username": "testuser"}
+
+    # Missing CSRF token in session and header must fail with 403.
+    with pytest.raises(HTTPException) as exc_missing:
+        gfarm_http_gateway.check_csrf(req, x_csrf_token=None)
+    assert exc_missing.value.status_code == 403
+
+    token = gfarm_http_gateway.gen_csrf(req)
+    with pytest.raises(HTTPException) as exc_mismatch:
+        gfarm_http_gateway.check_csrf(req, x_csrf_token="wrong-token")
+    assert exc_mismatch.value.status_code == 403
+
+    # Matching token passes.
+    gfarm_http_gateway.check_csrf(req, x_csrf_token=token)
+
+
+# ID: API-AUTH-025
+def test_csrf_skipped_for_authorization_header_requests() -> None:
+    req = Mock()
+    req.headers = {"authorization": "Bearer cli-token"}
+    req.session = {}
+
+    gfarm_http_gateway.check_csrf(req, x_csrf_token=None)
+
+
+# ID: API-AUTH-026
+def test_csrf_enforced_on_login_passwd_and_logout_endpoints() -> None:
+    # Unauthenticated GET /logout redirects to /login without requiring state.
+    unauth_logout = client.get("/logout", follow_redirects=False)
+    assert unauth_logout.status_code in (302, 307)
+
+    # POST /login_passwd without CSRF token must fail with 403.
+    bad_login = client.post(
+        "/login_passwd",
+        data={"username": "u", "password": "p"},
+        follow_redirects=False,
+    )
+    assert bad_login.status_code == 403
+
+    # POST /logout with session cookie without CSRF token must fail with 403.
+    req = Mock()
+    req.headers = {}
+    req.session = {"username": "testuser"}
+    with pytest.raises(HTTPException) as exc_logout:
+        gfarm_http_gateway.check_csrf(req, x_csrf_token=None)
+    assert exc_logout.value.status_code == 403

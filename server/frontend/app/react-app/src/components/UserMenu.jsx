@@ -1,5 +1,6 @@
 import React from "react";
 import { API_URL } from "@utils/config";
+import { logoutAndRedirect } from "@utils/apiFetch";
 import { useUserInfo } from "@context/UserInfoContext";
 import PropTypes from "prop-types";
 
@@ -30,7 +31,18 @@ function UserMenu() {
                     <div className="dropdown-divider"></div>
                 </li>
                 <li>
-                    <a className="dropdown-item" href={`${API_URL}/logout`}>
+                    <a
+                        className="dropdown-item"
+                        href={userInfo?.loginname ? `${API_URL}/logout` : `${API_URL}/login`}
+                        onClick={
+                            userInfo?.loginname
+                                ? (e) => {
+                                      e.preventDefault();
+                                      logoutAndRedirect();
+                                  }
+                                : undefined
+                        }
+                    >
                         {userInfo?.loginname ? "Logout" : "Login"}
                     </a>
                 </li>

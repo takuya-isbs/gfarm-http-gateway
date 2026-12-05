@@ -1,5 +1,5 @@
 import { encodePath } from "@utils/func";
-import { apiFetch, TRANSIENT_STATUS } from "@utils/apiFetch";
+import { apiFetch, getCsrfToken, TRANSIENT_STATUS } from "@utils/apiFetch";
 import { API_URL, RETRY_COUNT, RETRY_INTERVAL } from "@utils/config";
 import get_error_message, { ErrorCodes, get_ui_error } from "@utils/error";
 
@@ -29,6 +29,8 @@ async function upload(file, fullPath, progressCallback, setError) {
 
             if (file.file.type) xhr.setRequestHeader("Content-Type", file.file.type);
             xhr.setRequestHeader("X-File-Timestamp", file.mtime);
+            const csrfToken = getCsrfToken();
+            if (csrfToken) xhr.setRequestHeader("X-CSRF-Token", csrfToken);
 
             // ---- Progress (upload side) ----
             xhr.upload.onprogress = (event) => {

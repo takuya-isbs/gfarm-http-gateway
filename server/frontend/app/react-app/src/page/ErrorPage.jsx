@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { ROUTE_STORAGE, API_URL } from "@utils/config";
+import { logoutAndRedirect } from "@utils/apiFetch";
 import { useUserInfo } from "@context/UserInfoContext";
 import PropTypes from "prop-types";
 
@@ -32,7 +33,19 @@ function ErrorPage({ error, errorcode = 0 }) {
                 </div>
             )}
             <p>
-                <a href={`${API_URL}/logout`}>{errorcode === 401 ? "Return to Login" : "Logout"}</a>
+                <a
+                    href={errorcode === 401 ? `${API_URL}/login` : `${API_URL}/logout`}
+                    onClick={
+                        errorcode === 401
+                            ? undefined
+                            : (e) => {
+                                  e.preventDefault();
+                                  logoutAndRedirect();
+                              }
+                    }
+                >
+                    {errorcode === 401 ? "Return to Login" : "Logout"}
+                </a>
             </p>
         </div>
     );

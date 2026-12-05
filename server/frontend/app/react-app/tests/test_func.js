@@ -623,6 +623,7 @@ export function createRouteHandler({
                 username: "user1",
                 loginname: "user1",
                 home_directory: "/documents",
+                csrf_token: "test-csrf-token",
             }),
         });
     };
@@ -960,6 +961,12 @@ export function createRouteHandler({
             await handleDirPutRoute(route, requestUrl);
         } else if (pathname === "/user_info" && method === "GET") {
             await handleUserInfoRoute(route);
+        } else if (pathname === "/logout" && method === "POST") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ status: "ok" }),
+            });
         } else if (pathname.startsWith("/attr/") && method === "GET") {
             await handleAttrRoute(route, requestUrl);
         } else if (pathname.startsWith("/symlink/") && method === "GET") {

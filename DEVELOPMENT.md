@@ -326,7 +326,7 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-023`: `test_oidc_per_provider_token_settings`
 - `API-CONF-024`: `test_empty_gfarm_config_file_raises_config_error`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-023)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-026)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -353,6 +353,9 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-021`: `test_oidc_username_selection_disabled_and_allowed_list`
 - `API-AUTH-022`: `test_user_info_distinguishes_auth_and_connection_error`
 - `API-AUTH-023`: `test_per_provider_token_settings_in_verify_and_user_claim`
+- `API-AUTH-024`: `test_csrf_required_for_session_state_changing_requests`
+- `API-AUTH-025`: `test_csrf_skipped_for_authorization_header_requests`
+- `API-AUTH-026`: `test_csrf_enforced_on_login_passwd_and_logout_endpoints`
 
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 

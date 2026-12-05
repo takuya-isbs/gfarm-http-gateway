@@ -1,5 +1,5 @@
 import { API_URL } from "@utils/config";
-import { apiFetch } from "@utils/apiFetch";
+import { apiFetch, setCsrfToken } from "@utils/apiFetch";
 import get_error_message from "@utils/error";
 
 export async function get_username() {
@@ -49,6 +49,9 @@ export async function get_login_status() {
             throw new Error(message);
         }
         const data = await response.json();
+        if (data?.csrf_token) {
+            setCsrfToken(data.csrf_token);
+        }
         return data;
     } catch (err) {
         console.error("Error fetching /user_info:", err);

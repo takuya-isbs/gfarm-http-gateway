@@ -29,7 +29,7 @@ async function oauthInfoShow(tableElem, btnElem) {
 
 // not needed in newer browsers
 // (SEE ALSO: gfarm_http_gateway.py:CHECK_CSRF)
-const use_csrf_token = false;
+const use_csrf_token = true;
 
 async function my_fetch(url, options = {}) {
   if (!use_csrf_token) {

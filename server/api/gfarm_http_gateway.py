@@ -1054,6 +1054,14 @@ def gen_csrf(request: Request) -> Any:
     return csrf_token
 
 
+def ensure_csrf(request: Request) -> str:
+    """Return the existing session CSRF token or generate one if absent."""
+    token = get_csrf(request)
+    if isinstance(token, str) and token:
+        return token
+    return str(gen_csrf(request))
+
+
 async def oidc_auth_common(request: Any) -> Any:
     try:
         provider_id = request.session.get(
@@ -1097,26 +1105,36 @@ async def login_check(request: Request,
 
 # not needed in newer browsers
 # (SEE ALSO: gfarm.js:use_csrf_token)
-CHECK_CSRF = False
+CHECK_CSRF = True
 
 
-def check_csrf(request: Any, csrf_token: Any=None, x_csrf_token: Any=None) -> None:
+def check_csrf(request: Any, csrf_token: Any = None, x_csrf_token: Any = None) -> None:
+    """Validate CSRF tokens for session-cookie requests (defense in depth).
+
+    SameSite=Lax already blocks cross-site state-changing requests, but we keep
+    explicit token checks to defend against same-site subdomain attacks,
+    top-level GET navigation (e.g. /logout), and future cookie-policy changes.
+    """
     if not CHECK_CSRF:
         return
 
-    if csrf_token:
-        logger.debug("csrf_check: using request param")
-    else:
-        # csrf_token = request.headers.get('X-CSRF-Token')
-        csrf_token = x_csrf_token
-        logger.debug("csrf_check: using X-CSRF-Token header")
+    # CLI / token-authenticated requests using Authorization header are exempt.
+    if request.headers.get("authorization"):
+        return
+
+    token = csrf_token if csrf_token else x_csrf_token
+    if not token:
+        token = request.headers.get("x-csrf-token")
     expected = get_csrf(request)
-    if expected is not None:
-        if expected != csrf_token:
-            msg1 = f"CSRF token mismatch: {expected} != {csrf_token}"
-            logger.error(msg1)
-            msg2 = "CSRF token mismatch"
-            raise HTTPException(status_code=401, detail=msg2)
+    if (
+        not isinstance(expected, str)
+        or not expected
+        or not isinstance(token, str)
+        or not token
+        or not secrets.compare_digest(expected, token)
+    ):
+        logger.error("CSRF token mismatch")
+        raise HTTPException(status_code=403, detail="CSRF token mismatch")
 
 
 def get_user_passwd(request: Any) -> Any:

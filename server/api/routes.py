@@ -119,7 +119,8 @@ async def user_info(request: Request,
                 name, _, home_directory, _ = await gf.gfuser_info(env, username)
                 return JSONResponse(content={"username": name,
                                              "loginname": user,
-                                             "home_directory": home_directory})
+                                             "home_directory": home_directory,
+                                             "csrf_token": gw.ensure_csrf(request)})
             else:
                 raise RuntimeError("user not found")
         except gf.AuthenticationError as e:
@@ -141,9 +142,16 @@ async def user_info(request: Request,
             home_directory = "/"
         return JSONResponse(content={"username": name,
                                      "loginname": user,
-                                     "home_directory": home_directory})
+                                     "home_directory": home_directory,
+                                     "csrf_token": gw.ensure_csrf(request)})
 
     raise HTTPException(status_code=401, detail="Failed to get user info")
+
+
+@router.get("/csrf_token")
+async def csrf_token(request: Request) -> JSONResponse:
+    """Return the current session CSRF token (generating one if needed)."""
+    return JSONResponse(content={"csrf_token": gw.ensure_csrf(request)})
 
 
 @router.get("/login")
@@ -223,17 +231,34 @@ async def auth(request: Request,
     return await gw.oidc_auth_common(request)
 
 
-@router.get("/logout")
-async def logout(request: Request,
-                 state: str | None = Query(None, description="CSRF token")) -> Any:
-    gw.check_csrf(request, state)
+def _clear_logout_session(request: Request) -> None:
     gw.delete_token(request)
     gw.delete_user_passwd(request)
     request.session.pop(gw.GFARM_USERNAME_SESSION_KEY, None)
     request.session.pop(gw.OIDC_PROVIDER_SESSION_KEY, None)
     request.session.pop("error", None)
+    request.session.pop("csrf", None)
+
+
+@router.get("/logout")
+async def logout(request: Request,
+                 state: str | None = Query(None, description="CSRF token")) -> Any:
+    if (
+        gw.get_user_passwd(request) is not None
+        or request.session.get("token") is not None
+    ):
+        gw.check_csrf(request, state)
+    _clear_logout_session(request)
     url = request.url_for("login_page")
     return RedirectResponse(url=url)
+
+
+@router.post("/logout")
+async def logout_post(request: Request,
+                      x_csrf_token: str | None = Header(default=None)) -> Any:
+    gw.check_csrf(request, x_csrf_token=x_csrf_token)
+    _clear_logout_session(request)
+    return JSONResponse(content={"status": "ok"})
 
 
 class AccessToken(BaseModel):
@@ -530,7 +555,9 @@ async def symlink_create(
         symlink_data: FileOperation,
         request: Request,
         symlink: bool = True,
-        authorization: str | None = Header(default=None)) -> Any:
+        authorization: str | None = Header(default=None),
+        x_csrf_token: str | None = Header(default=None)) -> Any:
+    gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfln"
     apiname = "/symlink"
     gfarm_path = symlink_data.source
@@ -754,7 +781,9 @@ class ZipStreamWriter:
 @router.post("/zip")
 async def zip_export(request: Request,
                      paths: list[str] = Form(...),
-                     authorization: str | None = Header(default=None)) -> Any:
+                     authorization: str | None = Header(default=None),
+                     x_csrf_token: str | None = Header(default=None)) -> Any:
+    gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfexport"
     apiname = "/zip"
     env = await gw.set_env(request, authorization)
@@ -1089,7 +1118,9 @@ async def file_remove(gfarm_path: str,
 @router.put("/copy")
 async def file_copy(copy_data: FileOperation,
                     request: Request,
-                    authorization: str | None = Header(default=None)) -> Any:
+                    authorization: str | None = Header(default=None),
+                    x_csrf_token: str | None = Header(default=None)) -> Any:
+    gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfexport"
     apiname = "/copy"
     gfarm_path = copy_data.source
@@ -1545,7 +1576,9 @@ class Tar(BaseModel):
 async def archive_files(
         request: Request,
         tar_data: Tar,
-        authorization: str | None = Header(default=None)) -> Any:
+        authorization: str | None = Header(default=None),
+        x_csrf_token: str | None = Header(default=None)) -> Any:
+    gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfptar"
     apiname = "/gfptar"
     env = await gw.set_env(request, authorization)
