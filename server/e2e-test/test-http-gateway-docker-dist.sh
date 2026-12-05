@@ -141,6 +141,7 @@ host_react_app_copy=
 
 results=()
 failed_count=0
+client_auth_modified=false
 
 docker_dist_exec() {
     local -a docker_options=(--user "${docker_dist_user}")
@@ -211,6 +212,9 @@ cleanup() {
     fi
     if [[ -n "${host_react_app_copy_root}" ]]; then
         rm -rf "${host_react_app_copy_root}"
+    fi
+    if [[ "${client_auth_modified}" == true ]]; then
+        warn_client_auth_side_effects "client auth state was modified"
     fi
 }
 trap cleanup EXIT
@@ -367,8 +371,22 @@ prepare_jwt_passphrase() {
             --output=/tmp/gfarm-http-gateway-jwt-playwright-results
 }
 
+warn_client_auth_side_effects() {
+    local phase=$1
+    printf '\n[NOTICE] !!!!! %s (%s): %s - E2E tests update ~/.gfarm2rc (edconf.sh oauth2), map SASL user via gfuser -A, and restart jwt-agent; these settings remain active after the run. !!!!!\n' \
+        "${docker_dist_client}" "${docker_dist_user}" "${phase}" >&2
+}
+
+mark_client_auth_modified() {
+    if [[ "${client_auth_modified}" != true ]]; then
+        warn_client_auth_side_effects "modifying client auth state"
+        client_auth_modified=true
+    fi
+}
+
 # Gives the test user's credential to jwt-agent in the client container.
 prepare_cli_credential() {
+    mark_client_auth_modified
     echo "[PREP] ${docker_dist_client} container: stop jwt-agent..."
     # Ignore the exit status: no running jwt-agent must not fail the run.
     # (Not verified against every agent state.)
@@ -397,6 +415,7 @@ prepare_cli_credential_if_needed() {
 }
 
 prepare_gfarm_oauth() {
+    mark_client_auth_modified
     echo "[PREP] ${docker_dist_client} container: map ${docker_dist_user} to" \
         "SASL user ${test_username} and enable XOAUTH2..."
     docker_dist_exec --workdir "${docker_dist_workdir}" \

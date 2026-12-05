@@ -6,7 +6,21 @@ runner="${script_dir}/test-http-gateway-docker-dist.sh"
 log_file=test-e2e-matrix.log
 current_label=
 current_started=0
+matrix_started=false
 
+warn_client_auth_side_effects() {
+    local phase=$1
+    local client=${DOCKER_DIST_CLIENT:-gfarm-c1}
+    local user=${DOCKER_DIST_USER:-${USER}}
+    printf '\n[NOTICE] !!!!! %s (%s): %s - E2E tests update ~/.gfarm2rc (edconf.sh oauth2), map SASL user via gfuser -A, and restart jwt-agent; these settings remain active after the run. !!!!!\n' \
+        "${client}" "${user}" "${phase}" >&2
+}
+
+trap '
+    if [[ "${matrix_started}" == true ]]; then
+        warn_client_auth_side_effects "client auth state was modified"
+    fi
+' EXIT
 trap '
     if [[ -n "${current_label}" ]]; then
         elapsed_seconds=$((SECONDS - current_started))
@@ -29,6 +43,8 @@ if [[ -e "${log_file}" ]]; then
 fi
 : >"${log_file}"
 printf 'Detailed test output: %s\n' "${log_file}" >&2
+matrix_started=true
+warn_client_auth_side_effects "modifying client auth state"
 
 variants=(
     "http-gw-https (Web UI)|https://http-gw-https|true|webui-only"
