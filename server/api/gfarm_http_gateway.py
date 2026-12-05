@@ -6,7 +6,9 @@ import inspect
 import json
 import logging
 import os
+import re
 import secrets
+import shutil
 import stat
 import sys
 import tempfile
@@ -109,9 +111,63 @@ ASYNC_GFEXPORT = app_config.async_gfexport
 SESSION_MAX_AGE = app_config.session.max_age
 RECURSIVE_MAX_DEPTH = app_config.recursive_max_depth
 
+
+TMPDIR_SUBDIRS = ("tokens", "tartmp")
+
+
+def has_tmp_or_temp_path_component(path: str) -> bool:
+    """Return True if path contains 'tmp' or 'temp' as a delimited token."""
+    return bool(
+        re.search(
+            r"(?:^|[^a-zA-Z0-9])(?:tmp|temp)(?:[^a-zA-Z0-9]|$)",
+            path,
+            re.IGNORECASE,
+        )
+    )
+
+
+def prepare_tmpdir(tmpdir: str) -> None:
+    """Validate tmpdir path/ownership/mode (0700) and clean up app subdirs."""
+    if not has_tmp_or_temp_path_component(tmpdir):
+        raise RuntimeError(
+            f"GFARM_HTTP_TMPDIR path must contain a delimited 'tmp' or 'temp' "
+            f"component: {tmpdir}"
+        )
+
+    try:
+        st = os.lstat(tmpdir)
+    except FileNotFoundError:
+        os.makedirs(tmpdir, mode=0o700, exist_ok=True)
+        os.chmod(tmpdir, 0o700)
+        return
+
+    if not stat.S_ISDIR(st.st_mode):
+        raise RuntimeError(f"GFARM_HTTP_TMPDIR must be a directory: {tmpdir}")
+    if st.st_uid != os.geteuid():
+        raise RuntimeError(
+            f"GFARM_HTTP_TMPDIR must be owned by the running user "
+            f"(uid {os.geteuid()}): {tmpdir}"
+        )
+    if stat.S_IMODE(st.st_mode) != 0o700:
+        mode = oct(stat.S_IMODE(st.st_mode))
+        raise RuntimeError(
+            f"GFARM_HTTP_TMPDIR must have mode 0700 (got {mode}): {tmpdir}"
+        )
+
+    for subdir in TMPDIR_SUBDIRS:
+        sub_path = os.path.join(tmpdir, subdir)
+        if os.path.islink(sub_path):
+            os.unlink(sub_path)
+        elif os.path.isdir(sub_path):
+            shutil.rmtree(sub_path)
+        elif os.path.exists(sub_path):
+            os.unlink(sub_path)
+
+
 TMPDIR = app_config.tmpdir
-TMPDIR_TOKENS = os.path.join(TMPDIR, "tokens")
-TMPDIR_TARTMP = os.path.join(TMPDIR, "tartmp")
+prepare_tmpdir(TMPDIR)
+TMPDIR_TOKENS = os.path.join(TMPDIR, TMPDIR_SUBDIRS[0])
+TMPDIR_TARTMP = os.path.join(TMPDIR, TMPDIR_SUBDIRS[1])
 
 # always use Redis as Token Store
 TOKEN_STORE = "database"  # "session" | "database"

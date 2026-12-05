@@ -357,6 +357,15 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-025`: `test_csrf_skipped_for_authorization_header_requests`
 - `API-AUTH-026`: `test_csrf_enforced_on_login_passwd_and_logout_endpoints`
 
+#### `API-TMPDIR-*` (API-TMPDIR-001..API-TMPDIR-006)
+
+- `API-TMPDIR-001`: `test_prepare_tmpdir_creates_with_0700`
+- `API-TMPDIR-002`: `test_prepare_tmpdir_cleans_existing_valid_dir`
+- `API-TMPDIR-003`: `test_prepare_tmpdir_rejects_non_0700_permissions`
+- `API-TMPDIR-004`: `test_prepare_tmpdir_rejects_different_owner`
+- `API-TMPDIR-005`: `test_prepare_tmpdir_requires_tmp_or_temp_token`
+- `API-TMPDIR-006`: `test_tmpdir_subdirs_match_configured_paths`
+
 #### `API-LIST-*` (API-LIST-001..API-LIST-008)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`

@@ -3,6 +3,7 @@ import base64
 import io
 import json
 import os
+import tempfile
 import time
 import zipfile
 from types import SimpleNamespace
@@ -2511,3 +2512,89 @@ def test_csrf_enforced_on_login_passwd_and_logout_endpoints() -> None:
     with pytest.raises(HTTPException) as exc_logout:
         gfarm_http_gateway.check_csrf(req, x_csrf_token=None)
     assert exc_logout.value.status_code == 403
+
+
+# ID: API-TMPDIR-001
+def test_prepare_tmpdir_creates_with_0700() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        target = os.path.join(base, "new_tmpdir")
+        gfarm_http_gateway.prepare_tmpdir(target)
+        assert os.path.isdir(target)
+        assert (os.stat(target).st_mode & 0o777) == 0o700
+
+
+# ID: API-TMPDIR-002
+def test_prepare_tmpdir_cleans_existing_valid_dir() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        target = os.path.join(base, "valid_tmpdir")
+        os.mkdir(target, mode=0o700)
+        keep_file = os.path.join(target, "keep.txt")
+        with open(keep_file, "w", encoding="utf-8") as f:
+            f.write("unrelated")
+        keep_dir = os.path.join(target, "keep_dir")
+        os.mkdir(keep_dir, mode=0o700)
+        keep_nested = os.path.join(keep_dir, "nested")
+        with open(keep_nested, "w", encoding="utf-8") as f:
+            f.write("unrelated")
+        for sub in gfarm_http_gateway.TMPDIR_SUBDIRS:
+            sub_dir = os.path.join(target, sub)
+            os.mkdir(sub_dir, mode=0o700)
+            with open(os.path.join(sub_dir, "stale"), "w", encoding="utf-8") as f:
+                f.write("secret")
+
+        gfarm_http_gateway.prepare_tmpdir(target)
+        assert os.path.isdir(target)
+        assert os.path.isfile(keep_file)
+        assert os.path.isfile(keep_nested)
+        for sub in gfarm_http_gateway.TMPDIR_SUBDIRS:
+            assert not os.path.exists(os.path.join(target, sub))
+
+
+# ID: API-TMPDIR-003
+def test_prepare_tmpdir_rejects_non_0700_permissions() -> None:
+    with tempfile.TemporaryDirectory() as base:
+        target = os.path.join(base, "loose_tmpdir")
+        os.mkdir(target, mode=0o755)
+        os.chmod(target, 0o755)
+        with pytest.raises(RuntimeError, match="0700"):
+            gfarm_http_gateway.prepare_tmpdir(target)
+
+
+# ID: API-TMPDIR-004
+def test_prepare_tmpdir_rejects_different_owner(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with tempfile.TemporaryDirectory() as base:
+        target = os.path.join(base, "other_owner_tmpdir")
+        os.mkdir(target, mode=0o700)
+        real_stat = os.stat(target)
+        fake_stat = Mock(
+            st_mode=real_stat.st_mode,
+            st_uid=real_stat.st_uid + 1,
+        )
+        with monkeypatch.context() as mp:
+            mp.setattr(os, "lstat", lambda _p: fake_stat)
+            with pytest.raises(RuntimeError, match="owner"):
+                gfarm_http_gateway.prepare_tmpdir(target)
+
+
+# ID: API-TMPDIR-005
+def test_prepare_tmpdir_requires_tmp_or_temp_token() -> None:
+    for bad_path in ("/var/lib/dir-tempura", "/var/lib/workdir"):
+        with pytest.raises(RuntimeError, match="tmp.*temp"):
+            gfarm_http_gateway.prepare_tmpdir(bad_path)
+
+    with tempfile.TemporaryDirectory() as base:
+        for good_name in ("gfarm-http-gateway-tmp", "gfarm-http-gateway-TEMP"):
+            target = os.path.join(base, good_name)
+            gfarm_http_gateway.prepare_tmpdir(target)
+            assert os.path.isdir(target)
+
+
+# ID: API-TMPDIR-006
+def test_tmpdir_subdirs_match_configured_paths() -> None:
+    configured_names = {
+        os.path.basename(gfarm_http_gateway.TMPDIR_TOKENS),
+        os.path.basename(gfarm_http_gateway.TMPDIR_TARTMP),
+    }
+    assert set(gfarm_http_gateway.TMPDIR_SUBDIRS) == configured_names

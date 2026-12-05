@@ -34,6 +34,10 @@
   `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
   mismatch) for session-cookie requests while exempting `Authorization` header
   requests
+* validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
+  (require a delimited `tmp`/`temp` path token, ownership by the running
+  user, and mode `0700`; create with `0700` if missing; and clean up
+  `tokens`/`tartmp` subdirectories in Python instead of `gfarm-http-gateway.sh`)
 
 ## Bug fix
 

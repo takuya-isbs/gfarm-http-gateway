@@ -556,9 +556,14 @@ See **Configuration variables** above.
 > This script:  
 > - Loads common paths from `gfarm-http-gateway-common.sh` (virtual environment, Uvicorn binary, app entrypoint).
 > - Checks if gf* commands exist.
-> - Cleans up temporary files in `$GFARM_HTTP_TMPDIR` before starting.
 > - Changes to the project root directory.
 > - Runs Uvicorn with `--proxy-headers` and forwards any extra arguments.
+
+> **Security requirements for `tmpdir` (`GFARM_HTTP_TMPDIR`):**
+> - The path must contain `tmp` or `temp` (case-insensitive) as a delimited component/token (e.g. `gfarm-http-gateway-tmp`, `/var/tmp/gw`; substrings like `dir-tempura` are rejected).
+> - The directory must be owned by the user running the server (including when running tests) and have mode `0700`.
+> - If it does not exist, the server creates it with mode `0700`; if it exists with a different owner or permissions other than `0700`, startup fails.
+> - Do not point `tmpdir` / `GFARM_HTTP_TMPDIR` to a shared directory (such as `/tmp`) or a directory owned by another user; only the application subdirectories (`tokens` and `tartmp`) are cleaned up by the Python server at startup.
 
 #### Accessible from any host (0.0.0.0)
 
