@@ -94,7 +94,7 @@ test.afterEach(() => {
 });
 
 // ID: WEB-LIST-001
-test("Should display the file list when accessing an existing path", async ({ page }) => {
+test("Displays the file list when accessing an existing path", async ({ page }) => {
     const targetPath = "/";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
     const mobile = isMobileViewport(page);
@@ -140,7 +140,7 @@ test("Should display the file list when accessing an existing path", async ({ pa
 });
 
 // ID: WEB-LIST-002
-test("Should display files in icon view", async ({ page }) => {
+test("Displays files in icon view", async ({ page }) => {
     const targetPath = "/";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
     const mobile = isMobileViewport(page);
@@ -159,7 +159,7 @@ test("Should display files in icon view", async ({ page }) => {
 });
 
 // ID: WEB-LIST-003
-test("Should show an error message when accessing a nonexistent path", async ({ page }) => {
+test("Shows an error message when accessing a nonexistent path", async ({ page }) => {
     const nonexistentPath = "/nonexistent-directory-12345";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${nonexistentPath}`);
 
@@ -173,7 +173,7 @@ test("Should show an error message when accessing a nonexistent path", async ({ 
 });
 
 // ID: WEB-LIST-004
-test("Should display a long file list correctly", async ({ page }) => {
+test("Displays a long file list correctly", async ({ page }) => {
     const numberOfFiles = 1000;
 
     await mockCustomDirList(page, (requestedPath) =>
@@ -216,7 +216,7 @@ test("Should display a long file list correctly", async ({ page }) => {
 });
 
 // ID: WEB-LIST-005
-test("Should scroll to a deeply virtualized row", async ({ page }) => {
+test("Scrolls to a deeply virtualized row", async ({ page }) => {
     test.setTimeout(35_000);
 
     const numberOfFiles = 300;
@@ -250,7 +250,7 @@ test("Should scroll to a deeply virtualized row", async ({ page }) => {
 });
 
 // ID: WEB-LIST-006
-test("Should rename an off-screen virtualized row and refresh the list", async ({ page }) => {
+test("Renames an off-screen virtualized row and refresh the list", async ({ page }) => {
     test.setTimeout(25_000);
 
     const numberOfFiles = 40;
@@ -324,8 +324,8 @@ test("Should rename an off-screen virtualized row and refresh the list", async (
     await expect(renamedRow).toBeVisible();
 });
 
-// ID: WEB-LIST-007
-test("Should sort files by name (ascending and descending)", async ({ page }) => {
+// ID: WEB-SORT-001
+test("Sorts files by name (ascending and descending)", async ({ page }) => {
     const targetPath = "/";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
 
@@ -355,8 +355,8 @@ test("Should sort files by name (ascending and descending)", async ({ page }) =>
     }
 });
 
-// ID: WEB-LIST-008
-test("Should sort files by size (ascending and descending)", async ({ page }) => {
+// ID: WEB-SORT-002
+test("Sorts files by size (ascending and descending)", async ({ page }) => {
     const targetPath = "/";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
 
@@ -387,8 +387,8 @@ test("Should sort files by size (ascending and descending)", async ({ page }) =>
     }
 });
 
-// ID: WEB-LIST-009
-test("Should sort files by updated date (ascending and descending)", async ({ page }) => {
+// ID: WEB-SORT-003
+test("Sorts files by updated date (ascending and descending)", async ({ page }) => {
     const targetPath = "/";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
 
@@ -419,8 +419,8 @@ test("Should sort files by updated date (ascending and descending)", async ({ pa
     }
 });
 
-// ID: WEB-LIST-010
-test("Should filter files by extension (.txt)", async ({ page }) => {
+// ID: WEB-SORT-004
+test("Filters files by extension (.txt)", async ({ page }) => {
     const targetPath = "/documents";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
 
@@ -471,8 +471,8 @@ test("Should filter files by extension (.txt)", async ({ page }) => {
     }
 });
 
-// ID: WEB-LIST-011
-test("Should filter folders alone and together with a file extension", async ({ page }) => {
+// ID: WEB-SORT-005
+test("Filters folders alone and together with a file extension", async ({ page }) => {
     const targetPath = "/documents";
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${targetPath}`);
 
@@ -510,8 +510,8 @@ test("Should filter folders alone and together with a file extension", async ({ 
     }
 });
 
-// ID: WEB-LIST-012
-test("Should leave a visible gap between file type checkboxes and labels", async ({ page }) => {
+// ID: WEB-SORT-006
+test("Leaves a visible gap between file type checkboxes and labels", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
 
     await page.locator('[data-testid="file-filter-dropdown"]').click();
@@ -558,8 +558,8 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
         ],
     };
 
-    // ID: WEB-LIST-013
-    test("Should filter files by modified date using all available options", async ({ page }) => {
+    // ID: WEB-SORT-007
+    test("Filters files by modified date using all available options", async ({ page }) => {
         await freezeTime(page, "2025-06-15T12:00:00Z");
         await mockCustomDirList(page, (requestedPath) =>
             datedItems.map((item) => ({
@@ -623,8 +623,8 @@ test.describe("Modified date filtering with fixed UTC timezone", () => {
     });
 });
 
-// ID: WEB-LIST-014
-test("Should display the current directory path in breadcrumb navigation", async ({ page }) => {
+// ID: WEB-NAV-001
+test("Displays the current directory path in breadcrumb navigation", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
 
     const rootbutton = page.locator("ol.breadcrumb button.btn.p-0").first();
@@ -667,8 +667,8 @@ test("Should display the current directory path in breadcrumb navigation", async
     await isVisible(page, "report.docx");
 });
 
-// ID: WEB-LIST-015
-test("Should open a file in a new tab when double-clicked", async ({ page, context }) => {
+// ID: WEB-NAV-002
+test("Opens a file in a new tab when double-clicked", async ({ page, context }) => {
     const currentDirectory = "/documents";
     const testFileName = "report.docx";
     const testFilePath = `${currentDirectory}/${testFileName}`;
@@ -689,8 +689,8 @@ test("Should open a file in a new tab when double-clicked", async ({ page, conte
     await newPage.close();
 });
 
-// ID: WEB-LIST-016
-test("Should navigate into a directory when double-clicked", async ({ page }) => {
+// ID: WEB-NAV-003
+test("Navigates into a directory when double-clicked", async ({ page }) => {
     const currentDirectory = "/documents";
     const testDirectoryName = "presentations";
     const expectedNewPath = `${currentDirectory}/${testDirectoryName}`;
@@ -715,11 +715,8 @@ test("Should navigate into a directory when double-clicked", async ({ page }) =>
     ).toBeVisible();
 });
 
-// ID: WEB-LIST-017
-test("Should resolve symbolic links to files, directories, and report broken links", async ({
-    page,
-    context,
-}) => {
+// ID: WEB-NAV-004
+test("Opens target file when double-clicking a file symbolic link", async ({ page, context }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
 
     const fileLinkRow = getRowLocator(page, "link_to_file");
@@ -733,21 +730,33 @@ test("Should resolve symbolic links to files, directories, and report broken lin
         "This is the content of /documents/report.docx."
     );
     await newPage.close();
+});
+
+// ID: WEB-NAV-005
+test("Navigates to target directory when double-clicking a directory symbolic link", async ({
+    page,
+}) => {
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
 
     const dirLinkRow = getRowLocator(page, "link_to_dir");
+    await expect(dirLinkRow).toBeVisible();
     await dirLinkRow.dblclick();
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
     await isVisible(page, "report.docx");
+});
 
+// ID: WEB-NAV-006
+test("Shows 404 notification when double-clicking a broken symbolic link", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
+
     await getRowLocator(page, "broken_link").dblclick();
     const errorNotification = page.locator('[data-testid^="notification-"]');
     await expect(errorNotification).toBeVisible();
     await expect(errorNotification).toContainText("404");
 });
 
-// ID: WEB-LIST-018
-test("Should navigate back and forward between directories and render list contents", async ({
+// ID: WEB-NAV-007
+test("Navigates back and forward between directories and render list contents", async ({
     page,
 }) => {
     const firstPath = "/documents";
@@ -770,8 +779,8 @@ test("Should navigate back and forward between directories and render list conte
     await isVisible(page, "q1_review.pptx");
 });
 
-// ID: WEB-LIST-019
-test("Should select all items via header checkbox and keyboard shortcuts", async ({ page }) => {
+// ID: WEB-LIST-007
+test("Selects all items via header checkbox and keyboard shortcuts", async ({ page }) => {
     const targetPath = "/documents";
     const expectedChildren = findChildrenByPath(mockState.fileStructure, targetPath);
 
@@ -813,8 +822,8 @@ test("Should select all items via header checkbox and keyboard shortcuts", async
     await page.getByTestId("delete-modal").getByTestId("modal-button-cancel").click();
 });
 
-// ID: WEB-LIST-020
-test("Should automatically redirect to the home directory when accessing the root URL", async ({
+// ID: WEB-NAV-008
+test("Automaticallies redirect to the home directory when accessing the root URL", async ({
     page,
 }) => {
     const targetPath = "/documents";
@@ -825,8 +834,8 @@ test("Should automatically redirect to the home directory when accessing the roo
     await expect(page.locator("ol.breadcrumb li button", { hasText: "documents" })).toBeVisible();
 });
 
-// ID: WEB-LIST-024
-test("Should navigate into the sole directory when a directory has only one subdirectory", async ({
+// ID: WEB-NAV-009
+test("Navigates into the sole directory when a directory has only one subdirectory", async ({
     page,
 }) => {
     const parentPath = "/solo";

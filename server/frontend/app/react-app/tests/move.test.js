@@ -24,8 +24,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-FILE-012
-test("Should move a single file from the context menu", async ({ page }) => {
+// ID: WEB-MOVE-001
+test("Moves a single file from the context menu", async ({ page }) => {
     const currentDirectory = "/documents";
     const destinationDirectory = "/images";
     const testFileName = "meeting_notes.txt";
@@ -60,8 +60,8 @@ test("Should move a single file from the context menu", async ({ page }) => {
     await isVisible(page, testFileName, true);
 });
 
-// ID: WEB-FILE-013
-test("Should move multiple files from the actions menu", async ({ page }) => {
+// ID: WEB-MOVE-002
+test("Moves multiple files from the actions menu", async ({ page }) => {
     const currentDirectory = "/documents";
     const destinationDirectory = "/images";
     const filesToMove = ["report.docx", "meeting_notes.txt"];
@@ -107,8 +107,8 @@ test("Should move multiple files from the actions menu", async ({ page }) => {
     expect(movedSources).toEqual(new Set(filesToMove.map((f) => `${currentDirectory}/${f}`)));
 });
 
-// ID: WEB-FILE-014
-test("Should show name conflict prompt when destination has duplicate files", async ({ page }) => {
+// ID: WEB-MOVE-003
+test("Shows name conflict prompt when destination has duplicate files", async ({ page }) => {
     const currentDirectory = "/documents";
     const destinationDirectory = "/documents/documents";
     const filesToMove = ["report.docx", "meeting_notes.txt"];
@@ -161,8 +161,8 @@ test("Should show name conflict prompt when destination has duplicate files", as
     await isVisible(page, filesToMove[1], true);
 });
 
-// ID: WEB-FILE-015
-test("Should display an error notification when move operation fails", async ({ page }) => {
+// ID: WEB-MOVE-004
+test("Displays an error notification when move operation fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const destinationDirectory = "/images";
     const testFileName = "meeting_notes.txt";
@@ -200,8 +200,8 @@ test("Should display an error notification when move operation fails", async ({ 
     await expect(errorNotification).toContainText("Permission denied");
 });
 
-// ID: WEB-FILE-016
-test("Should warn and skip API request when moving to the same directory", async ({ page }) => {
+// ID: WEB-MOVE-005
+test("Warns and skip API request when moving to the same directory", async ({ page }) => {
     const calls = await mockMoveRoute(page);
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);

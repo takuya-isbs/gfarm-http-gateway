@@ -8,7 +8,7 @@ from api_route_coverage import (
 )
 
 
-# ID: API-INFRA-006
+# ID: API-COV-001
 def test_find_openapi_operation_matches_method_and_path() -> None:
     paths: dict[str, dict[str, Any]] = {
         "/conf/me": {"get": {}},
@@ -21,7 +21,7 @@ def test_find_openapi_operation_matches_method_and_path() -> None:
         "PUT", "/dir/{gfarm_path}")
 
 
-# ID: API-INFRA-007
+# ID: API-COV-002
 def test_find_openapi_operation_rejects_unknown_method_or_path() -> None:
     paths: dict[str, dict[str, Any]] = {"/conf/me": {"get": {}}}
 
@@ -29,7 +29,7 @@ def test_find_openapi_operation_rejects_unknown_method_or_path() -> None:
     assert find_openapi_operation("GET", "/unknown", paths) is None
 
 
-# ID: API-INFRA-008
+# ID: API-COV-003
 def test_analyze_coverage_counts_operations_parameters_and_values_per_client() -> None:
     openapi = {
         "paths": {
@@ -72,7 +72,7 @@ def test_analyze_coverage_counts_operations_parameters_and_values_per_client() -
     assert report["combined"]["values"] == {"covered": 4, "total": 6}
 
 
-# ID: API-INFRA-009
+# ID: API-COV-004
 def test_coverage_below_baseline_detects_new_operation_and_flag() -> None:
     openapi: dict[str, Any] = {
         "paths": {
@@ -108,7 +108,7 @@ def test_coverage_below_baseline_detects_new_operation_and_flag() -> None:
     assert coverage_below_baseline(report, baseline)
 
 
-# ID: API-INFRA-010
+# ID: API-COV-005
 def test_analyze_coverage_counts_enum_path_parameter_values() -> None:
     openapi = {
         "paths": {

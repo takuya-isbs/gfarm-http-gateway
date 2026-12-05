@@ -49,7 +49,7 @@ test.afterEach(() => {
 });
 
 // ID: WEB-PERM-001
-test("Should update file permissions using the octal input", async ({ page }) => {
+test("Updates file permissions using the octal input", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetFile = "report.docx";
     const filepath = `${currentDirectory}/${targetFile}`;
@@ -70,7 +70,7 @@ test("Should update file permissions using the octal input", async ({ page }) =>
 });
 
 // ID: WEB-PERM-002
-test("Should apply the sticky bit when updating a directory's permissions", async ({ page }) => {
+test("Applies the sticky bit when updating a directory's permissions", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetDir = "documents";
     const filepath = `${currentDirectory}/${targetDir}`;
@@ -91,7 +91,7 @@ test("Should apply the sticky bit when updating a directory's permissions", asyn
 });
 
 // ID: WEB-PERM-003
-test("Should sync checkboxes with octal input and hide sticky bit for files", async ({ page }) => {
+test("Syncs checkboxes with octal input and hide sticky bit for files", async ({ page }) => {
     const currentDirectory = "/documents";
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
@@ -111,7 +111,7 @@ test("Should sync checkboxes with octal input and hide sticky bit for files", as
 });
 
 // ID: WEB-PERM-004
-test("Should display an error notification when permission update fails", async ({ page }) => {
+test("Displays an error notification when permission update fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const targetDir = "documents";
     const filepath = `${currentDirectory}/${targetDir}`;
@@ -139,7 +139,7 @@ test("Should display an error notification when permission update fails", async 
 });
 
 // ID: WEB-PERM-005
-test("Should normalize leading zeros in Mode returned by GET /attr after updating permissions", async ({
+test("Normalizes leading zeros in Mode returned by GET /attr after updating permissions", async ({
     page,
 }) => {
     const currentDirectory = "/documents";

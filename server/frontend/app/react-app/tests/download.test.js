@@ -23,8 +23,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-XFER-013
-test("Should download a single file from the context menu", async ({ page, browserName }) => {
+// ID: WEB-DL-001
+test("Downloads a single file from the context menu", async ({ page, browserName }) => {
     // Playwright WebKit does not emit the download event for mocked downloads.
     test.skip(
         browserName === "webkit",
@@ -47,8 +47,8 @@ test("Should download a single file from the context menu", async ({ page, brows
     expect(fs.statSync(downloadPath).size).toBeGreaterThan(0);
 });
 
-// ID: WEB-XFER-014
-test("Should download multiple selected files as a ZIP from the actions menu", async ({
+// ID: WEB-DL-002
+test("Downloads multiple selected files as a ZIP from the actions menu", async ({
     page,
     browserName,
 }) => {
@@ -79,8 +79,8 @@ test("Should download multiple selected files as a ZIP from the actions menu", a
     }
 });
 
-// ID: WEB-XFER-015
-test("Should download a single directory as a ZIP from the context menu", async ({
+// ID: WEB-DL-003
+test("Downloads a single directory as a ZIP from the context menu", async ({
     page,
     browserName,
 }) => {
@@ -109,8 +109,8 @@ test("Should download a single directory as a ZIP from the context menu", async 
     expect(entryNames).toContain(testDirectoryName + "/");
 });
 
-// ID: WEB-XFER-016
-test("Should download multiple directories as a ZIP from the actions menu", async ({
+// ID: WEB-DL-004
+test("Downloads multiple directories as a ZIP from the actions menu", async ({
     page,
     browserName,
 }) => {
@@ -141,8 +141,8 @@ test("Should download multiple directories as a ZIP from the actions menu", asyn
     }
 });
 
-// ID: WEB-XFER-017
-test("Should download an empty file with 0 bytes", async ({ page, browserName }) => {
+// ID: WEB-DL-005
+test("Downloads an empty file with 0 bytes", async ({ page, browserName }) => {
     // Playwright WebKit does not emit the download event for mocked downloads.
     test.skip(
         browserName === "webkit",
@@ -163,8 +163,8 @@ test("Should download an empty file with 0 bytes", async ({ page, browserName })
     expect(fs.statSync(downloadPath).size).toBe(0);
 });
 
-// ID: WEB-XFER-018
-test("Should display an error when trying to download a nonexistent file", async ({ page }) => {
+// ID: WEB-DL-006
+test("Displays an error when trying to download a nonexistent file", async ({ page }) => {
     const currentDirectory = "/error_test";
     const testFileName = "deleted_file.txt";
 

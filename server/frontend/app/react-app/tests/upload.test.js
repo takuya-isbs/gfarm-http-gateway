@@ -33,8 +33,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-XFER-001
-test("Should upload a single file using the upload dialog", async ({ page }) => {
+// ID: WEB-UL-001
+test("Uploads a single file using the upload dialog", async ({ page }) => {
     const currentDirectory = "/";
     const testFileName = "dummy.txt";
     const uploadFilePath = `${DUMMYS}/${testFileName}`;
@@ -63,8 +63,8 @@ test("Should upload a single file using the upload dialog", async ({ page }) => 
     await expect(progressViewHeader).not.toBeVisible();
 });
 
-// ID: WEB-XFER-002
-test("Should upload multiple files using the upload dialog", async ({ page }) => {
+// ID: WEB-UL-002
+test("Uploads multiple files using the upload dialog", async ({ page }) => {
     const currentDirectory = "/";
     const testFileNames = ["dummy.txt", "dummy.py", "dummy.js"];
     const filePaths = testFileNames.map((f) => `${DUMMYS}/${f}`);
@@ -90,8 +90,8 @@ test("Should upload multiple files using the upload dialog", async ({ page }) =>
     );
 });
 
-// ID: WEB-XFER-003
-test("Should upload a nested directory using the folder upload dialog", async ({ page }) => {
+// ID: WEB-UL-003
+test("Uploads a nested directory using the folder upload dialog", async ({ page }) => {
     const currentDirectory = "/documents";
     const expectedFiles = [
         "/file/documents/dummy/dummy.js",
@@ -136,8 +136,8 @@ test("Should upload a nested directory using the folder upload dialog", async ({
     expect(new Set(fileCalls)).toEqual(new Set(expectedFiles));
 });
 
-// ID: WEB-XFER-004
-test("Should overwrite existing file on name conflict", async ({ page }) => {
+// ID: WEB-UL-004
+test("Overwrites existing file on name conflict", async ({ page }) => {
     const currentDirectory = "/dummy";
     const testFileName = "dummy.txt";
     const expectedPath = `/file${currentDirectory}/${testFileName}`;
@@ -170,8 +170,8 @@ test("Should overwrite existing file on name conflict", async ({ page }) => {
     expect(calls).toHaveLength(1);
 });
 
-// ID: WEB-XFER-005
-test("Should skip upload and keep existing file", async ({ page }) => {
+// ID: WEB-UL-005
+test("Skips upload and keep existing file", async ({ page }) => {
     const currentDirectory = "/dummy";
     const testFileName = "dummy.txt";
 
@@ -202,8 +202,8 @@ test("Should skip upload and keep existing file", async ({ page }) => {
     expect(calls).toHaveLength(0);
 });
 
-// ID: WEB-XFER-006
-test("Should upload file with new name to avoid conflict", async ({ page }) => {
+// ID: WEB-UL-006
+test("Uploads file with new name to avoid conflict", async ({ page }) => {
     const currentDirectory = "/dummy";
     const testFileName = "dummy.txt";
     const expectedFilename = "dummy (1).txt";
@@ -235,8 +235,8 @@ test("Should upload file with new name to avoid conflict", async ({ page }) => {
     expect(calls).toHaveLength(1);
 });
 
-// ID: WEB-XFER-007
-test("Should handle name conflict by canceling the upload", async ({ page }) => {
+// ID: WEB-UL-007
+test("Handles name conflict by canceling the upload", async ({ page }) => {
     const currentDirectory = "/dummy";
     const testFileName = "dummy.txt";
 
@@ -264,8 +264,8 @@ test("Should handle name conflict by canceling the upload", async ({ page }) => 
     expect(calls).toHaveLength(0);
 });
 
-// ID: WEB-XFER-008
-test("Should upload an empty file and complete the task", async ({ page }) => {
+// ID: WEB-UL-008
+test("Uploads an empty file and complete the task", async ({ page }) => {
     const currentDirectory = "/";
     const testFileName = "empty.txt";
 
@@ -285,8 +285,8 @@ test("Should upload an empty file and complete the task", async ({ page }) => {
     expect(calls).toHaveLength(1);
 });
 
-// ID: WEB-XFER-009
-test("Should upload a file via drag-and-drop and confirm in the modal", async ({ page }) => {
+// ID: WEB-UL-009
+test("Uploads a file via drag-and-drop and confirm in the modal", async ({ page }) => {
     const testFileName = "test-file.txt";
 
     const calls = await mockEndpoint(page, "PUT", `/file/${testFileName}`, {
@@ -351,8 +351,8 @@ test("Should upload a file via drag-and-drop and confirm in the modal", async ({
     expect(calls).toHaveLength(1);
 });
 
-// ID: WEB-XFER-010
-test("Should display an error and show task status when upload fails", async ({ page }) => {
+// ID: WEB-UL-010
+test("Displays an error and show task status when upload fails", async ({ page }) => {
     const currentDirectory = "/";
     const testFileName = "dummy.txt";
 
@@ -386,8 +386,8 @@ test("Should display an error and show task status when upload fails", async ({ 
     await expect(errorNotification).toContainText("error test");
 });
 
-// ID: WEB-XFER-011
-test("Should reject upload when target directory lacks write permission", async ({ page }) => {
+// ID: WEB-UL-011
+test("Rejects upload when target directory lacks write permission", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "dummy.txt";
 
@@ -419,8 +419,8 @@ test("Should reject upload when target directory lacks write permission", async 
     expect(putCalls).toHaveLength(0);
 });
 
-// ID: WEB-XFER-012
-test("Should cancel an ongoing upload and display cancellation status", async ({ page }) => {
+// ID: WEB-UL-012
+test("Cancels an ongoing upload and display cancellation status", async ({ page }) => {
     const currentDirectory = "/";
     const testFileName = "dummy.txt";
 

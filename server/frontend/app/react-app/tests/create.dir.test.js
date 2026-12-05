@@ -20,8 +20,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-FILE-001
-test("Should create a new directory from the New menu", async ({ page }) => {
+// ID: WEB-MKDIR-001
+test("Creates a new directory from the New menu", async ({ page }) => {
     const currentDirectory = "/";
     const testDirName = "testdir";
 
@@ -51,8 +51,8 @@ test("Should create a new directory from the New menu", async ({ page }) => {
     await isVisible(page, testDirName);
 });
 
-// ID: WEB-FILE-002
-test("Should display an error notification when directory creation fails", async ({ page }) => {
+// ID: WEB-MKDIR-002
+test("Displays an error notification when directory creation fails", async ({ page }) => {
     const currentDirectory = "/";
     const testDirName = "testdir";
 
@@ -92,8 +92,8 @@ test("Should display an error notification when directory creation fails", async
     await expect(errorNotification).toContainText("error test");
 });
 
-// ID: WEB-FILE-003
-test("Should warn and skip API request for invalid directory name", async ({ page }) => {
+// ID: WEB-MKDIR-003
+test("Warns and skip API request for invalid directory name", async ({ page }) => {
     const calls = await mockEndpoint(page, "PUT", null, {
         match: (_url, decodedPath) => decodedPath.startsWith("/dir/"),
     });

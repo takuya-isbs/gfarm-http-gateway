@@ -245,14 +245,16 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |
 | `API-ACL-*` | ACL, users, and groups endpoints (6) | `Src1` | `Run1, Run5` |
-| `API-INFRA-*` | Redis client locks/ops and OpenAPI route coverage analyzer (10) | `Src2` | `Run1, Run5` |
+| `API-REDIS-*` | Redis client locks and operations (5) | `Src2` | `Run1, Run5` |
+| `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
 | `CLI-UNIT-*` | Go client HTTP method & header redaction unit tests (4) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (28) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-FILE-*` | Create dir/symlink, delete, move, rename, copy (24) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-XFER-*` | Upload, download, and `gfptar` archive operations (27) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-PERM-*` | Permissions and ACL management (11) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-PERM-*` | File and directory permissions (5) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-ACL-*` | ACL management (6) | `Src5` | `Run3, Run4, Run5` |
 | `E2E-CLI-*` | Real-Gfarm CLI operations via `gfarm-http` (21) | `Src6` | `Run6, Run7` |
 | `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (2) | `Src7` | `Run7, Run8` |
 | `E2E-WEB-*` | Real-Gfarm Web UI file operations (16) | `Src8` | `Run7, Run8` |
@@ -326,39 +328,54 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-023`: `test_oidc_per_provider_token_settings`
 - `API-CONF-024`: `test_empty_gfarm_config_file_raises_config_error`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-026)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-012)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
-- `API-AUTH-001`: `test_login_oidc_username_is_used_by_set_env`
-- `API-AUTH-002`: `test_whoami_oidc_auth`
-- `API-AUTH-003`: `test_whoami_basic_auth`
-- `API-AUTH-004`: `test_whoami_anon_auth_enabled`
-- `API-AUTH-005`: `test_whoami_anon_auth_disabled`
-- `API-AUTH-006`: `test_whoami_oidc_session`
-- `API-AUTH-007`: `test_whoami_basic_session`
-- `API-AUTH-008`: `test_debug_page_api_actions`
-- `API-AUTH-009`: `test_user_info_with_access_token`
-- `API-AUTH-010`: `test_user_info_with_password`
-- `API-AUTH-011`: `test_user_info_None`
-- `API-AUTH-012`: `test_login_page_renders_provider_select_only_for_multiple_providers`
-- `API-AUTH-013`: `test_login_oidc_selects_provider_and_rejects_unknown`
-- `API-AUTH-014`: `test_auth_callback_and_refresh_use_session_provider`
-- `API-AUTH-015`: `test_all_oidc_jwks_merges_multiple_provider_keys`
-- `API-AUTH-016`: `test_verify_token_auto_fetches_issuer_from_metadata`
-- `API-AUTH-017`: `test_verify_token_uses_matching_provider_jwks_and_issuer`
-- `API-AUTH-018`: `test_parse_authorization_scheme_case_insensitive`
-- `API-AUTH-019`: `test_index_oidc_callback_requires_only_code`
-- `API-AUTH-020`: `test_oidc_client_kwargs_and_token_required_scopes`
-- `API-AUTH-021`: `test_oidc_username_selection_disabled_and_allowed_list`
-- `API-AUTH-022`: `test_user_info_distinguishes_auth_and_connection_error`
-- `API-AUTH-023`: `test_per_provider_token_settings_in_verify_and_user_claim`
-- `API-AUTH-024`: `test_csrf_required_for_session_state_changing_requests`
-- `API-AUTH-025`: `test_csrf_skipped_for_authorization_header_requests`
-- `API-AUTH-026`: `test_csrf_enforced_on_login_passwd_and_logout_endpoints`
-- `API-AUTH-027`: `test_readonly_get_routes_do_not_call_check_csrf`
+- `API-AUTH-001`: `test_whoami_oidc_auth`
+- `API-AUTH-002`: `test_whoami_basic_auth`
+- `API-AUTH-003`: `test_whoami_anon_auth_enabled`
+- `API-AUTH-004`: `test_whoami_anon_auth_disabled`
+- `API-AUTH-005`: `test_whoami_oidc_session`
+- `API-AUTH-006`: `test_whoami_basic_session`
+- `API-AUTH-007`: `test_debug_page_api_actions`
+- `API-AUTH-008`: `test_user_info_with_access_token`
+- `API-AUTH-009`: `test_user_info_with_password`
+- `API-AUTH-010`: `test_user_info_None`
+- `API-AUTH-011`: `test_user_info_distinguishes_auth_and_connection_error`
+- `API-AUTH-012`: `test_parse_authorization_scheme_case_insensitive`
+
+#### `API-OIDC-*` (API-OIDC-001..API-OIDC-014)
+
+Location: `server/api/test/test_gfarm_http_gateway.py`
+
+- `API-OIDC-001`: `test_login_oidc_username_is_used_by_set_env`
+- `API-OIDC-002`: `test_per_provider_token_settings_in_verify_and_user_claim`
+- `API-OIDC-003`: `test_login_page_renders_provider_select_only_for_multiple_providers`
+- `API-OIDC-004`: `test_login_oidc_selects_provider_and_rejects_unknown`
+- `API-OIDC-005`: `test_auth_callback_uses_session_provider`
+- `API-OIDC-006`: `test_refresh_token_uses_session_provider`
+- `API-OIDC-007`: `test_all_oidc_jwks_merges_multiple_provider_keys`
+- `API-OIDC-008`: `test_verify_token_auto_fetches_issuer_from_metadata`
+- `API-OIDC-009`: `test_verify_token_uses_matching_provider_jwks_and_issuer`
+- `API-OIDC-010`: `test_index_oidc_callback_requires_only_code`
+- `API-OIDC-011`: `test_oidc_build_oauth_client_kwargs_includes_scope_when_configured`
+- `API-OIDC-012`: `test_verify_token_enforces_token_required_scopes`
+- `API-OIDC-013`: `test_oidc_username_selection_disabled_rejects_username`
+- `API-OIDC-014`: `test_oidc_username_selection_allowed_list_enforces_whitelist`
+
+#### `API-CSRF-*` (API-CSRF-001..API-CSRF-004)
+
+Location: `server/api/test/test_gfarm_http_gateway.py`
+
+- `API-CSRF-001`: `test_csrf_required_for_session_state_changing_requests`
+- `API-CSRF-002`: `test_csrf_skipped_for_authorization_header_requests`
+- `API-CSRF-003`: `test_csrf_enforced_on_login_passwd_and_logout_endpoints`
+- `API-CSRF-004`: `test_readonly_get_routes_do_not_call_check_csrf`
 
 #### `API-TMPDIR-*` (API-TMPDIR-001..API-TMPDIR-006)
+
+Location: `server/api/test/test_gfarm_http_gateway.py`
 
 - `API-TMPDIR-001`: `test_prepare_tmpdir_creates_with_0700`
 - `API-TMPDIR-002`: `test_prepare_tmpdir_cleans_existing_valid_dir`
@@ -369,9 +386,13 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 
 #### `API-ERR-*` (API-ERR-001)
 
+Location: `server/api/test/test_gfarm_http_gateway.py`
+
 - `API-ERR-001`: `test_raise_gfarm_http_error_exc_to_status_mapping`
 
 #### `API-HTTP-*` (API-HTTP-001)
+
+Location: `server/api/test/test_gfarm_http_gateway.py`
 
 - `API-HTTP-001`: `test_http_request_transient_status_retry`
 
@@ -432,22 +453,25 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ACL-005`: `test_get_groups`
 - `API-ACL-006`: `test_get_group_with_long_format`
 
-#### `API-INFRA-*` (API-INFRA-001..API-INFRA-010)
+#### `API-REDIS-*` (API-REDIS-001..API-REDIS-005)
 
-Location: `server/api/test/`
+Location: `server/api/test/test_redis_client.py`
 
-- `test_redis_client.py`:
-  - `API-INFRA-001`: `test_connect_reuses_client_and_close_resets_it`
-  - `API-INFRA-002`: `test_redis_operations_delegate_to_client`
-  - `API-INFRA-003`: `test_acquire_lock_succeeds_after_retry`
-  - `API-INFRA-004`: `test_acquire_lock_returns_failure_after_retries`
-  - `API-INFRA-005`: `test_release_lock_returns_eval_result`
-- `test_api_route_coverage.py`:
-  - `API-INFRA-006`: `test_find_openapi_operation_matches_method_and_path`
-  - `API-INFRA-007`: `test_find_openapi_operation_rejects_unknown_method_or_path`
-  - `API-INFRA-008`: `test_analyze_coverage_counts_operations_parameters_and_values_per_client`
-  - `API-INFRA-009`: `test_coverage_below_baseline_detects_new_operation_and_flag`
-  - `API-INFRA-010`: `test_analyze_coverage_counts_enum_path_parameter_values`
+- `API-REDIS-001`: `test_connect_reuses_client_and_close_resets_it`
+- `API-REDIS-002`: `test_redis_operations_delegate_to_client`
+- `API-REDIS-003`: `test_acquire_lock_succeeds_after_retry`
+- `API-REDIS-004`: `test_acquire_lock_returns_failure_after_retries`
+- `API-REDIS-005`: `test_release_lock_returns_eval_result`
+
+#### `API-COV-*` (API-COV-001..API-COV-005)
+
+Location: `server/api/test/test_api_route_coverage.py`
+
+- `API-COV-001`: `test_find_openapi_operation_matches_method_and_path`
+- `API-COV-002`: `test_find_openapi_operation_rejects_unknown_method_or_path`
+- `API-COV-003`: `test_analyze_coverage_counts_operations_parameters_and_values_per_client`
+- `API-COV-004`: `test_coverage_below_baseline_detects_new_operation_and_flag`
+- `API-COV-005`: `test_analyze_coverage_counts_enum_path_parameter_values`
 
 #### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-004)
 
@@ -464,151 +488,208 @@ Location: `client/cmd/gfarm-http/openapi_contract_test.go`
 
 - `CLI-SPEC-001`: `TestAPIRequestsMatchServerOpenAPI`
 
-#### `WEB-AUTH-*` (WEB-AUTH-001..WEB-AUTH-012)
+#### `WEB-AUTH-*` (WEB-AUTH-001..WEB-AUTH-015)
 
-Location: `server/frontend/app/react-app/tests/`
+Location: `server/frontend/app/react-app/tests/login.test.js`
 
-- `login.test.js`:
-  - `WEB-AUTH-001`: `Should display the login title on the login page without error banner`
-  - `WEB-AUTH-002`: `Should display error banner on login page when login error is present`
-  - `WEB-AUTH-003`: `Should display the login button for OIDC`
-  - `WEB-AUTH-004`: `Should submit a selected Gfarm group user for OIDC login`
-  - `WEB-AUTH-005`: `Should log in via OIDC and show the file list`
-  - `WEB-AUTH-006`: `Should log out and redirect to the login screen`
-  - `WEB-AUTH-007`: `[Android] Should trigger install prompt when A2HS button is clicked`
-  - `WEB-AUTH-008`: `[iOS] Should show instructions modal when A2HS button is clicked`
-  - `WEB-AUTH-009`: `[Desktop] Should hide A2HS button`
-  - `WEB-AUTH-010`: `Should fetch CSRF token and submit password login`
-  - `WEB-AUTH-011`: `Should fetch auth state, access token, and logout`
-  - `WEB-AUTH-012`: `Should serve root and debug endpoints`
-- `settings.modal.test.js`:
-  - `WEB-AUTH-010`: `Should toggle show hidden files and update directory listing query`
-  - `WEB-AUTH-011`: `Should change date format, view mode, and upload parallel limit in Settings`
-  - `WEB-AUTH-012`: `Should redirect to #auth_error when an API request returns 401`
+- `WEB-AUTH-001`: `Displays the login title on the login page without error banner`
+- `WEB-AUTH-002`: `Displays error banner on login page when login error is present`
+- `WEB-AUTH-003`: `Displays the login button for OIDC`
+- `WEB-AUTH-004`: `Submits a selected Gfarm group user for OIDC login`
+- `WEB-AUTH-005`: `Logs in via OIDC and show the file list`
+- `WEB-AUTH-006`: `Logs out and redirect to the login screen`
+- `WEB-AUTH-007`: `[Android] Triggers install prompt when A2HS button is clicked`
+- `WEB-AUTH-008`: `[iOS] Shows instructions modal when A2HS button is clicked`
+- `WEB-AUTH-009`: `[Desktop] Hides A2HS button`
+- `WEB-AUTH-010`: `Fetches CSRF token and submit password login`
+- `WEB-AUTH-011`: `Fetches auth state`
+- `WEB-AUTH-012`: `Fetches access token`
+- `WEB-AUTH-013`: `Logs out via logout endpoint`
+- `WEB-AUTH-014`: `Serves root endpoint`
+- `WEB-AUTH-015`: `Serves debug endpoint`
 
-#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-028)
+#### `WEB-SET-*` (WEB-SET-001..WEB-SET-005)
 
-Location: `server/frontend/app/react-app/tests/`
+Location: `server/frontend/app/react-app/tests/settings.modal.test.js`
 
-- `filelistview.test.js`:
-  - `WEB-LIST-001`: `Should display the file list when accessing an existing path`
-  - `WEB-LIST-002`: `Should display files in icon view`
-  - `WEB-LIST-003`: `Should show an error message when accessing a nonexistent path`
-  - `WEB-LIST-004`: `Should display a long file list correctly`
-  - `WEB-LIST-005`: `Should scroll to a deeply virtualized row`
-  - `WEB-LIST-006`: `Should rename an off-screen virtualized row and refresh the list`
-  - `WEB-LIST-007`: `Should sort files by name (ascending and descending)`
-  - `WEB-LIST-008`: `Should sort files by size (ascending and descending)`
-  - `WEB-LIST-009`: `Should sort files by updated date (ascending and descending)`
-  - `WEB-LIST-010`: `Should filter files by extension (.txt)`
-  - `WEB-LIST-011`: `Should filter folders alone and together with a file extension`
-  - `WEB-LIST-012`: `Should leave a visible gap between file type checkboxes and labels`
-  - `WEB-LIST-013`: `Should filter files by modified date using all available options`
-  - `WEB-LIST-014`: `Should display the current directory path in breadcrumb navigation`
-  - `WEB-LIST-015`: `Should open a file in a new tab when double-clicked`
-  - `WEB-LIST-016`: `Should navigate into a directory when double-clicked`
-  - `WEB-LIST-017`: `Should resolve symbolic links to files, directories, and report broken links`
-  - `WEB-LIST-018`: `Should navigate back and forward between directories and render list contents`
-  - `WEB-LIST-019`: `Should select all items via header checkbox and keyboard shortcuts`
-  - `WEB-LIST-020`: `Should automatically redirect to the home directory when accessing the root URL`
-- `detailview.test.js`:
-  - `WEB-LIST-021`: `Should display all attributes for representative file and directory items`
-  - `WEB-LIST-022`: `Should display Link target and symbolic link type in the details panel`
-  - `WEB-LIST-023`: `Should display an error notification when fetching details fails`
-- `url.test.js`:
-  - `WEB-LIST-024`: `Should display the WebUI link in the URL tab`
-  - `WEB-LIST-025`: `Should display the download link and allow access to the file via URL`
-  - `WEB-LIST-026`: `Should display the API resource URL for the selected file`
-  - `WEB-LIST-027`: `Should copy WebUI URL when Copy button is clicked`
-  - `WEB-LIST-028`: `Should hide download and API resource URLs for directories`
+- `WEB-SET-001`: `Toggles show hidden files and update directory listing query`
+- `WEB-SET-002`: `Changes date format in Settings`
+- `WEB-SET-003`: `Switches view mode between icon and list in Settings`
+- `WEB-SET-004`: `Updates and reset upload parallel limit in Settings`
+- `WEB-SET-005`: `Redirects to #auth_error when an API request returns 401`
 
-#### `WEB-FILE-*` (WEB-FILE-001..WEB-FILE-024)
+#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-007)
 
-Location: `server/frontend/app/react-app/tests/`
+Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
-- `create.dir.test.js`:
-  - `WEB-FILE-001`: `Should create a new directory from the New menu`
-  - `WEB-FILE-002`: `Should display an error notification when directory creation fails`
-  - `WEB-FILE-003`: `Should warn and skip API request for invalid directory name`
-- `create.symlink.test.js`:
-  - `WEB-FILE-004`: `Should create a symbolic link to a file from the New menu`
-  - `WEB-FILE-005`: `Should create a symbolic link to a directory from the context menu`
-  - `WEB-FILE-006`: `Should display an error notification when symlink creation fails`
-  - `WEB-FILE-007`: `Should warn and skip API request when symlink target is missing`
-- `delete.test.js`:
-  - `WEB-FILE-008`: `Should delete a single file from the context menu`
-  - `WEB-FILE-009`: `Should delete multiple files from the actions menu`
-  - `WEB-FILE-010`: `Should delete a directory recursively from the context menu`
-  - `WEB-FILE-011`: `Should display an error notification when file deletion fails`
-- `move.test.js`:
-  - `WEB-FILE-012`: `Should move a single file from the context menu`
-  - `WEB-FILE-013`: `Should move multiple files from the actions menu`
-  - `WEB-FILE-014`: `Should show name conflict prompt when destination has duplicate files`
-  - `WEB-FILE-015`: `Should display an error notification when move operation fails`
-  - `WEB-FILE-016`: `Should warn and skip API request when moving to the same directory`
-- `rename.test.js`:
-  - `WEB-FILE-017`: `Should rename a file from the context menu`
-  - `WEB-FILE-018`: `Should display an error notification when file rename fails`
-  - `WEB-FILE-019`: `Should warn and skip API request for invalid rename input`
-- `copy.test.js`:
-  - `WEB-FILE-020`: `Should copy a file and display progress until completion`
-  - `WEB-FILE-021`: `Should cancel an ongoing copy operation and show cancellation message`
-  - `WEB-FILE-022`: `Should show error status when copy fails with HTTP error`
-  - `WEB-FILE-023`: `Should show error status when copy stream emits an error payload`
-  - `WEB-FILE-024`: `Should display warning message from copy stream before completion`
+- `WEB-LIST-001`: `Displays the file list when accessing an existing path`
+- `WEB-LIST-002`: `Displays files in icon view`
+- `WEB-LIST-003`: `Shows an error message when accessing a nonexistent path`
+- `WEB-LIST-004`: `Displays a long file list correctly`
+- `WEB-LIST-005`: `Scrolls to a deeply virtualized row`
+- `WEB-LIST-006`: `Renames an off-screen virtualized row and refresh the list`
+- `WEB-LIST-007`: `Selects all items via header checkbox and keyboard shortcuts`
 
-#### `WEB-XFER-*` (WEB-XFER-001..WEB-XFER-027)
+#### `WEB-SORT-*` (WEB-SORT-001..WEB-SORT-007)
 
-Location: `server/frontend/app/react-app/tests/`
+Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
-- `upload.test.js`:
-  - `WEB-XFER-001`: `Should upload a single file using the upload dialog`
-  - `WEB-XFER-002`: `Should upload multiple files using the upload dialog`
-  - `WEB-XFER-003`: `Should upload a nested directory using the folder upload dialog`
-  - `WEB-XFER-004`: `Should overwrite existing file on name conflict`
-  - `WEB-XFER-005`: `Should skip upload and keep existing file`
-  - `WEB-XFER-006`: `Should upload file with new name to avoid conflict`
-  - `WEB-XFER-007`: `Should handle name conflict by canceling the upload`
-  - `WEB-XFER-008`: `Should upload an empty file and complete the task`
-  - `WEB-XFER-009`: `Should upload a file via drag-and-drop and confirm in the modal`
-  - `WEB-XFER-010`: `Should display an error and show task status when upload fails`
-  - `WEB-XFER-011`: `Should reject upload when target directory lacks write permission`
-  - `WEB-XFER-012`: `Should cancel an ongoing upload and display cancellation status`
-- `download.test.js`:
-  - `WEB-XFER-013`: `Should download a single file from the context menu`
-  - `WEB-XFER-014`: `Should download multiple selected files as a ZIP from the actions menu`
-  - `WEB-XFER-015`: `Should download a single directory as a ZIP from the context menu`
-  - `WEB-XFER-016`: `Should download multiple directories as a ZIP from the actions menu`
-  - `WEB-XFER-017`: `Should download an empty file with 0 bytes`
-  - `WEB-XFER-018`: `Should display an error when trying to download a nonexistent file`
-- `gfptar.test.js`:
-  - `WEB-XFER-019`: `Should create an archive from selected files with options`
-  - `WEB-XFER-020`: `Should update an existing archive with selected files`
-  - `WEB-XFER-021`: `Should append files to an existing archive`
-  - `WEB-XFER-022`: `Should retrieve archive members for extraction`
-  - `WEB-XFER-023`: `Should display an error notification when retrieving archive members fails`
-  - `WEB-XFER-024`: `Should extract files from an archive to the specified directory`
-  - `WEB-XFER-025`: `Should display an error and show task status when tar operation fails`
-  - `WEB-XFER-026`: `Should show error status when gfptar stream emits an error array`
-  - `WEB-XFER-027`: `Should cancel an ongoing gfptar operation`
+- `WEB-SORT-001`: `Sorts files by name (ascending and descending)`
+- `WEB-SORT-002`: `Sorts files by size (ascending and descending)`
+- `WEB-SORT-003`: `Sorts files by updated date (ascending and descending)`
+- `WEB-SORT-004`: `Filters files by extension (.txt)`
+- `WEB-SORT-005`: `Filters folders alone and together with a file extension`
+- `WEB-SORT-006`: `Leaves a visible gap between file type checkboxes and labels`
+- `WEB-SORT-007`: `Filters files by modified date using all available options`
 
-#### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-011)
+#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-009)
 
-Location: `server/frontend/app/react-app/tests/`
+Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
-- `permission.test.js`:
-  - `WEB-PERM-001`: `Should update file permissions using the octal input`
-  - `WEB-PERM-002`: `Should apply the sticky bit when updating a directory's permissions`
-  - `WEB-PERM-003`: `Should sync checkboxes with octal input and hide sticky bit for files`
-  - `WEB-PERM-004`: `Should display an error notification when permission update fails`
-  - `WEB-PERM-005`: `Should normalize leading zeros in Mode returned by GET /attr after updating permissions`
-- `acl.test.js`:
-  - `WEB-PERM-006`: `Should display all ACL entries for a file`
-  - `WEB-PERM-007`: `Should display default checkbox options for a directory ACL`
-  - `WEB-PERM-008`: `Should add a new ACL entry and show user suggestions`
-  - `WEB-PERM-009`: `Should add a new default ACL entry for a directory`
-  - `WEB-PERM-010`: `Should remove the selected ACL entry from the list and submit updated ACL`
-  - `WEB-PERM-011`: `Should display error notification when ACL update fails`
+- `WEB-NAV-001`: `Displays the current directory path in breadcrumb navigation`
+- `WEB-NAV-002`: `Opens a file in a new tab when double-clicked`
+- `WEB-NAV-003`: `Navigates into a directory when double-clicked`
+- `WEB-NAV-004`: `Opens target file when double-clicking a file symbolic link`
+- `WEB-NAV-005`: `Navigates to target directory when double-clicking a directory symbolic link`
+- `WEB-NAV-006`: `Shows 404 notification when double-clicking a broken symbolic link`
+- `WEB-NAV-007`: `Navigates back and forward between directories and render list contents`
+- `WEB-NAV-008`: `Automaticallies redirect to the home directory when accessing the root URL`
+- `WEB-NAV-009`: `Navigates into the sole directory when a directory has only one subdirectory`
+
+#### `WEB-DETAIL-*` (WEB-DETAIL-001..WEB-DETAIL-003)
+
+Location: `server/frontend/app/react-app/tests/detailview.test.js`
+
+- `WEB-DETAIL-001`: `Displays all attributes for representative file and directory items`
+- `WEB-DETAIL-002`: `Displays Link target and symbolic link type in the details panel`
+- `WEB-DETAIL-003`: `Displays an error notification when fetching details fails`
+
+#### `WEB-URL-*` (WEB-URL-001..WEB-URL-005)
+
+Location: `server/frontend/app/react-app/tests/url.test.js`
+
+- `WEB-URL-001`: `Displays the WebUI link in the URL tab`
+- `WEB-URL-002`: `Displays the download link and allow access to the file via URL`
+- `WEB-URL-003`: `Displays the API resource URL for the selected file`
+- `WEB-URL-004`: `Copies WebUI URL when Copy button is clicked`
+- `WEB-URL-005`: `Hides download and API resource URLs for directories`
+
+#### `WEB-COPY-*` (WEB-COPY-001..WEB-COPY-005)
+
+Location: `server/frontend/app/react-app/tests/copy.test.js`
+
+- `WEB-COPY-001`: `Copies a file and display progress until completion`
+- `WEB-COPY-002`: `Cancels an ongoing copy operation and show cancellation message`
+- `WEB-COPY-003`: `Shows error status when copy fails with HTTP error`
+- `WEB-COPY-004`: `Shows error status when copy stream emits an error payload`
+- `WEB-COPY-005`: `Displays warning message from copy stream before completion`
+
+#### `WEB-MOVE-*` (WEB-MOVE-001..WEB-MOVE-005)
+
+Location: `server/frontend/app/react-app/tests/move.test.js`
+
+- `WEB-MOVE-001`: `Moves a single file from the context menu`
+- `WEB-MOVE-002`: `Moves multiple files from the actions menu`
+- `WEB-MOVE-003`: `Shows name conflict prompt when destination has duplicate files`
+- `WEB-MOVE-004`: `Displays an error notification when move operation fails`
+- `WEB-MOVE-005`: `Warns and skip API request when moving to the same directory`
+
+#### `WEB-RENAME-*` (WEB-RENAME-001..WEB-RENAME-003)
+
+Location: `server/frontend/app/react-app/tests/rename.test.js`
+
+- `WEB-RENAME-001`: `Renames a file from the context menu`
+- `WEB-RENAME-002`: `Displays an error notification when file rename fails`
+- `WEB-RENAME-003`: `Warns and skip API request for invalid rename input`
+
+#### `WEB-DEL-*` (WEB-DEL-001..WEB-DEL-004)
+
+Location: `server/frontend/app/react-app/tests/delete.test.js`
+
+- `WEB-DEL-001`: `Deletes a single file from the context menu`
+- `WEB-DEL-002`: `Deletes multiple files from the actions menu`
+- `WEB-DEL-003`: `Deletes a directory recursively from the context menu`
+- `WEB-DEL-004`: `Displays an error notification when file deletion fails`
+
+#### `WEB-MKDIR-*` (WEB-MKDIR-001..WEB-MKDIR-003)
+
+Location: `server/frontend/app/react-app/tests/create.dir.test.js`
+
+- `WEB-MKDIR-001`: `Creates a new directory from the New menu`
+- `WEB-MKDIR-002`: `Displays an error notification when directory creation fails`
+- `WEB-MKDIR-003`: `Warns and skip API request for invalid directory name`
+
+#### `WEB-LINK-*` (WEB-LINK-001..WEB-LINK-004)
+
+Location: `server/frontend/app/react-app/tests/create.symlink.test.js`
+
+- `WEB-LINK-001`: `Creates a symbolic link to a file from the New menu`
+- `WEB-LINK-002`: `Creates a symbolic link to a directory from the context menu`
+- `WEB-LINK-003`: `Displays an error notification when symlink creation fails`
+- `WEB-LINK-004`: `Warns and skip API request when symlink target is missing`
+
+#### `WEB-UL-*` (WEB-UL-001..WEB-UL-012)
+
+Location: `server/frontend/app/react-app/tests/upload.test.js`
+
+- `WEB-UL-001`: `Uploads a single file using the upload dialog`
+- `WEB-UL-002`: `Uploads multiple files using the upload dialog`
+- `WEB-UL-003`: `Uploads a nested directory using the folder upload dialog`
+- `WEB-UL-004`: `Overwrites existing file on name conflict`
+- `WEB-UL-005`: `Skips upload and keep existing file`
+- `WEB-UL-006`: `Uploads file with new name to avoid conflict`
+- `WEB-UL-007`: `Handles name conflict by canceling the upload`
+- `WEB-UL-008`: `Uploads an empty file and complete the task`
+- `WEB-UL-009`: `Uploads a file via drag-and-drop and confirm in the modal`
+- `WEB-UL-010`: `Displays an error and show task status when upload fails`
+- `WEB-UL-011`: `Rejects upload when target directory lacks write permission`
+- `WEB-UL-012`: `Cancels an ongoing upload and display cancellation status`
+
+#### `WEB-DL-*` (WEB-DL-001..WEB-DL-006)
+
+Location: `server/frontend/app/react-app/tests/download.test.js`
+
+- `WEB-DL-001`: `Downloads a single file from the context menu`
+- `WEB-DL-002`: `Downloads multiple selected files as a ZIP from the actions menu`
+- `WEB-DL-003`: `Downloads a single directory as a ZIP from the context menu`
+- `WEB-DL-004`: `Downloads multiple directories as a ZIP from the actions menu`
+- `WEB-DL-005`: `Downloads an empty file with 0 bytes`
+- `WEB-DL-006`: `Displays an error when trying to download a nonexistent file`
+
+#### `WEB-GFPTAR-*` (WEB-GFPTAR-001..WEB-GFPTAR-009)
+
+Location: `server/frontend/app/react-app/tests/gfptar.test.js`
+
+- `WEB-GFPTAR-001`: `Creates an archive from selected files with options`
+- `WEB-GFPTAR-002`: `Updates an existing archive with selected files`
+- `WEB-GFPTAR-003`: `Appends files to an existing archive`
+- `WEB-GFPTAR-004`: `Retrieves archive members for extraction`
+- `WEB-GFPTAR-005`: `Displays an error notification when retrieving archive members fails`
+- `WEB-GFPTAR-006`: `Extracts files from an archive to the specified directory`
+- `WEB-GFPTAR-007`: `Displays an error and show task status when tar operation fails`
+- `WEB-GFPTAR-008`: `Shows error status when gfptar stream emits an error array`
+- `WEB-GFPTAR-009`: `Cancels an ongoing gfptar operation`
+
+#### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-005)
+
+Location: `server/frontend/app/react-app/tests/permission.test.js`
+
+- `WEB-PERM-001`: `Updates file permissions using the octal input`
+- `WEB-PERM-002`: `Applies the sticky bit when updating a directory's permissions`
+- `WEB-PERM-003`: `Syncs checkboxes with octal input and hide sticky bit for files`
+- `WEB-PERM-004`: `Displays an error notification when permission update fails`
+- `WEB-PERM-005`: `Toggles individual permission checkboxes and reflect the octal value`
+
+#### `WEB-ACL-*` (WEB-ACL-001..WEB-ACL-006)
+
+Location: `server/frontend/app/react-app/tests/acl.test.js`
+
+- `WEB-ACL-001`: `Displays all ACL entries for a file`
+- `WEB-ACL-002`: `Adds a new ACL entry for a user`
+- `WEB-ACL-003`: `Modifies an existing ACL entry`
+- `WEB-ACL-004`: `Deletes an ACL entry`
+- `WEB-ACL-005`: `Toggles default ACL entries for a directory`
+- `WEB-ACL-006`: `Displays an error notification when ACL update fails`
 
 #### `E2E-CLI-*` (E2E-CLI-001..E2E-CLI-021)
 

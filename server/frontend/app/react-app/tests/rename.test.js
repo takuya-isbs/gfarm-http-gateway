@@ -20,8 +20,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-FILE-017
-test("Should rename a file from the context menu", async ({ page }) => {
+// ID: WEB-RENAME-001
+test("Renames a file from the context menu", async ({ page }) => {
     const currentDirectory = "/";
     const testName = "python_code.py";
     const newName = "newname.py";
@@ -58,8 +58,8 @@ test("Should rename a file from the context menu", async ({ page }) => {
     await isVisible(page, testName, true);
 });
 
-// ID: WEB-FILE-018
-test("Should display an error notification when file rename fails", async ({ page }) => {
+// ID: WEB-RENAME-002
+test("Displays an error notification when file rename fails", async ({ page }) => {
     const currentDirectory = "/";
     const testName = "python_code.py";
     const newName = "newname.py";
@@ -101,8 +101,8 @@ test("Should display an error notification when file rename fails", async ({ pag
     await expect(errorNotification).toContainText("error test");
 });
 
-// ID: WEB-FILE-019
-test("Should warn and skip API request for invalid rename input", async ({ page }) => {
+// ID: WEB-RENAME-003
+test("Warns and skip API request for invalid rename input", async ({ page }) => {
     const calls = await mockMoveRoute(page);
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);

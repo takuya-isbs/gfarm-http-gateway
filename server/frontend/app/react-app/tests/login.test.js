@@ -154,7 +154,7 @@ test.afterEach(() => {
 });
 
 // ID: WEB-AUTH-001
-test("Should display the login title on the login page without error banner", async ({ page }) => {
+test("Displays the login title on the login page without error banner", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
 
@@ -163,9 +163,7 @@ test("Should display the login title on the login page without error banner", as
 });
 
 // ID: WEB-AUTH-002
-test("Should display error banner on login page when login error is present", async ({
-    browser,
-}) => {
+test("Displays error banner on login page when login error is present", async ({ browser }) => {
     const context = await browser.newContext();
     try {
         const state = await setupLoginContext(context, {
@@ -187,7 +185,7 @@ test("Should display error banner on login page when login error is present", as
 });
 
 // ID: WEB-AUTH-003
-test("Should display the login button for OIDC", async ({ page }) => {
+test("Displays the login button for OIDC", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
 
@@ -195,7 +193,7 @@ test("Should display the login button for OIDC", async ({ page }) => {
 });
 
 // ID: WEB-AUTH-004
-test("Should submit a selected Gfarm group user for OIDC login", async ({ page }) => {
+test("Submits a selected Gfarm group user for OIDC login", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
 
@@ -208,7 +206,7 @@ test("Should submit a selected Gfarm group user for OIDC login", async ({ page }
 });
 
 // ID: WEB-AUTH-005
-test("Should log in via OIDC and show the file list", async ({ page }) => {
+test("Logs in via OIDC and show the file list", async ({ page }) => {
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
 
@@ -218,7 +216,7 @@ test("Should log in via OIDC and show the file list", async ({ page }) => {
 });
 
 // ID: WEB-AUTH-006
-test("Should log out and redirect to the login screen", async ({ browser }) => {
+test("Logs out and redirect to the login screen", async ({ browser }) => {
     const context = await browser.newContext();
     try {
         const state = await setupLoginContext(context, { initialLoggedIn: true });
@@ -241,7 +239,7 @@ test("Should log out and redirect to the login screen", async ({ browser }) => {
 // A2HS Test
 
 // ID: WEB-AUTH-007
-test("[Android] Should trigger install prompt when A2HS button is clicked", async ({
+test("[Android] Triggers install prompt when A2HS button is clicked", async ({
     browserName,
     browser,
 }) => {
@@ -285,7 +283,7 @@ test("[Android] Should trigger install prompt when A2HS button is clicked", asyn
 });
 
 // ID: WEB-AUTH-008
-test("[iOS] Should show instructions modal when A2HS button is clicked", async ({ browser }) => {
+test("[iOS] Shows instructions modal when A2HS button is clicked", async ({ browser }) => {
     const context = await browser.newContext({
         userAgent:
             "Mozilla/5.0 (iPhone; CPU iPhone OS 14_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/14.0 Mobile/15E148 Safari/604.1",
@@ -313,7 +311,7 @@ test("[iOS] Should show instructions modal when A2HS button is clicked", async (
 });
 
 // ID: WEB-AUTH-009
-test("[Desktop] Should hide A2HS button", async ({ page, isMobile }) => {
+test("[Desktop] Hides A2HS button", async ({ page, isMobile }) => {
     test.skip(isMobile, "Desktop-only A2HS test");
     await page.goto(FRONTEND_URL);
     await expect(page).toHaveURL(/\/login$/);
@@ -322,60 +320,27 @@ test("[Desktop] Should hide A2HS button", async ({ page, isMobile }) => {
     await expect(installBtn).toBeHidden();
 });
 
-// ID: WEB-AUTH-010
-test("Should fetch CSRF token and submit password login", async ({ page }) => {
+const TEST_CSRF_TOKEN = "test-csrf-token";
+const MOCK_ROOT_HTML = "<!doctype html><html><body>OK</body></html>";
+
+async function setupAuthEndpointRoutes(page) {
     await page.route(`${API_URL}/**`, async (route, request) => {
         const pathname = new URL(request.url()).pathname;
         const method = request.method().toUpperCase();
 
         if (pathname === "/" && method === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "text/html",
-                body: "<!doctype html><html><body>OK</body></html>",
-            });
+            await route.fulfill({ status: 200, contentType: "text/html", body: MOCK_ROOT_HTML });
         } else if (pathname === "/csrf_token" && method === "GET") {
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
-                body: JSON.stringify({ csrf_token: "test-csrf-token" }),
+                body: JSON.stringify({ csrf_token: TEST_CSRF_TOKEN }),
             });
         } else if (pathname === "/login_passwd" && method === "POST") {
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
                 body: JSON.stringify({ status: "ok" }),
-            });
-        } else {
-            await route.fallback();
-        }
-    });
-
-    await page.goto(`${API_URL}/`);
-    const results = await page.evaluate(async (apiUrl) => {
-        const csrfRes = await fetch(`${apiUrl}/csrf_token`);
-        const loginRes = await fetch(`${apiUrl}/login_passwd`, {
-            method: "POST",
-            headers: { "Content-Type": "application/x-www-form-urlencoded" },
-            body: "username=user1&password=secret&csrf_token=test-csrf-token",
-        });
-        return [csrfRes.status, loginRes.status];
-    }, API_URL);
-
-    expect(results).toEqual([200, 200]);
-});
-
-// ID: WEB-AUTH-011
-test("Should fetch auth state, access token, and logout", async ({ page }) => {
-    await page.route(`${API_URL}/**`, async (route, request) => {
-        const pathname = new URL(request.url()).pathname;
-        const method = request.method().toUpperCase();
-
-        if (pathname === "/" && method === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "text/html",
-                body: "<!doctype html><html><body>OK</body></html>",
             });
         } else if (pathname === "/auth" && method === "GET") {
             await route.fulfill({
@@ -389,6 +354,12 @@ test("Should fetch auth state, access token, and logout", async ({ page }) => {
                 contentType: "application/json",
                 body: JSON.stringify({ access_token: "dummy-token" }),
             });
+        } else if (pathname === "/debug" && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "application/json",
+                body: JSON.stringify({ status: "ok" }),
+            });
         } else if (pathname === "/logout" && method === "GET") {
             await route.fulfill({
                 status: 200,
@@ -399,46 +370,85 @@ test("Should fetch auth state, access token, and logout", async ({ page }) => {
             await route.fallback();
         }
     });
+}
+
+// ID: WEB-AUTH-010
+test("Fetches CSRF token and submit password login", async ({ page }) => {
+    await setupAuthEndpointRoutes(page);
 
     await page.goto(`${API_URL}/`);
-    const results = await page.evaluate(async (apiUrl) => {
-        const authRes = await fetch(`${apiUrl}/auth`);
-        const tokenRes = await fetch(`${apiUrl}/access_token`);
-        const logoutRes = await fetch(`${apiUrl}/logout`);
-        return [authRes.status, tokenRes.status, logoutRes.status];
+    const results = await page.evaluate(
+        async ({ apiUrl, csrfToken }) => {
+            const csrfRes = await fetch(`${apiUrl}/csrf_token`);
+            const loginRes = await fetch(`${apiUrl}/login_passwd`, {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: `username=user1&password=secret&csrf_token=${csrfToken}`,
+            });
+            return [csrfRes.status, loginRes.status];
+        },
+        { apiUrl: API_URL, csrfToken: TEST_CSRF_TOKEN }
+    );
+
+    expect(results).toEqual([200, 200]);
+});
+
+// ID: WEB-AUTH-011
+test("Fetches auth state", async ({ page }) => {
+    await setupAuthEndpointRoutes(page);
+
+    await page.goto(`${API_URL}/`);
+    const status = await page.evaluate(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/auth`);
+        return res.status;
     }, API_URL);
 
-    expect(results).toEqual([200, 200, 200]);
+    expect(status).toBe(200);
 });
 
 // ID: WEB-AUTH-012
-test("Should serve root and debug endpoints", async ({ page }) => {
-    await page.route(`${API_URL}/**`, async (route, request) => {
-        const pathname = new URL(request.url()).pathname;
-        const method = request.method().toUpperCase();
+test("Fetches access token", async ({ page }) => {
+    await setupAuthEndpointRoutes(page);
 
-        if (pathname === "/" && method === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "text/html",
-                body: "<!doctype html><html><body>OK</body></html>",
-            });
-        } else if (pathname === "/debug" && method === "GET") {
-            await route.fulfill({
-                status: 200,
-                contentType: "application/json",
-                body: JSON.stringify({ status: "ok" }),
-            });
-        } else {
-            await route.fallback();
-        }
-    });
+    await page.goto(`${API_URL}/`);
+    const status = await page.evaluate(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/access_token`);
+        return res.status;
+    }, API_URL);
+
+    expect(status).toBe(200);
+});
+
+// ID: WEB-AUTH-013
+test("Logs out via logout endpoint", async ({ page }) => {
+    await setupAuthEndpointRoutes(page);
+
+    await page.goto(`${API_URL}/`);
+    const status = await page.evaluate(async (apiUrl) => {
+        const res = await fetch(`${apiUrl}/logout`);
+        return res.status;
+    }, API_URL);
+
+    expect(status).toBe(200);
+});
+
+// ID: WEB-AUTH-014
+test("Serves root endpoint", async ({ page }) => {
+    await setupAuthEndpointRoutes(page);
 
     const rootRes = await page.goto(`${API_URL}/`);
     expect(rootRes.status()).toBe(200);
+});
+
+// ID: WEB-AUTH-015
+test("Serves debug endpoint", async ({ page }) => {
+    await setupAuthEndpointRoutes(page);
+
+    await page.goto(`${API_URL}/`);
     const debugStatus = await page.evaluate(async (apiUrl) => {
         const res = await fetch(`${apiUrl}/debug`);
         return res.status;
     }, API_URL);
+
     expect(debugStatus).toBe(200);
 });

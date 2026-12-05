@@ -23,8 +23,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-FILE-008
-test("Should delete a single file from the context menu", async ({ page }) => {
+// ID: WEB-DEL-001
+test("Deletes a single file from the context menu", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";
     const expectedPath = `/file${currentDirectory}/${testFileName}`;
@@ -63,8 +63,8 @@ test("Should delete a single file from the context menu", async ({ page }) => {
     expect(calls).toHaveLength(1);
 });
 
-// ID: WEB-FILE-009
-test("Should delete multiple files from the actions menu", async ({ page }) => {
+// ID: WEB-DEL-002
+test("Deletes multiple files from the actions menu", async ({ page }) => {
     const currentDirectory = "/documents";
     const filesToDelete = ["report.docx", "meeting_notes.txt"];
 
@@ -106,8 +106,8 @@ test("Should delete multiple files from the actions menu", async ({ page }) => {
     }
 });
 
-// ID: WEB-FILE-010
-test("Should delete a directory recursively from the context menu", async ({ page }) => {
+// ID: WEB-DEL-003
+test("Deletes a directory recursively from the context menu", async ({ page }) => {
     const currentDirectory = "/";
     const targetDir = "documents";
 
@@ -140,8 +140,8 @@ test("Should delete a directory recursively from the context menu", async ({ pag
     await expect(deleteModal).not.toBeVisible();
 });
 
-// ID: WEB-FILE-011
-test("Should display an error notification when file deletion fails", async ({ page }) => {
+// ID: WEB-DEL-004
+test("Displays an error notification when file deletion fails", async ({ page }) => {
     const currentDirectory = "/documents";
     const testFileName = "meeting_notes.txt";
     const expectedPath = `/file${currentDirectory}/${testFileName}`;

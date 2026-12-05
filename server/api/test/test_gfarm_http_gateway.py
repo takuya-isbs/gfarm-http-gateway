@@ -36,6 +36,12 @@ req_headers_basic_auth = {"Authorization": "Basic " + userpass_b64_str}
 
 req_headers_anon_auth: dict[str, str] = {}
 
+TEST_IDP1_ISSUER = "https://idp1.test"
+TEST_IDP2_ISSUER = "https://idp2.test"
+TEST_IDP1_META_URL = f"{TEST_IDP1_ISSUER}/.well-known/openid-configuration"
+TEST_IDP2_META_URL = f"{TEST_IDP2_ISSUER}/.well-known/openid-configuration"
+TEST_DIR_PATH = "/testdir"
+
 
 # ID: API-CORE-001
 def test_openapi_documents_streaming_response_content_types() -> None:
@@ -205,7 +211,7 @@ def test_classify_gfarm_error(error: Any, exception: Any) -> None:
     assert isinstance(result, exception)
 
 
-# ID: API-AUTH-001
+# ID: API-OIDC-001
 @pytest.mark.asyncio
 async def test_login_oidc_username_is_used_by_set_env(monkeypatch: Any) -> None:
     request = Mock()
@@ -594,7 +600,7 @@ expect_gfwhoami = (expect_gfwhoami_stdout.encode(), b"error", 0)
 expect_gfwhoami_error = (None, b"error", 1)
 
 
-# ID: API-AUTH-002
+# ID: API-AUTH-001
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_oidc_auth(mock_claims: Any, mock_exec: Any) -> None:
@@ -606,7 +612,7 @@ async def test_whoami_oidc_auth(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-003
+# ID: API-AUTH-002
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_basic_auth(mock_claims: Any, mock_exec: Any) -> None:
@@ -618,7 +624,7 @@ async def test_whoami_basic_auth(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-004
+# ID: API-AUTH-003
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_anon_auth_enabled(
@@ -633,7 +639,7 @@ async def test_whoami_anon_auth_enabled(
     assert response.text == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-005
+# ID: API-AUTH-004
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_anon_auth_disabled(mock_claims: Any, mock_exec: Any) -> None:
@@ -642,7 +648,7 @@ async def test_whoami_anon_auth_disabled(mock_claims: Any, mock_exec: Any) -> No
     assert response.status_code == 401
 
 
-# ID: API-AUTH-006
+# ID: API-AUTH-005
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_oidc_session(
@@ -656,7 +662,7 @@ async def test_whoami_oidc_session(
     assert response.text == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-007
+# ID: API-AUTH-006
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfwhoami], indirect=True)
 async def test_whoami_basic_session(mock_claims: Any, mock_access_token_none: Any,
@@ -669,7 +675,7 @@ async def test_whoami_basic_session(mock_claims: Any, mock_access_token_none: An
     assert response.text == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-008
+# ID: API-AUTH-007
 def test_debug_page_api_actions(monkeypatch: Any) -> None:
     monkeypatch.setattr(
         gfarm_http_gateway,
@@ -1085,7 +1091,7 @@ expect_gfuser_stdout = "testuser:testuser:/home:test"
 expect_gfuser = (expect_gfuser_stdout.encode(), b"error", 0)
 
 
-# ID: API-AUTH-009
+# ID: API-AUTH-008
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami", [expect_gfwhoami], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
@@ -1099,7 +1105,7 @@ async def test_user_info_with_access_token(
     assert json["username"] == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-010
+# ID: API-AUTH-009
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami", [expect_gfwhoami], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
@@ -1113,7 +1119,7 @@ async def test_user_info_with_password(
     assert json["username"] == expect_gfwhoami_stdout
 
 
-# ID: API-AUTH-011
+# ID: API-AUTH-010
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami",
                          [expect_gfwhoami_error], indirect=True)
@@ -1123,7 +1129,7 @@ async def test_user_info_None(mock_claims: Any, mock_gfwhoami: Any) -> None:
     assert response.status_code == 401
 
 
-# ID: API-AUTH-022
+# ID: API-AUTH-011
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "mock_gfwhoami, expected_error, hidden_detail",
@@ -1159,7 +1165,7 @@ async def test_user_info_distinguishes_auth_and_connection_error(
     assert hidden_detail not in login_response.text
 
 
-# ID: API-AUTH-023
+# ID: API-OIDC-002
 @pytest.mark.asyncio
 async def test_per_provider_token_settings_in_verify_and_user_claim(
     monkeypatch: Any,
@@ -1173,8 +1179,8 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
         override_redirect_uri="",
         client_id="c1",
         client_secret=None,
-        base_url="https://idp1.test",
-        meta_url="https://idp1.test/.well-known/openid-configuration",
+        base_url=TEST_IDP1_ISSUER,
+        meta_url=TEST_IDP1_META_URL,
         keys_url=None,
         logout_url=None,
         token_verify=True,
@@ -1189,8 +1195,8 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
         override_redirect_uri="",
         client_id="c2",
         client_secret=None,
-        base_url="https://idp2.test",
-        meta_url="https://idp2.test/.well-known/openid-configuration",
+        base_url=TEST_IDP2_ISSUER,
+        meta_url=TEST_IDP2_META_URL,
         keys_url=None,
         logout_url=None,
         token_verify=False,
@@ -1204,7 +1210,7 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
     monkeypatch.setattr(
         gfarm_http_gateway,
         "oidc_metadata",
-        AsyncMock(return_value={"issuer": "https://idp1.test"}),
+        AsyncMock(return_value={"issuer": TEST_IDP1_ISSUER}),
     )
     monkeypatch.setattr(
         gfarm_http_gateway,
@@ -1215,7 +1221,7 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
     exp_soon = int(time.time()) + 90
     tok1 = jose_jwt.encode(
         {
-            "iss": "https://idp1.test",
+            "iss": TEST_IDP1_ISSUER,
             "aud": "aud-1",
             "hpci.id": "user-one",
             "sub": "sub-one",
@@ -1227,7 +1233,7 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
     )
     tok1_wrong_aud = jose_jwt.encode(
         {
-            "iss": "https://idp1.test",
+            "iss": TEST_IDP1_ISSUER,
             "aud": "aud-2",
             "hpci.id": "user-one",
             "exp": exp_soon,
@@ -1238,7 +1244,7 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
     )
     tok2 = jose_jwt.encode(
         {
-            "iss": "https://idp2.test",
+            "iss": TEST_IDP2_ISSUER,
             "aud": "aud-2",
             "preferred_username": "user-two",
             "sub": "sub-two",
@@ -1258,7 +1264,7 @@ async def test_per_provider_token_settings_in_verify_and_user_claim(
     assert await gfarm_http_gateway.is_expired_token({"access_token": tok2}) is True
 
 
-# ID: API-AUTH-012
+# ID: API-OIDC-003
 def test_login_page_renders_provider_select_only_for_multiple_providers(
     monkeypatch: Any,
 ) -> None:
@@ -1305,7 +1311,7 @@ def test_login_page_renders_provider_select_only_for_multiple_providers(
     assert first_pos < second_pos
 
 
-# ID: API-AUTH-013
+# ID: API-OIDC-004
 def test_login_oidc_selects_provider_and_rejects_unknown(monkeypatch: Any) -> None:
     p1 = gfarm_http_gateway.OIDC_PROVIDERS[0]
     p2 = OidcProviderConfig(
@@ -1354,11 +1360,9 @@ def test_login_oidc_selects_provider_and_rejects_unknown(monkeypatch: Any) -> No
     assert called_redirect_uri.endswith("/auth")
 
 
-# ID: API-AUTH-014
-@pytest.mark.asyncio
-async def test_auth_callback_and_refresh_use_session_provider(
+def _setup_second_oidc_provider(
     monkeypatch: Any,
-) -> None:
+) -> tuple[OidcProviderConfig, MagicMock]:
     p1 = gfarm_http_gateway.OIDC_PROVIDERS[0]
     p2 = OidcProviderConfig(
         id="second",
@@ -1390,6 +1394,15 @@ async def test_auth_callback_and_refresh_use_session_provider(
     monkeypatch.setattr(
         gfarm_http_gateway, "oauth_clients", {p1.id: c1_mock, p2.id: c2_mock}
     )
+    return p2, c2_mock
+
+
+# ID: API-OIDC-005
+@pytest.mark.asyncio
+async def test_auth_callback_uses_session_provider(
+    monkeypatch: Any,
+) -> None:
+    _p2, c2_mock = _setup_second_oidc_provider(monkeypatch)
     monkeypatch.setattr(
         gfarm_http_gateway, "set_token", AsyncMock(return_value=None)
     )
@@ -1409,6 +1422,13 @@ async def test_auth_callback_and_refresh_use_session_provider(
     assert auth_resp.status_code == 307
     assert c2_mock.authorize_access_token.await_count == 1
 
+
+# ID: API-OIDC-006
+@pytest.mark.asyncio
+async def test_refresh_token_uses_session_provider(
+    monkeypatch: Any,
+) -> None:
+    _setup_second_oidc_provider(monkeypatch)
     fake_request = SimpleNamespace(
         session={gfarm_http_gateway.OIDC_PROVIDER_SESSION_KEY: "second"}
     )
@@ -1439,7 +1459,7 @@ async def test_auth_callback_and_refresh_use_session_provider(
     assert posted[0][1]["client_secret"] == "secret-2"
 
 
-# ID: API-AUTH-015
+# ID: API-OIDC-007
 @pytest.mark.asyncio
 async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> None:
     p1 = gfarm_http_gateway.OIDC_PROVIDERS[0]
@@ -1471,7 +1491,7 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
     assert merged == {"keys": [{"kid": "k1"}, {"kid": "k2"}]}
 
 
-# ID: API-AUTH-016
+# ID: API-OIDC-008
 @pytest.mark.asyncio
 async def test_verify_token_auto_fetches_issuer_from_metadata(
     monkeypatch: Any,
@@ -1485,8 +1505,8 @@ async def test_verify_token_auto_fetches_issuer_from_metadata(
         override_redirect_uri="",
         client_id="c1",
         client_secret=None,
-        base_url="https://idp1.test",
-        meta_url="https://idp1.test/.well-known/openid-configuration",
+        base_url=TEST_IDP1_ISSUER,
+        meta_url=TEST_IDP1_META_URL,
         keys_url=None,
         logout_url=None,
     )
@@ -1496,7 +1516,7 @@ async def test_verify_token_auto_fetches_issuer_from_metadata(
     monkeypatch.setattr(
         gfarm_http_gateway,
         "oidc_metadata",
-        AsyncMock(return_value={"issuer": "https://idp1.test"}),
+        AsyncMock(return_value={"issuer": TEST_IDP1_ISSUER}),
     )
     monkeypatch.setattr(
         gfarm_http_gateway,
@@ -1506,7 +1526,7 @@ async def test_verify_token_auto_fetches_issuer_from_metadata(
 
     exp = int(time.time()) + 3600
     valid_tok = jose_jwt.encode(
-        {"iss": "https://idp1.test", "sub": "user1", "exp": exp},
+        {"iss": TEST_IDP1_ISSUER, "sub": "user1", "exp": exp},
         jwk1,
         algorithm="HS256",
         headers={"kid": "k1"},
@@ -1531,7 +1551,7 @@ async def test_verify_token_auto_fetches_issuer_from_metadata(
     assert await gfarm_http_gateway.verify_token(no_iss_tok) is None
 
 
-# ID: API-AUTH-017
+# ID: API-OIDC-009
 @pytest.mark.asyncio
 async def test_verify_token_uses_matching_provider_jwks_and_issuer(
     monkeypatch: Any,
@@ -1545,11 +1565,11 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
         override_redirect_uri="",
         client_id="c1",
         client_secret=None,
-        base_url="https://idp1.test",
-        meta_url="https://idp1.test/.well-known/openid-configuration",
+        base_url=TEST_IDP1_ISSUER,
+        meta_url=TEST_IDP1_META_URL,
         keys_url=None,
         logout_url=None,
-        issuers=["https://idp1.test"],
+        issuers=[TEST_IDP1_ISSUER],
     )
     p2 = OidcProviderConfig(
         id="p2",
@@ -1558,8 +1578,8 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
         override_redirect_uri="",
         client_id="c2",
         client_secret=None,
-        base_url="https://idp2.test",
-        meta_url="https://idp2.test/.well-known/openid-configuration",
+        base_url=TEST_IDP2_ISSUER,
+        meta_url=TEST_IDP2_META_URL,
         keys_url=None,
         logout_url=None,
     )
@@ -1568,7 +1588,7 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
 
     async def fake_meta(pid: str | None = None) -> dict[str, str]:
         if pid == "p2":
-            return {"issuer": "https://idp2.test"}
+            return {"issuer": TEST_IDP2_ISSUER}
         raise AssertionError(f"unexpected metadata fetch for {pid}")
 
     async def fake_jwks(pid: str | None = None) -> dict[str, Any]:
@@ -1584,20 +1604,20 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
 
     exp = int(time.time()) + 3600
     tok1 = jose_jwt.encode(
-        {"iss": "https://idp1.test", "sub": "u1", "exp": exp},
+        {"iss": TEST_IDP1_ISSUER, "sub": "u1", "exp": exp},
         jwk1,
         algorithm="HS256",
         headers={"kid": "k1"},
     )
     tok2 = jose_jwt.encode(
-        {"iss": "https://idp2.test", "sub": "u2", "exp": exp},
+        {"iss": TEST_IDP2_ISSUER, "sub": "u2", "exp": exp},
         jwk2,
         algorithm="HS256",
         headers={"kid": "k2"},
     )
     # Cross-provider confusion: claims idp2 issuer, signed with idp1 key.
     confused_tok = jose_jwt.encode(
-        {"iss": "https://idp2.test", "sub": "u2", "exp": exp},
+        {"iss": TEST_IDP2_ISSUER, "sub": "u2", "exp": exp},
         jwk1,
         algorithm="HS256",
         headers={"kid": "k1"},
@@ -1608,7 +1628,7 @@ async def test_verify_token_uses_matching_provider_jwks_and_issuer(
     assert await gfarm_http_gateway.verify_token(confused_tok) is None
 
 
-# ID: API-AUTH-018
+# ID: API-AUTH-012
 @pytest.mark.asyncio
 async def test_parse_authorization_scheme_case_insensitive(monkeypatch: Any) -> None:
     import base64
@@ -1634,7 +1654,7 @@ async def test_parse_authorization_scheme_case_insensitive(monkeypatch: Any) -> 
         assert exc_info.value.status_code == 401
 
 
-# ID: API-AUTH-019
+# ID: API-OIDC-010
 @pytest.mark.asyncio
 async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
     from fastapi.responses import HTMLResponse
@@ -1663,9 +1683,48 @@ async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
     assert called.await_count == 1
 
 
-# ID: API-AUTH-020
+# ID: API-OIDC-011
+def test_oidc_build_oauth_client_kwargs_includes_scope_when_configured() -> None:
+    p_with_scopes = OidcProviderConfig(
+        id="p1",
+        display_name="P1",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c1",
+        client_secret=None,
+        base_url=TEST_IDP1_ISSUER,
+        meta_url=TEST_IDP1_META_URL,
+        keys_url=None,
+        logout_url=None,
+        issuers=[TEST_IDP1_ISSUER],
+        request_scopes=["openid", "hpci"],
+        token_required_scopes=["openid", "hpci"],
+    )
+    p_without_scopes = OidcProviderConfig(
+        id="p2",
+        display_name="P2",
+        redirect_uri_page="index",
+        override_redirect_uri="",
+        client_id="c2",
+        client_secret=None,
+        base_url=TEST_IDP2_ISSUER,
+        meta_url=TEST_IDP2_META_URL,
+        keys_url=None,
+        logout_url=None,
+        issuers=[TEST_IDP2_ISSUER],
+    )
+    assert gfarm_http_gateway._build_oauth_client_kwargs(p_with_scopes) == {
+        "verify": gfarm_http_gateway.VERIFY_CERT,
+        "scope": "openid hpci",
+    }
+    assert gfarm_http_gateway._build_oauth_client_kwargs(p_without_scopes) == {
+        "verify": gfarm_http_gateway.VERIFY_CERT,
+    }
+
+
+# ID: API-OIDC-012
 @pytest.mark.asyncio
-async def test_oidc_client_kwargs_and_token_required_scopes(
+async def test_verify_token_enforces_token_required_scopes(
     monkeypatch: Any,
 ) -> None:
     from jose import jwt as jose_jwt
@@ -1677,11 +1736,11 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
         override_redirect_uri="",
         client_id="c1",
         client_secret=None,
-        base_url="https://idp1.test",
-        meta_url="https://idp1.test/.well-known/openid-configuration",
+        base_url=TEST_IDP1_ISSUER,
+        meta_url=TEST_IDP1_META_URL,
         keys_url=None,
         logout_url=None,
-        issuers=["https://idp1.test"],
+        issuers=[TEST_IDP1_ISSUER],
         request_scopes=["openid", "hpci"],
         token_required_scopes=["openid", "hpci"],
     )
@@ -1692,19 +1751,12 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
         override_redirect_uri="",
         client_id="c2",
         client_secret=None,
-        base_url="https://idp2.test",
-        meta_url="https://idp2.test/.well-known/openid-configuration",
+        base_url=TEST_IDP2_ISSUER,
+        meta_url=TEST_IDP2_META_URL,
         keys_url=None,
         logout_url=None,
-        issuers=["https://idp2.test"],
+        issuers=[TEST_IDP2_ISSUER],
     )
-    assert gfarm_http_gateway._build_oauth_client_kwargs(p_with_scopes) == {
-        "verify": gfarm_http_gateway.VERIFY_CERT,
-        "scope": "openid hpci",
-    }
-    assert gfarm_http_gateway._build_oauth_client_kwargs(p_without_scopes) == {
-        "verify": gfarm_http_gateway.VERIFY_CERT,
-    }
 
     jwk1 = {"kty": "oct", "k": "c2VjcmV0LWtleS0xMjM0NTY3ODkwMTIzNDU2", "kid": "k1"}
     jwk2 = {"kty": "oct", "k": "a2V5LXR3by1zZWNyZXQtMTIzNDU2Nzg5MDEyMzQ1", "kid": "k2"}
@@ -1724,7 +1776,7 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
     exp = int(time.time()) + 3600
     ok_str_tok = jose_jwt.encode(
         {
-            "iss": "https://idp1.test",
+            "iss": TEST_IDP1_ISSUER,
             "sub": "u1",
             "scope": "openid profile hpci",
             "exp": exp,
@@ -1735,7 +1787,7 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
     )
     ok_list_tok = jose_jwt.encode(
         {
-            "iss": "https://idp1.test",
+            "iss": TEST_IDP1_ISSUER,
             "sub": "u1",
             "scp": ["openid", "hpci"],
             "exp": exp,
@@ -1745,19 +1797,19 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
         headers={"kid": "k1"},
     )
     missing_scope_tok = jose_jwt.encode(
-        {"iss": "https://idp1.test", "sub": "u1", "scope": "openid", "exp": exp},
+        {"iss": TEST_IDP1_ISSUER, "sub": "u1", "scope": "openid", "exp": exp},
         jwk1,
         algorithm="HS256",
         headers={"kid": "k1"},
     )
     no_scope_tok = jose_jwt.encode(
-        {"iss": "https://idp1.test", "sub": "u1", "exp": exp},
+        {"iss": TEST_IDP1_ISSUER, "sub": "u1", "exp": exp},
         jwk1,
         algorithm="HS256",
         headers={"kid": "k1"},
     )
     p2_no_scope_tok = jose_jwt.encode(
-        {"iss": "https://idp2.test", "sub": "u2", "exp": exp},
+        {"iss": TEST_IDP2_ISSUER, "sub": "u2", "exp": exp},
         jwk2,
         algorithm="HS256",
         headers={"kid": "k2"},
@@ -1771,13 +1823,9 @@ async def test_oidc_client_kwargs_and_token_required_scopes(
     assert (await gfarm_http_gateway.verify_token(p2_no_scope_tok))["sub"] == "u2"
 
 
-# ID: API-AUTH-021
-@pytest.mark.asyncio
-async def test_oidc_username_selection_disabled_and_allowed_list(
-    monkeypatch: Any,
-) -> None:
-    from fastapi import HTTPException
-
+def _make_username_selection_providers() -> (
+    tuple[OidcProviderConfig, OidcProviderConfig, MagicMock, MagicMock]
+):
     p_disabled = OidcProviderConfig(
         id="p1",
         display_name="Disabled",
@@ -1785,8 +1833,8 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
         override_redirect_uri="",
         client_id="c1",
         client_secret=None,
-        base_url="https://idp1.test",
-        meta_url="https://idp1.test/.well-known/openid-configuration",
+        base_url=TEST_IDP1_ISSUER,
+        meta_url=TEST_IDP1_META_URL,
         keys_url=None,
         logout_url=None,
         allow_gfarm_username=False,
@@ -1798,8 +1846,8 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
         override_redirect_uri="",
         client_id="c2",
         client_secret=None,
-        base_url="https://idp2.test",
-        meta_url="https://idp2.test/.well-known/openid-configuration",
+        base_url=TEST_IDP2_ISSUER,
+        meta_url=TEST_IDP2_META_URL,
         keys_url=None,
         logout_url=None,
         allow_gfarm_username=True,
@@ -1809,6 +1857,15 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
     c1.authorize_redirect = AsyncMock(return_value=RedirectResponse(url="https://idp1"))
     c2 = MagicMock()
     c2.authorize_redirect = AsyncMock(return_value=RedirectResponse(url="https://idp2"))
+    return p_disabled, p_allowed, c1, c2
+
+
+# ID: API-OIDC-013
+@pytest.mark.asyncio
+async def test_oidc_username_selection_disabled_rejects_username(
+    monkeypatch: Any,
+) -> None:
+    p_disabled, _p_allowed, c1, _c2 = _make_username_selection_providers()
 
     monkeypatch.setattr(gfarm_http_gateway, "OIDC_PROVIDERS", [p_disabled])
     monkeypatch.setattr(
@@ -1847,6 +1904,16 @@ async def test_oidc_username_selection_disabled_and_allowed_list(
     ):
         env = await gfarm_http_gateway.set_env(req_env, None)
     assert env["GFARM_SASL_USER"] == "claim"
+
+
+# ID: API-OIDC-014
+@pytest.mark.asyncio
+async def test_oidc_username_selection_allowed_list_enforces_whitelist(
+    monkeypatch: Any,
+) -> None:
+    from fastapi import HTTPException
+
+    p_disabled, p_allowed, c1, c2 = _make_username_selection_providers()
 
     # Multi-provider with allowed_gfarm_usernames on second provider.
     monkeypatch.setattr(
@@ -2462,7 +2529,7 @@ async def test_gfptar_error(
 #         # assert response.json() == {"name": "Test"}
 
 
-# ID: API-AUTH-024
+# ID: API-CSRF-001
 def test_csrf_required_for_session_state_changing_requests() -> None:
     req = Mock()
     req.headers = {}
@@ -2482,7 +2549,7 @@ def test_csrf_required_for_session_state_changing_requests() -> None:
     gfarm_http_gateway.check_csrf(req, x_csrf_token=token)
 
 
-# ID: API-AUTH-025
+# ID: API-CSRF-002
 def test_csrf_skipped_for_authorization_header_requests() -> None:
     req = Mock()
     req.headers = {"authorization": "Bearer cli-token"}
@@ -2491,7 +2558,7 @@ def test_csrf_skipped_for_authorization_header_requests() -> None:
     gfarm_http_gateway.check_csrf(req, x_csrf_token=None)
 
 
-# ID: API-AUTH-026
+# ID: API-CSRF-003
 def test_csrf_enforced_on_login_passwd_and_logout_endpoints() -> None:
     # Unauthenticated GET /logout redirects to /login without requiring state.
     unauth_logout = client.get("/logout", follow_redirects=False)
@@ -2600,7 +2667,7 @@ def test_tmpdir_subdirs_match_configured_paths() -> None:
     assert set(gfarm_http_gateway.TMPDIR_SUBDIRS) == configured_names
 
 
-# ID: API-AUTH-027
+# ID: API-CSRF-004
 def test_readonly_get_routes_do_not_call_check_csrf(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

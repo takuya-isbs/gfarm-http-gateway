@@ -31,8 +31,8 @@ test.afterEach(() => {
     expect(mockState.unhandledRequests).toEqual([]);
 });
 
-// ID: WEB-AUTH-010
-test("Should toggle show hidden files and update directory listing query", async ({ page }) => {
+// ID: WEB-SET-001
+test("Toggles show hidden files and update directory listing query", async ({ page }) => {
     const documentsChildren = findChildrenByPath(mockState.fileStructure, "/documents");
     documentsChildren.push({
         mode_str: "-rw-r--r--",
@@ -79,10 +79,8 @@ test("Should toggle show hidden files and update directory listing query", async
     await isVisible(page, ".hidden_note.txt", true);
 });
 
-// ID: WEB-AUTH-011
-test("Should change date format, view mode, and upload parallel limit in Settings", async ({
-    page,
-}) => {
+// ID: WEB-SET-002
+test("Changes date format in Settings", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
     const reportRow = getRowLocator(page, "report.docx").first();
     await expect(reportRow).toBeVisible();
@@ -94,12 +92,24 @@ test("Should change date format, view mode, and upload parallel limit in Setting
     const modal = await openSettingsModal(page);
     await modal.locator("#date-format-select").selectOption("MDY");
     await expect(reportRow).toContainText(getTimeStr(reportNode.mtime, "MDY"));
+});
+
+// ID: WEB-SET-003
+test("Switches view mode between icon and list in Settings", async ({ page }) => {
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    const modal = await openSettingsModal(page);
 
     await modal.locator('label[for="view-mode-select-icon_rg"]').click();
     await expect(page.locator('[data-testid^="row-icon-"]').first()).toBeVisible();
 
     await modal.locator('label[for="view-mode-select-list"]').click();
     await expect(getListViewLocator(page)).toBeVisible();
+});
+
+// ID: WEB-SET-004
+test("Updates and reset upload parallel limit in Settings", async ({ page }) => {
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    const modal = await openSettingsModal(page);
 
     const parallelInput = modal.locator("#parallel-limit-input");
     await expect(parallelInput).toHaveValue("1");
@@ -111,8 +121,8 @@ test("Should change date format, view mode, and upload parallel limit in Setting
     await expect(parallelInput).toHaveValue("5");
 });
 
-// ID: WEB-AUTH-012
-test("Should redirect to #auth_error when an API request returns 401", async ({ page }) => {
+// ID: WEB-SET-005
+test("Redirects to #auth_error when an API request returns 401", async ({ page }) => {
     await mockEndpoint(page, "GET", "/dir/documents", {
         statusCode: 401,
         contentType: "application/json",
