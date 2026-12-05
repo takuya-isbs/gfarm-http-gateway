@@ -2772,3 +2772,39 @@ async def test_http_request_transient_status_retry(
         assert resp.status_code == non_transient
         assert len(calls) == 1
 
+
+# ID: API-FILE-014
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mock_exec", [(expect_gfstat)], indirect=True)
+async def test_attr_with_japanese_and_space_path(
+    mock_claims: Any, mock_exec: Any
+) -> None:
+    """Verify GET /attr preserves Japanese and space characters in path."""
+    from urllib.parse import quote
+
+    special_path = "/tmp/日本語 フォルダ/ファイル 名.txt"
+    encoded = quote(special_path, safe="/")
+    resp = client.get(f"/attr{encoded}", headers=req_headers_oidc_auth)
+    assert resp.status_code == 200
+    args, _kwargs = mock_exec.call_args
+    assert args == ("gfstat", "-M", special_path)
+
+
+# ID: API-FILE-015
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
+async def test_move_with_japanese_space_and_newline_paths(
+    mock_claims: Any, mock_exec: Any
+) -> None:
+    """Verify POST /move preserves Japanese, space, and newline in src and dst."""
+    src_path = "/tmp/日本語 フォルダ/元\nファイル.txt"
+    dst_path = "/tmp/日本語 フォルダ/先\nファイル.txt"
+    resp = client.post(
+        "/move",
+        json={"source": src_path, "destination": dst_path},
+        headers=req_headers_oidc_auth,
+    )
+    assert resp.status_code == 200
+    args, _kwargs = mock_exec.call_args
+    assert args == ("gfmv", src_path, dst_path)
+

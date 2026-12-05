@@ -10,6 +10,7 @@ const {
     FRONTEND_URL,
     ROUTE_STORAGE,
     ZIPNAME,
+    API_URL,
 } = require("./test_func");
 
 let mockState = null;
@@ -173,4 +174,54 @@ test("Displays an error when trying to download a nonexistent file", async ({ pa
     await clickMenuItemFromView(page, testFileName, "download");
 
     await expect(page.locator("body")).toContainText("File not found");
+});
+
+// ID: WEB-DL-007
+test("Downloads a file with Japanese and space in its name via ZIP", async ({
+    page,
+    browserName,
+}) => {
+    test.skip(
+        browserName === "webkit",
+        "Playwright WebKit does not emit download event for mocked form.submit() POST /zip"
+    );
+    const specialName = "日本語 ファイル.txt";
+    const currentDirectory = "/documents";
+
+    await page.route(`${API_URL}/dir/documents*`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body:
+                JSON.stringify({
+                    name: specialName,
+                    path: `${currentDirectory}/${specialName}`,
+                    type: "file",
+                    size: 10,
+                    mode: "0644",
+                    user: "user1",
+                    group: "group1",
+                    mtime: 1717232400,
+                }) + "\n",
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await checkItem(page, specialName);
+
+    let zipPostData = "";
+    const zipRequestPromise = page.waitForRequest((req) => {
+        if (req.url() === `${API_URL}/zip` && req.method() === "POST") {
+            zipPostData = req.postData() || "";
+            return true;
+        }
+        return false;
+    });
+
+    const downloadPromise = page.waitForEvent("download");
+    await clickMenuItemFromMenu(page, "download");
+    await Promise.all([zipRequestPromise, downloadPromise]);
+
+    const params = new URLSearchParams(zipPostData);
+    expect(params.getAll("paths")).toContain(`${currentDirectory}/${specialName}`);
 });

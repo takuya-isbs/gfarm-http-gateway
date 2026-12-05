@@ -409,7 +409,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-007`: `test_dir_list_err`
 - `API-LIST-008`: `test_dir_list_ign_err`
 
-#### `API-FILE-*` (API-FILE-001..API-FILE-013)
+#### `API-FILE-*` (API-FILE-001..API-FILE-015)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -426,6 +426,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-011`: `test_create_symlink`
 - `API-FILE-012`: `test_get_symlink`
 - `API-FILE-013`: `test_file_copy`
+- `API-FILE-014`: `test_attr_with_japanese_and_space_path`
+- `API-FILE-015`: `test_move_with_japanese_space_and_newline_paths`
 
 #### `API-ARCH-*` (API-ARCH-001..API-ARCH-010)
 
@@ -473,7 +475,7 @@ Location: `server/api/test/test_api_route_coverage.py`
 - `API-COV-004`: `test_coverage_below_baseline_detects_new_operation_and_flag`
 - `API-COV-005`: `test_analyze_coverage_counts_enum_path_parameter_values`
 
-#### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-004)
+#### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-005)
 
 Location: `client/cmd/gfarm-http/client_test.go`
 
@@ -481,6 +483,7 @@ Location: `client/cmd/gfarm-http/client_test.go`
 - `CLI-UNIT-002`: `TestAPICopyUsesPut`
 - `CLI-UNIT-003`: `TestAPISetfaclUsesPut`
 - `CLI-UNIT-004`: `TestUnitLogRequestRedactsAuthorization`
+- `CLI-UNIT-005`: `TestEncodePathWithJapaneseSpaceAndNewline`
 
 #### `CLI-SPEC-*` (CLI-SPEC-001..CLI-SPEC-001)
 
@@ -645,7 +648,7 @@ Location: `server/frontend/app/react-app/tests/upload.test.js`
 - `WEB-UL-011`: `Rejects upload when target directory lacks write permission`
 - `WEB-UL-012`: `Cancels an ongoing upload and display cancellation status`
 
-#### `WEB-DL-*` (WEB-DL-001..WEB-DL-006)
+#### `WEB-DL-*` (WEB-DL-001..WEB-DL-007)
 
 Location: `server/frontend/app/react-app/tests/download.test.js`
 
@@ -655,6 +658,7 @@ Location: `server/frontend/app/react-app/tests/download.test.js`
 - `WEB-DL-004`: `Downloads multiple directories as a ZIP from the actions menu`
 - `WEB-DL-005`: `Downloads an empty file with 0 bytes`
 - `WEB-DL-006`: `Displays an error when trying to download a nonexistent file`
+- `WEB-DL-007`: `Downloads a file with Japanese and space in its name via ZIP`
 
 #### `WEB-GFPTAR-*` (WEB-GFPTAR-001..WEB-GFPTAR-009)
 

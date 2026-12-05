@@ -119,3 +119,13 @@ func TestUnitLogRequestRedactsAuthorization(t *testing.T) {
 		t.Fatal("request log did not mark the authorization value as redacted")
 	}
 }
+
+// ID: CLI-UNIT-005
+func TestEncodePathWithJapaneseSpaceAndNewline(t *testing.T) {
+	input := "/tmp/日本語 ディレクトリ/改行\nファイル.txt"
+	got := encodePath(input)
+	want := "tmp/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%E3%83%87%E3%82%A3%E3%83%AC%E3%82%AF%E3%83%88%E3%83%AA/%E6%94%B9%E8%A1%8C%0A%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB.txt"
+	if got != want {
+		t.Fatalf("encodePath(%q) = %q, want %q", input, got, want)
+	}
+}
