@@ -31,11 +31,11 @@ function CurrentDirView({ currentDir, onNavigate }) {
 
     return (
         <nav aria-label="breadcrumb">
-            <ol className="breadcrumb">
-                <li className="breadcrumb-item">
+            <ol className="breadcrumb d-block mb-0">
+                <li className="breadcrumb-item d-inline-block align-middle">
                     <button
                         type="button"
-                        className="btn p-0"
+                        className="btn p-0 align-baseline"
                         onClick={() => {
                             onNavigate("/");
                         }}
@@ -52,10 +52,15 @@ function CurrentDirView({ currentDir, onNavigate }) {
                 {parts.map((part, index) => {
                     const path = "/" + parts.slice(0, index + 1).join("/");
                     return (
-                        <li key={path} className="breadcrumb-item">
+                        <li
+                            key={path}
+                            className="breadcrumb-item d-inline-block align-middle mw-100"
+                            style={{ minWidth: 0 }}
+                        >
                             <button
                                 type="button"
-                                className="btn p-0"
+                                className="btn p-0 text-break text-start align-baseline"
+                                style={{ whiteSpace: "normal", overflowWrap: "anywhere" }}
                                 onClick={() => {
                                     onNavigate(path);
                                 }}

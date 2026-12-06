@@ -79,7 +79,7 @@ const RowView = memo(function RowView({
                 </span>
             </div>
 
-            <div className="text-break">
+            <div className="text-break" style={{ minWidth: 0 }}>
                 <div
                     className="file-item-name"
                     onClick={(e) => {
@@ -131,15 +131,23 @@ const RowSmView = memo(function RowSmView({
     closeContextMenu,
     isButtonMenuOpenFor,
 }) {
+    const isUnsupportedName = hasControlChars(item.name);
+
     return (
         <div
-            className={`align-middle file-list ${isLastSelected ? "file-list-active" : ""}`}
+            className={`align-middle file-list ${isLastSelected ? "file-list-active" : ""} ${isUnsupportedName ? "text-muted opacity-50" : ""}`}
             style={{
                 minHeight: MOBILE_ROW_MIN,
                 padding: "8px 8px",
                 borderBottom: "1px solid var(--bs-border-color, #eee)",
             }}
-            onContextMenu={onContextMenu}
+            onContextMenu={(e) => {
+                if (isUnsupportedName) {
+                    e.preventDefault();
+                    return;
+                }
+                onContextMenu(e);
+            }}
             data-testid={`row-sm-${item.name}`}
         >
             <div
@@ -155,14 +163,20 @@ const RowSmView = memo(function RowSmView({
                         type="checkbox"
                         id={"checkbox-" + item.name + "-sm"}
                         className="form-check-input"
+                        disabled={isUnsupportedName}
                         onChange={(e) => onCheck(e.target.checked, item)}
                         checked={isSelected}
                     />
                 </div>
 
                 <div
-                    onClick={() => onClick(!isSelected, item)}
-                    onDoubleClick={() => onDoubleClick(item)}
+                    style={{ minWidth: 0 }}
+                    onClick={() => {
+                        if (!isUnsupportedName) onClick(!isSelected, item);
+                    }}
+                    onDoubleClick={() => {
+                        if (!isUnsupportedName) onDoubleClick(item);
+                    }}
                 >
                     <div className="d-flex">
                         <span className="me-2">
@@ -173,13 +187,13 @@ const RowSmView = memo(function RowSmView({
                                 size={"1.8rem"}
                             />
                         </span>
-                        <div>
-                            <div className="text-break">
+                        <div style={{ minWidth: 0 }}>
+                            <div className="text-break" style={{ minWidth: 0 }}>
                                 <div
                                     className="file-item-name"
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        onClick(!isSelected, item, true);
+                                        if (!isUnsupportedName) onClick(!isSelected, item, true);
                                     }}
                                 >
                                     {hasControlChars(item.name) ? sanitizeDisplayName(item.name) : item.name}
@@ -205,12 +219,14 @@ const RowSmView = memo(function RowSmView({
                 </div>
 
                 <div>
-                    <ItemMenu
-                        item={item}
-                        isOpen={isButtonMenuOpenFor(item)}
-                        onOpen={openContextMenu}
-                        onClose={closeContextMenu}
-                    />
+                    {!isUnsupportedName && (
+                        <ItemMenu
+                            item={item}
+                            isOpen={isButtonMenuOpenFor(item)}
+                            onOpen={openContextMenu}
+                            onClose={closeContextMenu}
+                        />
+                    )}
                 </div>
             </div>
         </div>

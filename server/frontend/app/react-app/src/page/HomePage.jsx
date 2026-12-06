@@ -266,16 +266,14 @@ function HomePage() {
             <div className="flex-shrink-0">
                 <nav className="navbar">
                     <div className="container-fluid d-flex flex-column">
-                        <div className="d-flex justify-content-between align-items-start w-100">
-                            <div className="me-3 flex-grow-1">
-                                <CurrentDirView
-                                    currentDir={currentDir}
-                                    onNavigate={jumpDirectory}
-                                />
-                            </div>
-                            <div className="flex-shrink-0">
+                        <div className="w-100 clearfix">
+                            <div className="float-end ms-3 mb-1">
                                 <UserMenu />
                             </div>
+                            <CurrentDirView
+                                currentDir={currentDir}
+                                onNavigate={jumpDirectory}
+                            />
                         </div>
                     </div>
                 </nav>

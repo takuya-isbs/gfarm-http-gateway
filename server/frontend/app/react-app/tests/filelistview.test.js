@@ -928,7 +928,7 @@ test("Displays unsupported name badge and disables controls for filenames with n
     });
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
-    const row = page.locator('[data-testid="listview"] .file-list').filter({
+    const row = page.locator(".file-list").filter({
         hasText: sanitizedName,
     });
     await expect(row).toBeVisible();
@@ -937,4 +937,113 @@ test("Displays unsupported name badge and disables controls for filenames with n
     await expect(row.getByTestId("unsupported-name-badge")).toBeVisible();
     await expect(row.locator('input[type="checkbox"]')).toBeDisabled();
     await expect(row.locator("button")).toHaveCount(0);
+});
+
+// ID: WEB-LIST-009
+test("Displays unsupported name badge and disables controls on mobile for filenames with newline", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const rawName = "bad\ndir";
+    const sanitizedName = "baddir";
+
+    await page.route(`${API_URL}/dir/documents*`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body:
+                JSON.stringify({
+                    name: rawName,
+                    path: `/documents/${rawName}`,
+                    type: "dir",
+                    is_dir: true,
+                    size: 0,
+                    mode: "0755",
+                    user: "user1",
+                    group: "group1",
+                    mtime: 1717232400,
+                }) + "\n",
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    const row = page.locator(".file-list").filter({
+        hasText: sanitizedName,
+    });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/text-muted/);
+    await expect(row).toContainText(sanitizedName);
+    await expect(row.getByTestId("unsupported-name-badge")).toBeVisible();
+    await expect(row.locator('input[type="checkbox"]')).toBeDisabled();
+    await expect(row.locator("button")).toHaveCount(0);
+});
+
+// ID: WEB-NAV-010
+test("Wraps breadcrumb items onto multiple lines when path has many segments", async ({ page }) => {
+    await page.setViewportSize({ width: 480, height: 800 });
+    const deepPath = "/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12";
+
+    await page.route(`${API_URL}/dir${deepPath}*`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body: "",
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${deepPath}`);
+    const items = page.locator('nav[aria-label="breadcrumb"] li.breadcrumb-item');
+    await expect(items).toHaveCount(13);
+
+    const firstBox = await items.nth(1).boundingBox();
+    const lastBox = await items.nth(12).boundingBox();
+    expect(firstBox).not.toBeNull();
+    expect(lastBox).not.toBeNull();
+    expect(lastBox.y).toBeGreaterThan(firstBox.y);
+
+    const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(overflow).toBe(false);
+});
+
+// ID: WEB-NAV-011
+test("Wraps a long folder name inside the breadcrumb and list without horizontal overflow", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const longSegment = "very_long_folder_name_without_spaces_".repeat(4);
+    const longPath = `/${longSegment}`;
+
+    await page.route(`${API_URL}/dir${longPath}*`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body:
+                JSON.stringify({
+                    name: `${longSegment}_child`,
+                    path: `${longPath}/${longSegment}_child`,
+                    type: "dir",
+                    is_dir: true,
+                    size: 0,
+                    mode: "0755",
+                    user: "user1",
+                    group: "group1",
+                    mtime: 1717232400,
+                }) + "\n",
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${longPath}`);
+    const btn = page.locator('nav[aria-label="breadcrumb"] li.breadcrumb-item button').nth(1);
+    await expect(btn).toBeVisible();
+
+    const box = await btn.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box.width).toBeLessThanOrEqual(375);
+
+    const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(overflow).toBe(false);
 });

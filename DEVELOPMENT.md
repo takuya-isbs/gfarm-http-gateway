@@ -525,7 +525,7 @@ Location: `server/frontend/app/react-app/tests/settings.modal.test.js`
 - `WEB-SET-004`: `Updates and reset upload parallel limit in Settings`
 - `WEB-SET-005`: `Redirects to #auth_error when an API request returns 401`
 
-#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-008)
+#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-009)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -537,6 +537,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-LIST-006`: `Renames an off-screen virtualized row and refresh the list`
 - `WEB-LIST-007`: `Selects all items via header checkbox and keyboard shortcuts`
 - `WEB-LIST-008`: `Displays unsupported name badge and disables controls for filenames with newline`
+- `WEB-LIST-009`: `Displays unsupported name badge and disables controls on mobile for filenames with newline`
 
 #### `WEB-SORT-*` (WEB-SORT-001..WEB-SORT-007)
 
@@ -550,7 +551,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-SORT-006`: `Leaves a visible gap between file type checkboxes and labels`
 - `WEB-SORT-007`: `Filters files by modified date using all available options`
 
-#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-009)
+#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-011)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -563,6 +564,8 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-NAV-007`: `Navigates back and forward between directories and render list contents`
 - `WEB-NAV-008`: `Automaticallies redirect to the home directory when accessing the root URL`
 - `WEB-NAV-009`: `Navigates into the sole directory when a directory has only one subdirectory`
+- `WEB-NAV-010`: `Wraps breadcrumb items onto multiple lines when path has many segments`
+- `WEB-NAV-011`: `Wraps a long folder name inside the breadcrumb and list without horizontal overflow`
 
 #### `WEB-DETAIL-*` (WEB-DETAIL-001..WEB-DETAIL-003)
 
