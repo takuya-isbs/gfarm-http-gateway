@@ -109,11 +109,33 @@ jobs:
           name: playwright-report
           path: ./server/frontend/app/react-app/playwright-report/
 
-  unit-test-webkit:
-    name: unit test (WebKit)
+  # Desktop Chromium WebUI tests are included in the unit test job (make ci), so they are not run here.
+  # WebKit/Mobile Safari tests are flaky, so retries are enabled, though low-probability failures may still occur.
+  unit-test-browsers:
+    name: unit test (${{ matrix.label }})
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: WebKit
+            browser: webkit
+            target: test-unit-webui-webkit
+            artifact: playwright-report-webkit
+          - label: Mobile Safari
+            browser: webkit
+            target: test-unit-webui-mobile-safari
+            artifact: playwright-report-mobile-safari
+          - label: Firefox
+            browser: firefox
+            target: test-unit-webui-firefox
+            artifact: playwright-report-firefox
+          - label: Mobile Chrome
+            browser: chromium
+            target: test-unit-webui-mobile-chrome
+            artifact: playwright-report-mobile-chrome
     steps:
       - name: checkout
         uses: actions/checkout@v7
@@ -127,22 +149,20 @@ jobs:
         working-directory: server/frontend/app/react-app
         run: npm ci
 
-      - name: Install Playwright WebKit browser
+      - name: Install Playwright ${{ matrix.label }} browser
         working-directory: server/frontend/app/react-app
-        run: npx playwright install --with-deps webkit
+        run: npx playwright install --with-deps ${{ matrix.browser }}
 
-      - name: Run WebKit WebUI tests
+      - name: Run ${{ matrix.label }} WebUI tests
         env:
           CI: "true"
-        run: |
-          make -C server test-unit-webui-webkit
-          make -C server test-unit-webui-mobile-safari
+        run: make -C server ${{ matrix.target }}
 
-      - name: Upload WebKit test report on failure
+      - name: Upload ${{ matrix.label }} test report on failure
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-webkit
+          name: ${{ matrix.artifact }}
           path: ./server/frontend/app/react-app/playwright-report/
 
   e2e-test-python3_11:

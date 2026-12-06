@@ -34,12 +34,10 @@ ci:
 			return $$rc; \
 		fi; \
 	}; \
-	run_phase "1/6 Lint (client + server)" $(MAKE) lint && \
-	run_phase "2/6 Server unit tests (pytest)" env CI=true $(MAKE) -C server test-unit && \
-	run_phase "3/6 Client tests (go test)" env CI=true $(MAKE) -C client test-coverage && \
-	run_phase "4/6 API coverage & WebUI (Chromium)" env CI=true $(MAKE) test-api-coverage && \
-	run_phase "5/6 WebUI tests (Firefox)" env CI=true $(MAKE) -C server test-unit-webui-firefox && \
-	run_phase "6/6 WebUI tests (Mobile Chrome)" env CI=true $(MAKE) -C server test-unit-webui-mobile-chrome; \
+	run_phase "1/4 Lint (client + server)" $(MAKE) lint && \
+	run_phase "2/4 Server unit tests (pytest)" env CI=true $(MAKE) -C server test-unit && \
+	run_phase "3/4 Client tests (go test)" env CI=true $(MAKE) -C client test-coverage && \
+	run_phase "4/4 API coverage & WebUI (Chromium)" env CI=true $(MAKE) test-api-coverage; \
 	echo ""; \
 	echo "============================================================"; \
 	echo "[CI] SUMMARY"; \
