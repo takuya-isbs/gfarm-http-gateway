@@ -411,7 +411,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-009`: `test_gfls_generator_merges_newline_in_filename`
 - `API-LIST-010`: `test_dir_list_long_format_false_respects_output_format`
 
-#### `API-FILE-*` (API-FILE-001..API-FILE-015)
+#### `API-FILE-*` (API-FILE-001..API-FILE-016)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -430,6 +430,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-013`: `test_file_copy`
 - `API-FILE-014`: `test_attr_with_japanese_and_space_path`
 - `API-FILE-015`: `test_move_rejects_control_characters_in_path`
+- `API-FILE-016`: `test_file_download_empty_file_returns_200`
 
 #### `API-ARCH-*` (API-ARCH-001..API-ARCH-010)
 

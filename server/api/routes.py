@@ -623,6 +623,24 @@ BUFSIZE = 1024 * 1024
 ZIP_BUFSIZE = 1024 * 1024
 
 
+def _build_file_response_headers(
+    gfarm_path: str, size: int, action: str
+) -> tuple[str, dict[str, str]]:
+    ct = get_content_type(gfarm_path)
+    headers = {"content-length": str(size)}
+    if action == "download":
+        filename = os.path.basename(gfarm_path).strip()
+        ascii_fallback = filename.encode("ascii", "ignore").decode()
+        encoded = urllib.parse.quote(filename, encoding="utf-8")
+        # RFC 5987,8187
+        cd = (
+            f'attachment; filename="{ascii_fallback}"; '
+            f"filename*=UTF-8''{encoded}"
+        )
+        headers.update({"content-disposition": cd})
+    return ct, headers
+
+
 @router.get(
     "/file/{gfarm_path:path}",
     response_class=StreamingResponse,
@@ -634,7 +652,6 @@ ZIP_BUFSIZE = 1024 * 1024
                 },
             },
         },
-        204: {"description": "The requested file is empty."},
     },
 )
 async def file_export(gfarm_path: str,
@@ -660,7 +677,8 @@ async def file_export(gfarm_path: str,
         raise gfarm_http_error(opname, code, message, stdout, elist)
 
     if int(info.size) <= 0:
-        return Response(status_code=204)  # 0 byte OK
+        ct, headers = _build_file_response_headers(gfarm_path, 0, action)
+        return Response(content=b"", status_code=200, media_type=ct, headers=headers)
 
     env = await gw.set_env(request, authorization)  # may refresh
     if gw.ASYNC_GFEXPORT:
@@ -710,21 +728,7 @@ async def file_export(gfarm_path: str,
                 f"{ipaddr}:0 user={user}, cmd={opname}, path={gfarm_path},"
                 f" return={return_code}, stderr={str(elist)}")
 
-    ct = get_content_type(gfarm_path)
-    cl = str(info.size)
-    headers = {"content-length": cl}
-    if action == 'download':
-        filename = os.path.basename(gfarm_path).strip()
-        ascii_fallback = filename.encode("ascii", "ignore").decode()
-        encoded = urllib.parse.quote(filename, encoding='utf-8')
-        # RFC 5987,8187
-        # cd = f"attachment; filename*=UTF-8' '\"{encoded}\""
-        # cd = f"attachment; filename=\"{encoded}\""
-        cd = (
-            f'attachment; filename="{ascii_fallback}"; '
-            f"filename*=UTF-8''{encoded}"
-        )
-        headers.update({"content-disposition": cd})
+    ct, headers = _build_file_response_headers(gfarm_path, int(info.size), action)
     return StreamingResponse(content=generate(),
                              media_type=ct,
                              headers=headers,

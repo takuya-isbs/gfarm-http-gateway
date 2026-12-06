@@ -2879,3 +2879,28 @@ async def test_dir_list_long_format_false_respects_output_format(
     assert resp_plain.status_code == 200
     assert resp_plain.text == "file1.txt\nfile2.txt\n"
 
+
+# ID: API-FILE-016
+@pytest.mark.asyncio
+async def test_file_download_empty_file_returns_200(
+    mock_claims: Any,
+    mock_get_file_info: Any,
+) -> None:
+    """Verify GET /file returns HTTP 200 with empty body for 0-byte files."""
+    mock_get_file_info.return_value = gfarm_commands.FileInfo(
+        exists=True, is_file=True, size=0, mtime=1717232400
+    )
+
+    resp_view = client.get("/file/tmp/empty.txt", headers=req_headers_oidc_auth)
+    assert resp_view.status_code == 200
+    assert resp_view.content == b""
+    assert resp_view.headers["content-length"] == "0"
+
+    resp_dl = client.get(
+        "/file/tmp/empty.txt?action=download", headers=req_headers_oidc_auth
+    )
+    assert resp_dl.status_code == 200
+    assert resp_dl.content == b""
+    assert resp_dl.headers["content-length"] == "0"
+    assert 'filename="empty.txt"' in resp_dl.headers["content-disposition"]
+
