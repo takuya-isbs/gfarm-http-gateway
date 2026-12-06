@@ -76,7 +76,7 @@ function NewDirModal({ hideModalComponent, currentDir, refresh }) {
                 }}
                 placeholder="Enter directory name"
                 onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.nativeEvent?.isComposing && e.keyCode !== 229) {
                         e.preventDefault();
                         handleCreateDir();
                     }

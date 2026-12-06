@@ -63,6 +63,8 @@
 * Auth: distinguish authentication failures from Gfarm connection errors in `/user_info`
 * normalize leading zeros in file permission `Mode` on the Web UI detail panel
 * include directories in Web UI file type filtering
+* WebUI: ignore `Enter` key submission during IME composition in rename and
+  new-directory input modals
 * Auth: remove the deprecated `session_state` check in the OIDC callback
 * API: update the legacy `/debug/` page and Starlette/FastAPI template response
   handling for current APIs

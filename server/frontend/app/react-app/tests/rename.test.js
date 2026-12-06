@@ -120,3 +120,36 @@ test("Warns and skip API request for invalid rename input", async ({ page }) => 
     await expect(notification).toContainText("Invalid name");
     expect(calls).toHaveLength(0);
 });
+
+// ID: WEB-RENAME-004
+test("Does not submit rename on Enter while IME composition is active", async ({ page }) => {
+    const calls = await mockMoveRoute(page);
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
+    await isVisible(page, "python_code.py");
+
+    await clickMenuItemFromView(page, "python_code.py", "rename");
+
+    const renameModal = page.locator('[data-testid="rename-modal"]');
+    await expect(renameModal).toBeVisible();
+    const input = renameModal.locator('[id="rename-input"]');
+    await input.fill("新しい名前.py");
+
+    // Enter during IME composition should not submit
+    await input.evaluate((el) => {
+        el.dispatchEvent(
+            new KeyboardEvent("keydown", {
+                key: "Enter",
+                bubbles: true,
+                isComposing: true,
+            })
+        );
+    });
+    await expect(renameModal).toBeVisible();
+    expect(calls).toHaveLength(0);
+
+    // Normal Enter after composition should submit
+    await input.press("Enter");
+    await expect(renameModal).toBeHidden();
+    expect(calls).toHaveLength(1);
+});

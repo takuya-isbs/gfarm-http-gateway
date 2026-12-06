@@ -85,7 +85,7 @@ function RenameModal({ hideModalComponent, renameItem, refresh }) {
                     onFocus={(e) => e.target.select()}
                     placeholder="Enter name"
                     onKeyDown={(e) => {
-                        if (e.key === "Enter") {
+                        if (e.key === "Enter" && !e.nativeEvent?.isComposing && e.keyCode !== 229) {
                             e.preventDefault();
                             handleRename();
                         }

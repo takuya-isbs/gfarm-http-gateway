@@ -606,13 +606,14 @@ Location: `server/frontend/app/react-app/tests/move.test.js`
 - `WEB-MOVE-004`: `Displays an error notification when move operation fails`
 - `WEB-MOVE-005`: `Warns and skip API request when moving to the same directory`
 
-#### `WEB-RENAME-*` (WEB-RENAME-001..WEB-RENAME-003)
+#### `WEB-RENAME-*` (WEB-RENAME-001..WEB-RENAME-004)
 
 Location: `server/frontend/app/react-app/tests/rename.test.js`
 
 - `WEB-RENAME-001`: `Renames a file from the context menu`
 - `WEB-RENAME-002`: `Displays an error notification when file rename fails`
 - `WEB-RENAME-003`: `Warns and skip API request for invalid rename input`
+- `WEB-RENAME-004`: `Does not submit rename on Enter while IME composition is active`
 
 #### `WEB-DEL-*` (WEB-DEL-001..WEB-DEL-004)
 
