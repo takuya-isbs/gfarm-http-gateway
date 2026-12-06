@@ -5,7 +5,7 @@ import get_error_message from "@utils/error";
 
 async function getSymlink(symlink, get_fullpath) {
     const epath = encodePath(symlink);
-    const fullpath = `${API_URL}/symlink${epath}?get_fullpath${get_fullpath ? "on" : "off"}`;
+    const fullpath = `${API_URL}/symlink${epath}?get_fullpath=${get_fullpath ? "on" : "off"}`;
     const response = await apiFetch(fullpath, {
         credentials: "include",
     });

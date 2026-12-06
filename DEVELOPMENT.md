@@ -632,7 +632,7 @@ Location: `server/frontend/app/react-app/tests/create.dir.test.js`
 - `WEB-MKDIR-002`: `Displays an error notification when directory creation fails`
 - `WEB-MKDIR-003`: `Warns and skip API request for invalid directory name`
 
-#### `WEB-LINK-*` (WEB-LINK-001..WEB-LINK-004)
+#### `WEB-LINK-*` (WEB-LINK-001..WEB-LINK-005)
 
 Location: `server/frontend/app/react-app/tests/create.symlink.test.js`
 
@@ -640,6 +640,7 @@ Location: `server/frontend/app/react-app/tests/create.symlink.test.js`
 - `WEB-LINK-002`: `Creates a symbolic link to a directory from the context menu`
 - `WEB-LINK-003`: `Displays an error notification when symlink creation fails`
 - `WEB-LINK-004`: `Warns and skip API request when symlink target is missing`
+- `WEB-LINK-005`: `Sends get_fullpath query parameter in getSymlink`
 
 #### `WEB-UL-*` (WEB-UL-001..WEB-UL-012)
 

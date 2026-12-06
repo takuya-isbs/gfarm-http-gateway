@@ -65,6 +65,8 @@
 * include directories in Web UI file type filtering
 * WebUI: ignore `Enter` key submission during IME composition in rename and
   new-directory input modals
+* WebUI: fix missing `=` in the `get_fullpath` query parameter of `getSymlink`
+  (no impact on current features; fixed for future use)
 * Auth: remove the deprecated `session_state` check in the OIDC callback
 * API: update the legacy `/debug/` page and Starlette/FastAPI template response
   handling for current APIs

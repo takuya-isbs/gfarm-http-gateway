@@ -160,3 +160,25 @@ test("Warns and skip API request when symlink target is missing", async ({ page 
     await expect(notification).toContainText("All fields are required");
     expect(calls).toHaveLength(0);
 });
+
+// ID: WEB-LINK-005
+test("Sends get_fullpath query parameter in getSymlink", async ({ page }) => {
+    const requestedQueries = [];
+    await page.route("**/symlink/**", async (route, request) => {
+        requestedQueries.push(new URL(request.url()).search);
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ target: "/documents/report.docx" }),
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#/auth_error`);
+    await page.evaluate(async () => {
+        const { getSymlink } = await import("/src/utils/symlink.js");
+        await getSymlink("/symlinks/link_to_file", true);
+        await getSymlink("/symlinks/link_to_file", false);
+    });
+
+    expect(requestedQueries).toEqual(["?get_fullpath=on", "?get_fullpath=off"]);
+});
