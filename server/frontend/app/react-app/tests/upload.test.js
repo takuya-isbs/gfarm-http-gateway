@@ -377,8 +377,14 @@ test("Displays an error and show task status when upload fails", async ({ page }
     await expect(inputLocator).toBeAttached();
     await inputLocator.setInputFiles([`${DUMMYS}/${testFileName}`]);
 
-    await waitForProgressView(page, testFileName, "completed");
+    const taskCard = await waitForProgressView(page, testFileName, "error");
     expect(calls).toHaveLength(1);
+
+    const badge = taskCard.locator(".badge");
+    await expect(badge).toHaveClass(/bg-danger/);
+    await expect(taskCard.locator('[data-testid="task-message-0"]')).toContainText(
+        "(0/1) Upload failed"
+    );
 
     const errorNotification = page.locator('[data-testid^="notification-"]');
     await expect(errorNotification).toBeVisible();

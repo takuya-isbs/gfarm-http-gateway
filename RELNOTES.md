@@ -37,6 +37,9 @@
 * API: return HTTP 200 (instead of 204) with `Content-Length: 0` when opening
   or downloading an empty file via `GET /file` so browsers and clients can
   open empty files consistently
+* WebUI: show error status in the upload progress view when all files fail
+  (displaying the `error` badge and `Upload failed` message instead of
+  `completed`)
 * WebUI: display existing Gfarm entries containing NUL (`\x00`), CR (`\r`), or
   LF (`\n`) characters as greyed out and disabled (`Unsupported name`)
 * WebUI: wrap breadcrumb navigation items and long folder names across lines
