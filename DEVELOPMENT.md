@@ -492,7 +492,7 @@ Location: `client/cmd/gfarm-http/openapi_contract_test.go`
 
 - `CLI-SPEC-001`: `TestAPIRequestsMatchServerOpenAPI`
 
-#### `WEB-AUTH-*` (WEB-AUTH-001..WEB-AUTH-015)
+#### `WEB-AUTH-*` (WEB-AUTH-001..WEB-AUTH-017)
 
 Location: `server/frontend/app/react-app/tests/login.test.js`
 
@@ -511,6 +511,8 @@ Location: `server/frontend/app/react-app/tests/login.test.js`
 - `WEB-AUTH-013`: `Logs out via logout endpoint`
 - `WEB-AUTH-014`: `Serves root endpoint`
 - `WEB-AUTH-015`: `Serves debug endpoint`
+- `WEB-AUTH-016`: `Retries transient HTTP statuses in apiFetch and skips non-transient statuses`
+- `WEB-AUTH-017`: `Attaches X-CSRF-Token only for state-changing methods in apiFetch`
 
 #### `WEB-SET-*` (WEB-SET-001..WEB-SET-005)
 
@@ -650,7 +652,7 @@ Location: `server/frontend/app/react-app/tests/upload.test.js`
 - `WEB-UL-011`: `Rejects upload when target directory lacks write permission`
 - `WEB-UL-012`: `Cancels an ongoing upload and display cancellation status`
 
-#### `WEB-DL-*` (WEB-DL-001..WEB-DL-007)
+#### `WEB-DL-*` (WEB-DL-001..WEB-DL-008)
 
 Location: `server/frontend/app/react-app/tests/download.test.js`
 
@@ -661,6 +663,7 @@ Location: `server/frontend/app/react-app/tests/download.test.js`
 - `WEB-DL-005`: `Downloads an empty file with 0 bytes`
 - `WEB-DL-006`: `Displays an error when trying to download a nonexistent file`
 - `WEB-DL-007`: `Downloads a file with Japanese and space in its name via ZIP`
+- `WEB-DL-008`: `Fetches the target file when visiting the #download route`
 
 #### `WEB-GFPTAR-*` (WEB-GFPTAR-001..WEB-GFPTAR-009)
 

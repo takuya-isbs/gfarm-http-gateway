@@ -452,3 +452,52 @@ test("Serves debug endpoint", async ({ page }) => {
 
     expect(debugStatus).toBe(200);
 });
+
+// ID: WEB-AUTH-016
+test("Retries transient HTTP statuses in apiFetch and skips non-transient statuses", async ({
+    page,
+}) => {
+    let transientCalls = 0;
+    let nonTransientCalls = 0;
+
+    await page.route(`${API_URL}/retry-test`, async (route) => {
+        transientCalls += 1;
+        await route.fulfill({ status: transientCalls === 1 ? 503 : 200, body: "ok" });
+    });
+    await page.route(`${API_URL}/no-retry-test`, async (route) => {
+        nonTransientCalls += 1;
+        await route.fulfill({ status: 400, body: "bad" });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#/auth_error`);
+    const statuses = await page.evaluate(async (apiUrl) => {
+        const { apiFetch } = await import("/src/utils/apiFetch.js");
+        const r1 = await apiFetch(`${apiUrl}/retry-test`, { method: "GET" });
+        const r2 = await apiFetch(`${apiUrl}/no-retry-test`, { method: "GET" });
+        return [r1.status, r2.status];
+    }, API_URL);
+
+    expect(statuses).toEqual([200, 400]);
+    expect(transientCalls).toBe(2);
+    expect(nonTransientCalls).toBe(1);
+});
+
+// ID: WEB-AUTH-017
+test("Attaches X-CSRF-Token only for state-changing methods in apiFetch", async ({ page }) => {
+    const seenHeaders = {};
+    await page.route(`${API_URL}/csrf-method-test`, async (route, request) => {
+        seenHeaders[request.method().toUpperCase()] = request.headers()["x-csrf-token"] || null;
+        await route.fulfill({ status: 200, body: "ok" });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#/auth_error`);
+    await page.evaluate(async (apiUrl) => {
+        const { apiFetch, setCsrfToken } = await import("/src/utils/apiFetch.js");
+        setCsrfToken("csrf-xyz");
+        await apiFetch(`${apiUrl}/csrf-method-test`, { method: "GET" });
+        await apiFetch(`${apiUrl}/csrf-method-test`, { method: "POST" });
+    }, API_URL);
+
+    expect(seenHeaders.GET).toBeNull();
+    expect(seenHeaders.POST).toBe("csrf-xyz");
+});

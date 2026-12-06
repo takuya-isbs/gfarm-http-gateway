@@ -11,6 +11,7 @@ const {
     ROUTE_STORAGE,
     ZIPNAME,
     API_URL,
+    ROUTE_DOWNLOAD,
 } = require("./test_func");
 
 let mockState = null;
@@ -224,4 +225,14 @@ test("Downloads a file with Japanese and space in its name via ZIP", async ({
 
     const params = new URLSearchParams(zipPostData);
     expect(params.getAll("paths")).toContain(`${currentDirectory}/${specialName}`);
+});
+
+// ID: WEB-DL-008
+test("Fetches the target file when visiting the #download route", async ({ page }) => {
+    const responsePromise = page.waitForResponse(
+        (res) => res.url().includes("/file/documents/report.docx") && res.status() === 200
+    );
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_DOWNLOAD}/documents/report.docx`);
+    const response = await responsePromise;
+    expect(response.ok()).toBe(true);
 });
