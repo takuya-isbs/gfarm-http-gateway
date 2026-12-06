@@ -4,7 +4,7 @@
 
 ## New configuration directive
 
-* add TOML configuration support (`gfarm-http-gateway.toml` as default, keeping
+* API/Auth: add TOML configuration support (`gfarm-http-gateway.toml` as default, keeping
   legacy `gfarm-http-gateway.conf` compatibility), top-level
   `oidc_max_attempts` / `oidc_retry_interval` settings, and `[[oidc]]`
   array-of-tables syntax for multiple OpenID Connect providers (`id`,
@@ -14,58 +14,64 @@
 
 ## Updated feature
 
-* support `cryptography >= 51.0.0` by normalizing standard Base64
+* Auth: support `cryptography >= 51.0.0` by normalizing standard Base64
   characters (`+`, `/`) in `[session].secret` / `GFARM_HTTP_SESSION_SECRET`
   to URL-safe Base64 (`-`, `_`)
-* require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE` at startup
-* allow selecting the target Gfarm username on the login page (e.g., for
+* Auth: allow selecting the target Gfarm username on the login page (e.g., for
   `cyrus-sasl-xoauth2-idp` group/shared accounts), controlled per provider via
   `allow_username` and `allowed_usernames`
-* verify JWT issuers per `[[oidc]]` provider (with discovery metadata fallback)
-  and support per-provider `request_scopes` for login requests and
+* Auth: verify JWT issuers per `[[oidc]]` provider (with discovery metadata
+  fallback) and support per-provider `request_scopes` for login requests and
   `token_required_scopes` for access token validation
-* accept case-insensitive `Basic` and `Bearer` schemes in the `Authorization`
-  header
-* expose supported API options on `/debug/`
-* update bundled Gfarm in container images to 2.8.12 and the React build
-  environment to Node.js 26
-* unify Compose examples into `server/compose.yaml.sample`
-* add CSRF token validation alongside `SameSite=Lax` (defense in depth) via
-  `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
+* Auth: accept case-insensitive `Basic` and `Bearer` schemes in the
+  `Authorization` header
+* Auth: add CSRF token validation alongside `SameSite=Lax` (defense in depth)
+  via `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
   mismatch) for session-cookie requests while exempting `Authorization` header
-* reject NUL (`\x00`), CR (`\r`), and LF (`\n`) characters in API file/directory
-  paths (`400 Bad Request`), and display existing Gfarm entries with those
-  characters as greyed out and disabled (`Unsupported name`) in the Web UI
-* return NDJSON (`{"name": ...}`) from `GET /dir` when `long_format=false` and
-  `output_format=json` (fixing `gfarm-http ls -j`)
-* wrap breadcrumb navigation items and long folder names across lines in the
-  Web UI without horizontal overflow
   requests
-* validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
+* API: expose supported API options on `/debug/`
+* API: reject NUL (`\x00`), CR (`\r`), and LF (`\n`) characters in API
+  file/directory paths (`400 Bad Request`)
+* API: return NDJSON (`{"name": ...}`) from `GET /dir` when `long_format=false`
+  and `output_format=json` (fixing `gfarm-http ls -j`)
+* API: return HTTP 200 (instead of 204) with `Content-Length: 0` when opening
+  or downloading an empty file via `GET /file` so browsers and clients can
+  open empty files consistently
+* WebUI: display existing Gfarm entries containing NUL (`\x00`), CR (`\r`), or
+  LF (`\n`) characters as greyed out and disabled (`Unsupported name`)
+* WebUI: wrap breadcrumb navigation items and long folder names across lines
+  without horizontal overflow
+* Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
+  at startup
+* Config: validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
   (require a delimited `tmp`/`temp` path token, ownership by the running
   user, and mode `0700`; create with `0700` if missing; and clean up
   `tokens`/`tartmp` subdirectories in Python instead of `gfarm-http-gateway.sh`)
+* Build: update container images to Ubuntu 26.04 base, bundled Gfarm to
+  2.8.12, and the React build environment to Node.js 26
+* Build: update Python and React dependencies
+* Build: unify Compose examples into `server/compose.yaml.sample`
 
 ## Bug fix
 
-* fail at startup when the `gfarm-http-gateway` configuration file or
+* Config: fail at startup when the `gfarm-http-gateway` configuration file or
   `gfarm_config_file` does not exist (`/dev/null` is allowed for
   `GFARM_HTTP_CONFIG_FILE`)
-* fix Web UI navigation when a directory contains only one subdirectory so
+* WebUI: fix navigation when a directory contains only one subdirectory so
   clicking it opens that directory instead of returning to the parent with the
   detail panel open
-* distinguish authentication failures from Gfarm connection errors in `/user_info`
+* Auth: distinguish authentication failures from Gfarm connection errors in `/user_info`
 * normalize leading zeros in file permission `Mode` on the Web UI detail panel
 * include directories in Web UI file type filtering
-* remove the deprecated `session_state` check in the OIDC callback
-* update the legacy `/debug/` page and Starlette/FastAPI template response
+* Auth: remove the deprecated `session_state` check in the OIDC callback
+* API: update the legacy `/debug/` page and Starlette/FastAPI template response
   handling for current APIs
 
 ## Documentation
 
-* update session secret generation examples in configuration samples and
+* Auth: update session secret generation examples in configuration samples and
   `server/README.md` to `openssl rand -base64 32 | tr '+/' '-_'`
-* document TOML configuration, multi-provider OIDC setup (including
+* Config(Auth,Dev): document TOML configuration, multi-provider OIDC setup (including
   `server/gfarm-http-gateway-for-HPCI.toml.sample`), explicit Gfarm client
   configuration (`GFARM_CONFIG_FILE` and `~/.gfarm2rc` are not used),
   `GFARM_HTTP_CONFIG_FILE=/dev/null` startup, and `DEVELOPMENT.md` test/runbook
