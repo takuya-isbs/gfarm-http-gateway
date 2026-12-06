@@ -70,6 +70,9 @@
   new-directory input modals
 * WebUI: fix missing `=` in the `get_fullpath` query parameter of `getSymlink`
   (no impact on current features; fixed for future use)
+* WebUI: ensure the upload progress bar updates to the final percentage on
+  completion (fixing cases where fast or empty-file uploads stayed below 100%
+  due to progress update throttling)
 * Auth: remove the deprecated `session_state` check in the OIDC callback
 * API: update the legacy `/debug/` page and Starlette/FastAPI template response
   handling for current APIs

@@ -474,3 +474,31 @@ test("Cancels an ongoing upload and display cancellation status", async ({ page 
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+// ID: WEB-UL-013
+test("Sets progress bar to 100% when uploading an empty file", async ({ page }) => {
+    const currentDirectory = "/";
+    const testFileName = "empty_progress.txt";
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+
+    await clickMenuItemFromNewMenu(page, "upload-file");
+
+    const inputLocator = page.locator('input[type="file"][multiple]:not([webkitdirectory])');
+    await expect(inputLocator).toBeAttached();
+    await inputLocator.setInputFiles({
+        name: testFileName,
+        mimeType: "text/plain",
+        buffer: Buffer.alloc(0),
+    });
+
+    const taskCard = await waitForProgressView(page, testFileName, "completed");
+    await expect(taskCard.locator('[role="progressbar"]')).toHaveCSS("width", /.+/);
+    await expect(taskCard.locator('[role="progressbar"]')).toHaveAttribute(
+        "style",
+        /width:\s*100%/
+    );
+    await expect(taskCard.locator('[data-testid="task-message-0"]')).toContainText(
+        "(1/1) Upload completed"
+    );
+});

@@ -411,3 +411,29 @@ test("Cancels an ongoing gfptar operation", async ({ page }) => {
     gate.resolve();
     await page.unrouteAll({ behavior: "ignoreErrors" });
 });
+
+// ID: WEB-GFPTAR-010
+test("Shows error status when gfptar stream emits an error string", async ({ page }) => {
+    await mockEndpoint(page, "POST", "/gfptar", {
+        statusCode: 200,
+        contentType: "application/x-ndjson",
+        response: JSON.stringify({ message: "", error: "tar failed string" }) + "\n",
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+
+    for (const fileName of filesToGfptar) {
+        await checkItem(page, fileName);
+    }
+
+    await clickMenuItemFromMenu(page, "gfptar");
+
+    const gfptarModal = page.locator('[data-testid="gfptar-modal"]');
+    await expect(gfptarModal).toBeVisible();
+    await gfptarModal.locator('[id="outdir-input"]').fill(archiveName);
+    await gfptarModal.locator('[id="mode-create"]').click();
+    await gfptarModal.locator('[data-testid="modal-button-confirm"]').click();
+
+    await expect(gfptarModal).not.toBeVisible();
+    await waitForProgressView(page, archiveName, "tar failed string", "error");
+});

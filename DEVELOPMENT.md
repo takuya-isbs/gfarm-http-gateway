@@ -658,6 +658,7 @@ Location: `server/frontend/app/react-app/tests/upload.test.js`
 - `WEB-UL-010`: `Displays an error and show task status when upload fails`
 - `WEB-UL-011`: `Rejects upload when target directory lacks write permission`
 - `WEB-UL-012`: `Cancels an ongoing upload and display cancellation status`
+- `WEB-UL-013`: `Sets progress bar to 100% when uploading an empty file`
 
 #### `WEB-DL-*` (WEB-DL-001..WEB-DL-008)
 
@@ -672,7 +673,7 @@ Location: `server/frontend/app/react-app/tests/download.test.js`
 - `WEB-DL-007`: `Downloads a file with Japanese and space in its name via ZIP`
 - `WEB-DL-008`: `Fetches the target file when visiting the #download route`
 
-#### `WEB-GFPTAR-*` (WEB-GFPTAR-001..WEB-GFPTAR-009)
+#### `WEB-GFPTAR-*` (WEB-GFPTAR-001..WEB-GFPTAR-010)
 
 Location: `server/frontend/app/react-app/tests/gfptar.test.js`
 
@@ -685,6 +686,7 @@ Location: `server/frontend/app/react-app/tests/gfptar.test.js`
 - `WEB-GFPTAR-007`: `Displays an error and show task status when tar operation fails`
 - `WEB-GFPTAR-008`: `Shows error status when gfptar stream emits an error array`
 - `WEB-GFPTAR-009`: `Cancels an ongoing gfptar operation`
+- `WEB-GFPTAR-010`: `Shows error status when gfptar stream emits an error string`
 
 #### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-005)
 

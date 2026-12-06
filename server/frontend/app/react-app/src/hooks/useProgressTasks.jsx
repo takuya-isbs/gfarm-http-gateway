@@ -236,11 +236,15 @@ function useProgressTasks(refreshItems, addNotification) {
 
         // finish
         const completed = perFilePercent.filter((x) => x && x.done && x.value >= 100).length;
+        const overall = Math.floor(
+            perFilePercent.reduce((acc, x) => acc + (x?.value ?? 0), 0) / Math.max(1, total)
+        );
         const allFailed = !cancelled && completed === 0;
         setTasks((prev) =>
             prev.map((task) =>
                 task.taskId === taskId
                     ? updateTask(task, {
+                          value: overall,
                           status: cancelled ? "cancelled" : allFailed ? "error" : "completed",
                           message: cancelled
                               ? `(${completed}/${total}) Upload cancelled`
