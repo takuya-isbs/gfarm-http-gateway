@@ -2838,3 +2838,44 @@ async def test_gfls_generator_merges_newline_in_filename() -> None:
     assert isinstance(entries[1], gfarm_commands.Gfls_Entry)
     assert entries[1].name == "normal.txt"
 
+
+# ID: API-LIST-010
+@pytest.mark.asyncio
+async def test_dir_list_long_format_false_respects_output_format(
+    mock_claims: Any,
+    mock_get_file_info_not_file: Any,
+) -> None:
+    """Verify GET /dir with long_format=false returns JSON when output_format=json."""
+    mock_proc_json = Mock()
+    mock_proc_json.stdout = asyncio.StreamReader()
+    mock_proc_json.stdout.feed_data(b"file1.txt\nfile2.txt\n")
+    mock_proc_json.stdout.feed_eof()
+    mock_proc_json.stderr = asyncio.StreamReader()
+    mock_proc_json.stderr.feed_eof()
+    mock_proc_json.wait = AsyncMock(return_value=0)
+
+    with patch("gfarm_commands.gfls", new=AsyncMock(return_value=mock_proc_json)):
+        resp_json = client.get(
+            "/dir/tmp?long_format=false&output_format=json",
+            headers=req_headers_oidc_auth,
+        )
+    assert resp_json.status_code == 200
+    lines = [json.loads(line) for line in resp_json.text.strip().splitlines()]
+    assert lines == [{"name": "file1.txt"}, {"name": "file2.txt"}]
+
+    mock_proc_plain = Mock()
+    mock_proc_plain.stdout = asyncio.StreamReader()
+    mock_proc_plain.stdout.feed_data(b"file1.txt\nfile2.txt\n")
+    mock_proc_plain.stdout.feed_eof()
+    mock_proc_plain.stderr = asyncio.StreamReader()
+    mock_proc_plain.stderr.feed_eof()
+    mock_proc_plain.wait = AsyncMock(return_value=0)
+
+    with patch("gfarm_commands.gfls", new=AsyncMock(return_value=mock_proc_plain)):
+        resp_plain = client.get(
+            "/dir/tmp?long_format=false&output_format=plain",
+            headers=req_headers_oidc_auth,
+        )
+    assert resp_plain.status_code == 200
+    assert resp_plain.text == "file1.txt\nfile2.txt\n"
+

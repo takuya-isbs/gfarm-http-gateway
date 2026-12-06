@@ -479,8 +479,10 @@ async def dir_list(gfarm_path: str,
                         # output_data.append(entry.line_dump())
                         yield entry.line_dump() + "\n"
                 else:
-                    # output_data.append(entry)
-                    yield entry + "\n"
+                    if output_format == 'json':
+                        yield json.dumps({"name": entry}) + "\n"
+                    else:
+                        yield entry + "\n"
         except RuntimeError as e:
             err = gf.classify_gfarm_error([str(e)])
             message = f"Failed to execute gfls: path={gfarm_path} : {str(e)}"

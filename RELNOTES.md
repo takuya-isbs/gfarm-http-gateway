@@ -36,6 +36,8 @@
 * reject NUL (`\x00`), CR (`\r`), and LF (`\n`) characters in API file/directory
   paths (`400 Bad Request`), and display existing Gfarm entries with those
   characters as greyed out and disabled (`Unsupported name`) in the Web UI
+* return NDJSON (`{"name": ...}`) from `GET /dir` when `long_format=false` and
+  `output_format=json` (fixing `gfarm-http ls -j`)
   requests
 * validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
   (require a delimited `tmp`/`temp` path token, ownership by the running

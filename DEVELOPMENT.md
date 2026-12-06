@@ -396,7 +396,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 
 - `API-HTTP-001`: `test_http_request_transient_status_retry`
 
-#### `API-LIST-*` (API-LIST-001..API-LIST-009)
+#### `API-LIST-*` (API-LIST-001..API-LIST-010)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -409,6 +409,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-007`: `test_dir_list_err`
 - `API-LIST-008`: `test_dir_list_ign_err`
 - `API-LIST-009`: `test_gfls_generator_merges_newline_in_filename`
+- `API-LIST-010`: `test_dir_list_long_format_false_respects_output_format`
 
 #### `API-FILE-*` (API-FILE-001..API-FILE-015)
 
