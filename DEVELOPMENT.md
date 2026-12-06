@@ -396,7 +396,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 
 - `API-HTTP-001`: `test_http_request_transient_status_retry`
 
-#### `API-LIST-*` (API-LIST-001..API-LIST-008)
+#### `API-LIST-*` (API-LIST-001..API-LIST-009)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -408,6 +408,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-006`: `test_dir_list_json`
 - `API-LIST-007`: `test_dir_list_err`
 - `API-LIST-008`: `test_dir_list_ign_err`
+- `API-LIST-009`: `test_gfls_generator_merges_newline_in_filename`
 
 #### `API-FILE-*` (API-FILE-001..API-FILE-015)
 
@@ -427,7 +428,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-012`: `test_get_symlink`
 - `API-FILE-013`: `test_file_copy`
 - `API-FILE-014`: `test_attr_with_japanese_and_space_path`
-- `API-FILE-015`: `test_move_with_japanese_space_and_newline_paths`
+- `API-FILE-015`: `test_move_rejects_control_characters_in_path`
 
 #### `API-ARCH-*` (API-ARCH-001..API-ARCH-010)
 
@@ -521,7 +522,7 @@ Location: `server/frontend/app/react-app/tests/settings.modal.test.js`
 - `WEB-SET-004`: `Updates and reset upload parallel limit in Settings`
 - `WEB-SET-005`: `Redirects to #auth_error when an API request returns 401`
 
-#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-007)
+#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-008)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -532,6 +533,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-LIST-005`: `Scrolls to a deeply virtualized row`
 - `WEB-LIST-006`: `Renames an off-screen virtualized row and refresh the list`
 - `WEB-LIST-007`: `Selects all items via header checkbox and keyboard shortcuts`
+- `WEB-LIST-008`: `Displays unsupported name badge and disables controls for filenames with newline`
 
 #### `WEB-SORT-*` (WEB-SORT-001..WEB-SORT-007)
 

@@ -24,6 +24,10 @@ This repository contains two components:
   - **Permissions & ACL**: view and edit access control
   - **Details**: inspect metadata and properties
 
+## Limitations
+
+- File names and directory paths containing NUL (`\x00`) or newline characters (`\r`, `\n`) are not supported. API requests with these characters are rejected (`400 Bad Request`), and existing entries in Gfarm are shown greyed out and disabled in the Web UI (rename them using Gfarm CLI such as `gfmv`).
+
 ## Related Documents
 
 For setup, configuration, and detailed usage, see:

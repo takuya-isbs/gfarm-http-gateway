@@ -16,6 +16,7 @@ const {
     toNDJSON,
     FRONTEND_URL,
     ROUTE_STORAGE,
+    API_URL,
 } = require("./test_func");
 
 function getRowListSelector(page) {
@@ -899,4 +900,41 @@ test("Navigates into the sole directory when a directory has only one subdirecto
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${childPath}`);
     await isVisible(page, innerFileName);
     await expect(page.locator(".custom-sidepanel")).toHaveClass(/hide/);
+});
+
+// ID: WEB-LIST-008
+test("Displays unsupported name badge and disables controls for filenames with newline", async ({
+    page,
+}) => {
+    const rawName = "bad\nfile.txt";
+    const sanitizedName = "badfile.txt";
+
+    await page.route(`${API_URL}/dir/documents*`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body:
+                JSON.stringify({
+                    name: rawName,
+                    path: `/documents/${rawName}`,
+                    type: "file",
+                    size: 10,
+                    mode: "0644",
+                    user: "user1",
+                    group: "group1",
+                    mtime: 1717232400,
+                }) + "\n",
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    const row = page.locator('[data-testid="listview"] .file-list').filter({
+        hasText: sanitizedName,
+    });
+    await expect(row).toBeVisible();
+    await expect(row).toHaveClass(/text-muted/);
+    await expect(row).toContainText(sanitizedName);
+    await expect(row.getByTestId("unsupported-name-badge")).toBeVisible();
+    await expect(row.locator('input[type="checkbox"]')).toBeDisabled();
+    await expect(row.locator("button")).toHaveCount(0);
 });

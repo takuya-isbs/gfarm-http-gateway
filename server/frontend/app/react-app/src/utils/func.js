@@ -524,3 +524,20 @@ export function normalizeParallelLimit(raw) {
 
     return clamp(Math.trunc(num), PARALLEL_LIMIT_MIN, PARALLEL_LIMIT_MAX);
 }
+
+// Disallow NUL (\x00: C/POSIX path terminator) and CR/LF (\r, \n: HTTP/CRLF injection,
+// NDJSON corruption, and Starlette PathConvertor 404).
+// Keep in sync with CONTROL_CHARS_RE in server/api/routes.py.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS_RE = /[\x00\r\n]/;
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS_GLOBAL_RE = /[\x00\r\n]/g;
+
+export function hasControlChars(value) {
+    return typeof value === "string" && CONTROL_CHARS_RE.test(value);
+}
+
+export function sanitizeDisplayName(value) {
+    if (typeof value !== "string") return "";
+    return value.replace(CONTROL_CHARS_GLOBAL_RE, "");
+}

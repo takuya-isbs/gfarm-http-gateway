@@ -3,7 +3,7 @@ import { VList } from "virtua";
 import FileIcon from "@components/FileListView/FileIcon";
 import { ItemMenu } from "@components/FileListView/FileActionMenu";
 import SortDropDownMenu, { getSortIcon } from "@components/FileListView/SortDropDownMenu";
-import { formatFileSize, getTimeStr } from "@utils/func";
+import { formatFileSize, getTimeStr, hasControlChars, sanitizeDisplayName } from "@utils/func";
 import { useViewMode } from "@context/ViewModeContext";
 import { useDateFormat } from "@context/DateFormatContext";
 import "@css/FileListView.css";
@@ -30,9 +30,11 @@ const RowView = memo(function RowView({
     closeContextMenu,
     isButtonMenuOpenFor,
 }) {
+    const isUnsupportedName = hasControlChars(item.name);
+
     return (
         <div
-            className={`align-middle d-grid file-list ${isLastSelected ? "file-list-active" : ""}`}
+            className={`align-middle d-grid file-list ${isLastSelected ? "file-list-active" : ""} ${isUnsupportedName ? "text-muted opacity-50" : ""}`}
             style={{
                 gridTemplateColumns: "40px 36px 1fr 140px 180px 56px",
                 alignItems: "center",
@@ -40,16 +42,27 @@ const RowView = memo(function RowView({
                 padding: "0 8px",
                 borderBottom: "1px solid var(--bs-border-color, #eee)",
             }}
-            onContextMenu={onContextMenu}
+            onContextMenu={(e) => {
+                if (isUnsupportedName) {
+                    e.preventDefault();
+                    return;
+                }
+                onContextMenu(e);
+            }}
             data-testid={`row-${item.name}`}
-            onClick={() => onClick(!isSelected, item)}
-            onDoubleClick={() => onDoubleClick(item)}
+            onClick={() => {
+                if (!isUnsupportedName) onClick(!isSelected, item);
+            }}
+            onDoubleClick={() => {
+                if (!isUnsupportedName) onDoubleClick(item);
+            }}
         >
             <div onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
                 <input
                     type="checkbox"
                     id={"checkbox-" + item.name}
                     className="form-check-input"
+                    disabled={isUnsupportedName}
                     onChange={(e) => onCheck(e.target.checked, item)}
                     checked={isSelected}
                 />
@@ -71,10 +84,18 @@ const RowView = memo(function RowView({
                     className="file-item-name"
                     onClick={(e) => {
                         e.stopPropagation();
-                        onClick(!isSelected, item, true);
+                        if (!isUnsupportedName) onClick(!isSelected, item, true);
                     }}
                 >
-                    {item.name}
+                    {hasControlChars(item.name) ? sanitizeDisplayName(item.name) : item.name}
+                    {hasControlChars(item.name) && (
+                        <span
+                            className="badge bg-warning text-dark ms-2"
+                            data-testid="unsupported-name-badge"
+                        >
+                            Unsupported name
+                        </span>
+                    )}
                 </div>
             </div>
 
@@ -83,12 +104,14 @@ const RowView = memo(function RowView({
             <div className="text-nowrap">{getTimeStr(item.mtime, dateFormat)}</div>
 
             <div onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-                <ItemMenu
-                    item={item}
-                    isOpen={isButtonMenuOpenFor(item)}
-                    onOpen={openContextMenu}
-                    onClose={closeContextMenu}
-                />
+                {!isUnsupportedName && (
+                    <ItemMenu
+                        item={item}
+                        isOpen={isButtonMenuOpenFor(item)}
+                        onOpen={openContextMenu}
+                        onClose={closeContextMenu}
+                    />
+                )}
             </div>
         </div>
     );
@@ -159,7 +182,15 @@ const RowSmView = memo(function RowSmView({
                                         onClick(!isSelected, item, true);
                                     }}
                                 >
-                                    {item.name}
+                                    {hasControlChars(item.name) ? sanitizeDisplayName(item.name) : item.name}
+                    {hasControlChars(item.name) && (
+                        <span
+                            className="badge bg-warning text-dark ms-2"
+                            data-testid="unsupported-name-badge"
+                        >
+                            Unsupported name
+                        </span>
+                    )}
                                 </div>
                             </div>
                             <div className="small-info">

@@ -33,6 +33,9 @@
 * add CSRF token validation alongside `SameSite=Lax` (defense in depth) via
   `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
   mismatch) for session-cookie requests while exempting `Authorization` header
+* reject NUL (`\x00`), CR (`\r`), and LF (`\n`) characters in API file/directory
+  paths (`400 Bad Request`), and display existing Gfarm entries with those
+  characters as greyed out and disabled (`Unsupported name`) in the Web UI
   requests
 * validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
   (require a delimited `tmp`/`temp` path token, ownership by the running

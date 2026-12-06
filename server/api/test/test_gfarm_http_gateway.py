@@ -2792,19 +2792,49 @@ async def test_attr_with_japanese_and_space_path(
 
 # ID: API-FILE-015
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
-async def test_move_with_japanese_space_and_newline_paths(
-    mock_claims: Any, mock_exec: Any
+async def test_move_rejects_control_characters_in_path(
+    mock_claims: Any,
 ) -> None:
-    """Verify POST /move preserves Japanese, space, and newline in src and dst."""
+    """Verify POST /move rejects paths containing newline or control characters."""
     src_path = "/tmp/日本語 フォルダ/元\nファイル.txt"
-    dst_path = "/tmp/日本語 フォルダ/先\nファイル.txt"
+    dst_path = "/tmp/日本語 フォルダ/先ファイル.txt"
     resp = client.post(
         "/move",
         json={"source": src_path, "destination": dst_path},
         headers=req_headers_oidc_auth,
     )
-    assert resp.status_code == 200
-    args, _kwargs = mock_exec.call_args
-    assert args == ("gfmv", src_path, dst_path)
+    assert resp.status_code == 400
+    assert "Control characters" in resp.json()["detail"]
+
+
+# ID: API-LIST-009
+@pytest.mark.asyncio
+async def test_gfls_generator_merges_newline_in_filename() -> None:
+    """Verify gfls_generator merges continuation lines for newline filenames."""
+    stdout = (
+        b"-rw-r--r-- 1 ubuntu gfarm 0 Dec  6 07:13:00 2026 a b\n"
+        b"c\n"
+        b"-rw-r--r-- 1 ubuntu gfarm 5 Dec  6 07:13:00 2026 normal.txt\n"
+    )
+    mock_proc = Mock()
+    mock_proc.stdout = asyncio.StreamReader()
+    mock_proc.stdout.feed_data(stdout)
+    mock_proc.stdout.feed_eof()
+    mock_proc.stderr = asyncio.StreamReader()
+    mock_proc.stderr.feed_eof()
+    mock_proc.wait = AsyncMock(return_value=0)
+
+    with patch("gfarm_commands.gfls", new=AsyncMock(return_value=mock_proc)):
+        entries = [
+            e
+            async for e in gfarm_commands.gfls_generator(
+                {}, "/tmp", is_file=False, long_format=True, recursive=False
+            )
+        ]
+
+    assert len(entries) == 2
+    assert isinstance(entries[0], gfarm_commands.Gfls_Entry)
+    assert entries[0].name == "a b\nc"
+    assert isinstance(entries[1], gfarm_commands.Gfls_Entry)
+    assert entries[1].name == "normal.txt"
 

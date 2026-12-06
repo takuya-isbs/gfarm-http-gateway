@@ -584,6 +584,7 @@ async def gfls_generator(
     elist: list[str] = []
     stderr_task = asyncio.create_task(log_stderr("gfls", p, elist))
     seen_lines = []
+    pending_entry: Gfls_Entry | None = None
 
     async for raw in p.stdout:  # Get each line separated by a newline (\n)
         line = raw.decode("utf-8", errors="replace").rstrip("\n")
@@ -604,14 +605,33 @@ async def gfls_generator(
             logger.error(f"gfls_generator: {str(e)}")
             logger.debug(line)
         if isinstance(entry, Gfls_Entry):
+            if pending_entry is not None:
+                yield pending_entry
             entry.set_dirname(dirname)
-            yield entry
+            pending_entry = entry
             continue
+
+        if (
+            long_format
+            and pending_entry is not None
+            and not (recursive and line.endswith(":"))
+        ):
+            # Continuation line of a filename containing a newline (\n)
+            pending_entry.name = f"{pending_entry.name}\n{line}"
+            pending_entry.set_dirname(dirname)
+            continue
+
+        if pending_entry is not None:
+            yield pending_entry
+            pending_entry = None
 
         if recursive:
             dirname = os.path.normpath(line[:-1])
         else:
             yield line
+
+    if pending_entry is not None:
+        yield pending_entry
 
     await stderr_task
     return_code = await p.wait()

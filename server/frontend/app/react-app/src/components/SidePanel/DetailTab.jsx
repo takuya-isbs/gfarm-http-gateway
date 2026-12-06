@@ -1,5 +1,5 @@
 import React from "react";
-import { formatBytes, getTimeStr } from "@utils/func";
+import { formatBytes, getTimeStr, hasControlChars } from "@utils/func";
 import { useDateFormat } from "@context/DateFormatContext";
 import PropTypes from "prop-types";
 
@@ -34,8 +34,15 @@ function DetailTab({ active, detailContent }) {
         },
     ].filter(Boolean);
 
+    const hasInvalidChars = hasControlChars(detailContent?.File || "");
+
     return (
         <div>
+            {hasInvalidChars && (
+                <div className="alert alert-warning mt-3" role="alert" data-testid="unsupported-name-alert">
+                    This filename contains control characters and cannot be operated in the Web UI. Please rename it using Gfarm CLI (<code>gfmv</code>).
+                </div>
+            )}
             <table className="table table-striped table-bordered mt-4">
                 <tbody>
                     {rows.map(({ label, value }) => (

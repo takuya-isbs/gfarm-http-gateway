@@ -6,6 +6,7 @@ import json
 import mimetypes
 import os
 import random
+import re
 import string
 import threading
 import time
@@ -319,6 +320,7 @@ def get_content_type(filename: str) -> Any:
 
 
 def fullpath(path: str) -> Any:
+    validate_gfarm_path(path)
     if path.startswith(gw.GFARM_PREFIX + ":"):
         return path
     return "/" + path
@@ -346,6 +348,20 @@ EXC_TO_STATUS = {
     RuntimeError: status.HTTP_500_INTERNAL_SERVER_ERROR,
     gf.AuthenticationError: status.HTTP_401_UNAUTHORIZED
 }
+
+# Disallow NUL (\x00: C/POSIX path terminator) and CR/LF (\r, \n: HTTP/CRLF injection,
+# NDJSON corruption, and Starlette PathConvertor 404).
+# Keep in sync with CONTROL_CHARS_RE in server/frontend/app/react-app/src/utils/func.js.
+CONTROL_CHARS_RE = re.compile(r"[\x00\r\n]")
+
+
+def validate_gfarm_path(path: str) -> str:
+    if CONTROL_CHARS_RE.search(path):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Control characters are not allowed in path",
+        )
+    return path
 
 
 def raise_gfarm_http_error(
@@ -1282,8 +1298,8 @@ async def move_rename(request: Request,
     gw.check_csrf(request, x_csrf_token)
     opname = "gfmv"
     apiname = "/move"
-    src = move_data.source
-    dest = move_data.destination
+    src = validate_gfarm_path(move_data.source)
+    dest = validate_gfarm_path(move_data.destination)
     env = await gw.set_env(request, authorization)
     gf.log_operation(env, request.method, apiname, opname,
                   {"src": src, "dest": dest})
