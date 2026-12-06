@@ -29,7 +29,7 @@ target "http-gw-systemd" {
   dockerfile = "e2e-test/docker-dist/Dockerfile.systemd"
   tags       = ["gfarm-http-gateway-docker-dist:systemd"]
   contexts = {
-    "docker-image://gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VERSION}" = "target:http-gw-python3_15"
+    "gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VERSION}" = "target:http-gw-python3_15"
   }
   args = {
     PYTHON_VERSION = GFARM_HTTP_PYTHON_VERSION

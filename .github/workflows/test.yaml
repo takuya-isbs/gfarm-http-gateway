@@ -203,6 +203,8 @@ jobs:
     name: Update Python requirements
     # unit-test-webkit is intentionally excluded: it runs Node.js/Playwright
     # WebKit tests only (without Python requirements) and is isolated due to flakiness.
+    # e2e-test-systemd is also excluded because Python 3.15 is already tested by e2e-test-python3_15;
+    # e2e-test-systemd only verifies that the systemd configuration works properly.
     needs:
       - prepare-requirements
       - unit-test
