@@ -9,7 +9,7 @@ DOCKER_DIST_PROJECT_DIR ?= $(abspath ../../..)
 DOCKER_DIST_COMPOSE_ENV_FILES ?= --env-file .env
 COMPOSE = docker compose $(DOCKER_DIST_COMPOSE_ENV_FILES) -f $(abspath $(DOCKER_DIST_COMPOSE_FILE)) --project-directory $(DOCKER_DIST_PROJECT_DIR)
 
-.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild pull test-e2e test-e2e-matrix list-webui-cases test-webui clean-test-cache
+.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild pull test-e2e test-e2e-matrix test-e2e-https test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd list-webui-cases test-webui clean-test-cache
 
 export GFARM_HTTP_WEBUI_CASE
 export GFARM_HTTP_PLAYWRIGHT_CACHE_HOME
@@ -43,6 +43,9 @@ compose-up-python3.11-nobuild:
 compose-up-python3.15-nobuild:
 	$(COMPOSE) up -d --no-build --force-recreate http-gw nginx
 
+compose-up-systemd-nobuild:
+	$(COMPOSE) up -d --no-build --force-recreate http-gw-systemd
+
 pull:
 	$(COMPOSE) pull --ignore-buildable --ignore-pull-failures --quiet
 
@@ -53,6 +56,22 @@ test-e2e:
 # Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*
 test-e2e-matrix:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh"
+
+# Test IDs: E2E-HTTPS-001
+test-e2e-https:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-https"
+
+# Test IDs: E2E-PYTHON-V311-001
+test-e2e-python3-11:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-python3-11"
+
+# Test IDs: E2E-PYTHON-V315-001
+test-e2e-python3-15:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-python3-15"
+
+# Test IDs: E2E-SYSTEMD-001
+test-e2e-systemd:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-systemd"
 
 list-webui-cases:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh" --list-webui-cases

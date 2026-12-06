@@ -764,3 +764,12 @@ Location: `server/frontend/app/react-app/tests/docker-dist.operations.spec.js`
 - `E2E-WEB-014`: `GET and PUT /attr/{path}: change Gfarm file permissions`
 - `E2E-WEB-015`: `GET and PUT /acl/{path}, GET /users, GET /groups: read and update an ACL`
 - `E2E-WEB-016`: `POST /gfptar: create a Gfarm archive`
+
+#### Matrix Environment Variants (`E2E-HTTPS-001`, `E2E-PYTHON-V311-001`, `E2E-PYTHON-V315-001`, `E2E-SYSTEMD-001`)
+
+Location: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`, `server/e2e-test/docker-dist/Dockerfile.systemd`
+
+- `E2E-HTTPS-001`: Run the E2E CLI and Web UI suites against the HTTPS `nginx` reverse proxy (`test-e2e-https`)
+- `E2E-PYTHON-V311-001`: Run the E2E CLI suite on Python 3.11 (`test-e2e-python3-11`)
+- `E2E-PYTHON-V315-001`: Run the E2E CLI suite on Python 3.15 (`test-e2e-python3-15`)
+- `E2E-SYSTEMD-001`: Start `gfarm-http.service` via `systemd` in the `http-gw-systemd` container and run the E2E CLI suite (`test-e2e-systemd`)

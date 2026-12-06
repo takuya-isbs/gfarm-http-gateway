@@ -7,6 +7,20 @@ log_file=test-e2e-matrix.log
 current_label=
 current_started=0
 matrix_started=false
+variant_filter=
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --variant)
+            variant_filter=${2:?Missing value for --variant}
+            shift 2
+            ;;
+        *)
+            echo "Unknown option: $1" >&2
+            exit 2
+            ;;
+    esac
+done
 
 warn_client_auth_side_effects() {
     local phase=$1
@@ -51,11 +65,15 @@ variants=(
     "http-gw-https (CLI)|https://http-gw-https|true|cli-only"
     "http-gw-python3-11 (CLI)|http://http-gw-python3-11:8000|false|cli-only"
     "http-gw-python3-15 (CLI)|http://http-gw-python3-15:8000|false|cli-only"
+    "http-gw-systemd (CLI)|http://http-gw-systemd:8000|false|cli-only"
 )
 status=0
 
 for variant in "${variants[@]}"; do
     IFS='|' read -r label url insecure mode <<<"${variant}"
+    if [[ -n "${variant_filter}" && "${label}" != *"${variant_filter}"* ]]; then
+        continue
+    fi
     current_label=${label}
     current_started=$SECONDS
 

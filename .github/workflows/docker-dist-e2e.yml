@@ -20,6 +20,10 @@ on:
         required: false
         default: false
         type: boolean
+      compose-up-target:
+        description: Make target to start the http-gw container under test
+        required: true
+        type: string
 
 jobs:
   e2e:
@@ -126,7 +130,7 @@ jobs:
       - name: Start http-gw under test
         run: |
           make -C gfarm/docker/dist/http-gateway \
-            "compose-up-python${{ inputs.python-version }}-nobuild"
+            "${{ inputs.compose-up-target }}"
 
       - name: Wait for http-gw
         env:

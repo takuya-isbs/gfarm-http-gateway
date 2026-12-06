@@ -1,0 +1,31 @@
+ARG PYTHON_VERSION=3.14
+FROM gfarm-http-gateway-docker-dist:python${PYTHON_VERSION}
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV container=docker
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    systemd \
+    systemd-sysv \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy server files to /opt/gfarm-http-gateway as documented in server/README.md
+COPY . /opt/gfarm-http-gateway
+
+# Reuse the base image Python environment for gfarm-http-gateway-common.sh
+RUN ln -sfn /app/gfarm-http-gateway/venv /opt/gfarm-http-gateway/venv \
+    && mkdir -p /etc/pki/tls/certs \
+    && ln -sfn /config/certs /etc/pki/tls/certs/gfarm
+
+# Install systemd unit file and enable service
+RUN cp /opt/gfarm-http-gateway/gfarm-http.service /etc/systemd/system/gfarm-http.service \
+    && sed -i 's|^Environment=GFARM_HTTP_CONFIG_FILE=.*|EnvironmentFile=-/etc/gfarm-http-gateway.env|' /etc/systemd/system/gfarm-http.service \
+    && sed -i 's|^ExecStart=.*|ExecStart=/opt/gfarm-http-gateway/bin/gfarm-http-gateway.sh --host 0.0.0.0 --port 8000 --log-level info|' /etc/systemd/system/gfarm-http.service \
+    && systemctl enable gfarm-http
+
+RUN printf '#!/bin/sh\nenv | grep "^GFARM_HTTP_" > /etc/gfarm-http-gateway.env || true\nexec "$@"\n' > /usr/local/bin/systemd-entrypoint.sh \
+    && chmod +x /usr/local/bin/systemd-entrypoint.sh
+
+STOPSIGNAL SIGRTMIN+3
+ENTRYPOINT ["/usr/local/bin/systemd-entrypoint.sh"]
+CMD ["/sbin/init"]

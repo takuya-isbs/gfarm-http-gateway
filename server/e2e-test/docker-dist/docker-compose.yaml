@@ -59,6 +59,31 @@ services:
       redis:
         condition: service_healthy
 
+  http-gw-systemd:
+    image: gfarm-http-gateway-docker-dist:systemd
+    pull_policy: never
+    build:
+      context: ${GFARM_HTTP_GATEWAY_CONTEXT:?Set by docker/dist/http-gateway/Makefile}
+      dockerfile: e2e-test/docker-dist/Dockerfile.systemd
+      args:
+        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_VERSION}
+    privileged: true
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+    environment: *http-gw-environment
+    volumes: *http-gw-volumes
+    networks:
+      gfarm_net:
+        aliases:
+          - http-gw-systemd
+      proxy_net:
+      redis_net:
+    depends_on:
+      redis:
+        condition: service_healthy
+
   redis:
     image: redis:7
     command:

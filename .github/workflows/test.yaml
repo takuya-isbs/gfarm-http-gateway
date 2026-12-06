@@ -173,6 +173,7 @@ jobs:
     with:
       python-version: "3.11"
       bake-target: http-gw-python3_11
+      compose-up-target: compose-up-python3.11-nobuild
       http-gw-url: http://http-gw-python3-11:8000
 
   e2e-test-python3_15:
@@ -183,8 +184,20 @@ jobs:
     with:
       python-version: "3.15"
       bake-target: http-gw-python3_15
+      compose-up-target: compose-up-python3.15-nobuild
       http-gw-url: https://http-gw-https
       insecure-tls: true
+
+  e2e-test-systemd:
+    name: docker/dist real-Gfarm E2E (systemd)
+    needs:
+      - prepare-requirements
+    uses: ./.github/workflows/docker-dist-e2e.yml
+    with:
+      python-version: "3.15"
+      bake-target: http-gw-systemd
+      compose-up-target: compose-up-systemd-nobuild
+      http-gw-url: http://http-gw-systemd:8000
 
   update-requirements:
     name: Update Python requirements
