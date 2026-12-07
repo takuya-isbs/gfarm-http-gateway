@@ -165,7 +165,7 @@ function FileListView({
                     </div>
                 </div>
             </div>
-            <div className="flex-grow-1 overflow-hidden" style={{ zIndex: 0 }}>
+            <div className="flex-grow-1 overflow-hidden" style={{ zIndex: 0, minHeight: 0 }}>
                 {viewMode === "list" ? (
                     <ListView
                         sortedItems={sortedItems}

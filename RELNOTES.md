@@ -43,7 +43,8 @@
 * WebUI: display existing Gfarm entries containing NUL (`\x00`), CR (`\r`), or
   LF (`\n`) characters as greyed out and disabled (`Unsupported name`)
 * WebUI: wrap breadcrumb navigation items and long folder names across lines
-  without horizontal overflow
+  without horizontal overflow (and cap breadcrumb height with vertical scroll
+  so the file list remains visible on deep paths)
 * WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
   extensions (`.txt`, etc.) in the file type filter dropdown
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`

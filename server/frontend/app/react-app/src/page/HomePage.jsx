@@ -278,7 +278,7 @@ function HomePage() {
                     </div>
                 </nav>
             </div>
-            <div className="flex-grow-1 d-flex flex-column overflow-hidden">
+            <div className="flex-grow-1 d-flex flex-column overflow-hidden" style={{ minHeight: 0 }}>
                 {busy ? (
                     <div className="d-flex justify-content-center align-items-center">
                         <div className="spinner-border" role="status" aria-hidden="true" />

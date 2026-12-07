@@ -488,7 +488,8 @@ function ListView({
                 <div ref={desktopListRef} className="flex-grow-1 min-vh-0">
                     <VList
                         data-testid="listview-scroll-desktop"
-                        style={{ height: "100%" }}
+                        className="always-show-scrollbar"
+                        style={{ height: "100%", overflowY: "scroll" }}
                         data={desktopListData}
                         bufferSize={BUFFER_SIZE_PX}
                     >
@@ -536,7 +537,8 @@ function ListView({
                 <div ref={mobileListRef} className="flex-grow-1 min-vh-0">
                     <VList
                         data-testid="listview-scroll-mobile"
-                        style={{ height: "100%" }}
+                        className="always-show-scrollbar"
+                        style={{ height: "100%", overflowY: "scroll" }}
                         data={mobileListData}
                         bufferSize={BUFFER_SIZE_PX}
                     >

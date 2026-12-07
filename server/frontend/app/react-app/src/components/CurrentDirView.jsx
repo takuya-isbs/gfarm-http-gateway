@@ -30,7 +30,11 @@ function CurrentDirView({ currentDir, onNavigate }) {
     const parts = splitGfarmPath(currentDir);
 
     return (
-        <nav aria-label="breadcrumb">
+        <nav
+            aria-label="breadcrumb"
+            className="always-show-scrollbar"
+            style={{ maxHeight: "min(25vh, 10rem)", overflowY: "scroll" }}
+        >
             <ol className="breadcrumb d-block mb-0">
                 <li className="breadcrumb-item d-inline-block align-middle">
                     <button

@@ -341,7 +341,8 @@ function IconView({
             {/* Scrollable area. Let VList own the scroll; keep the parent overflow hidden. */}
             <div ref={listRef} className="flex-grow-1 min-vh-0">
                 <VList
-                    style={{ height: "100%", scrollbarGutter: "stable" }}
+                    className="always-show-scrollbar"
+                    style={{ height: "100%", overflowY: "scroll", scrollbarGutter: "stable" }}
                     data={listData}
                     bufferSize={BUFFER_SIZE_PX}
                 >

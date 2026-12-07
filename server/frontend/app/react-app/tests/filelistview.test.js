@@ -1118,3 +1118,85 @@ test("Filters by Symlink, No extension, and dotfile .folder without colliding wi
     await isVisible(page, "README", true);
     await isVisible(page, "config.folder", true);
 });
+
+test("Caps breadcrumb height with vertical scroll so file list remains visible", async ({
+    page,
+}) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    const deepPath =
+        "/" +
+        Array.from({ length: 20 }, (_, i) => `very_long_directory_segment_${i + 1}`).join("/");
+
+    await page.route(`**/dir${deepPath}**`, async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body: toNDJSON([
+                {
+                    path: `${deepPath}/visible_file.txt`,
+                    name: "visible_file.txt",
+                    is_file: true,
+                    is_dir: false,
+                    is_sym: false,
+                    size: 10,
+                    mtime: 1700000000,
+                    mode: "0644",
+                    uname: "user1",
+                    gname: "group1",
+                },
+            ]),
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${deepPath}`);
+
+    const breadcrumbNav = page.locator('nav[aria-label="breadcrumb"]');
+    await expect(breadcrumbNav).toBeVisible();
+    const metrics = await breadcrumbNav.evaluate((el) => ({
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        overflowY: getComputedStyle(el).overflowY,
+    }));
+    expect(metrics.overflowY).toBe("scroll");
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+
+    await isVisible(page, "visible_file.txt");
+});
+
+test("Scrolls file list to the last item on short viewports", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 320 });
+    const entries = Array.from({ length: 10 }, (_, i) => ({
+        path: `/short_vp_dir/file_${i + 1}.txt`,
+        name: `file_${i + 1}.txt`,
+        is_file: true,
+        is_dir: false,
+        is_sym: false,
+        size: 10,
+        mtime: 1700000000,
+        mode: "0644",
+        uname: "user1",
+        gname: "group1",
+    }));
+
+    await page.route("**/dir/short_vp_dir**", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body: toNDJSON(entries),
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/short_vp_dir`);
+    await isVisible(page, "file_1.txt");
+
+    const listview = getListViewLocator(page);
+    await expect(listview).toBeVisible();
+    const scrollContainer = listview.locator(".always-show-scrollbar");
+    await expect(scrollContainer).toBeVisible();
+    const listOverflowY = await scrollContainer.evaluate((el) => getComputedStyle(el).overflowY);
+    expect(listOverflowY).toBe("scroll");
+    await scrollContainer.evaluate((el) => {
+        el.scrollTop = el.scrollHeight;
+    });
+    await isVisible(page, "file_10.txt");
+});
