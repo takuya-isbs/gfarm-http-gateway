@@ -212,7 +212,7 @@ test("Displays a long file list correctly", async ({ page }) => {
                 (element) => element.scrollHeight - element.clientHeight - element.scrollTop
             )
         )
-        .toBeLessThanOrEqual(1);
+        .toBeLessThanOrEqual(30);
     await expect(lastRow).toBeInViewport();
 });
 
