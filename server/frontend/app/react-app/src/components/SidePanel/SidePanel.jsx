@@ -10,6 +10,48 @@ import useGetAcl from "@hooks/useGetAcl";
 import { useNotifications } from "@context/NotificationContext";
 import PropTypes from "prop-types";
 
+function UnsavedChangesModal({ onCancel, onConfirm }) {
+    const [visible, setVisible] = useState(true);
+    const [action, setAction] = useState(null);
+
+    useEffect(() => {
+        if (!visible) {
+            if (action === "confirm") {
+                onConfirm();
+            } else {
+                onCancel();
+            }
+        }
+    }, [visible, action, onConfirm, onCancel]);
+
+    return (
+        <ModalWindow
+            testid="unsaved-changes-modal"
+            show={visible}
+            onCancel={() => {
+                setAction("cancel");
+                setVisible(false);
+            }}
+            onConfirm={() => {
+                setAction("confirm");
+                setVisible(false);
+            }}
+            cancelText="Cancel"
+            confirmText="Discard"
+            title={<h5 className="modal-title">Unsaved Changes</h5>}
+        >
+            <p className="mb-0">
+                You have unsaved changes. Are you sure you want to switch tabs and discard them?
+            </p>
+        </ModalWindow>
+    );
+}
+
+UnsavedChangesModal.propTypes = {
+    onCancel: PropTypes.func.isRequired,
+    onConfirm: PropTypes.func.isRequired,
+};
+
 function SidePanel({ show, item, onHide, showTab = "detail" }) {
     const [activeTab, setActiveTab] = useState("detail");
     const [permsDirty, setPermsDirty] = useState(false);
@@ -130,23 +172,16 @@ function SidePanel({ show, item, onHide, showTab = "detail" }) {
                     )}
                 </div>
             </div>
-            <ModalWindow
-                testid="unsaved-changes-modal"
-                show={pendingTab !== null}
-                onCancel={() => setPendingTab(null)}
-                onConfirm={() => {
-                    const nextTab = pendingTab;
-                    setPendingTab(null);
-                    if (nextTab) setActiveTab(nextTab);
-                }}
-                cancelText="Cancel"
-                confirmText="Discard"
-                title={<h5 className="modal-title">Unsaved Changes</h5>}
-            >
-                <p className="mb-0">
-                    You have unsaved changes. Are you sure you want to switch tabs and discard them?
-                </p>
-            </ModalWindow>
+            {pendingTab !== null && (
+                <UnsavedChangesModal
+                    onCancel={() => setPendingTab(null)}
+                    onConfirm={() => {
+                        const nextTab = pendingTab;
+                        setPendingTab(null);
+                        if (nextTab) setActiveTab(nextTab);
+                    }}
+                />
+            )}
         </>
     );
 }
