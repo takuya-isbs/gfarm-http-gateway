@@ -36,8 +36,8 @@ jobs:
       - name: checkout Gfarm
         uses: actions/checkout@v7
         with:
-          repository: takuya-isbs/gfarm
-          ref: feature/docker-dist-gfarm-http-gateway
+          repository: oss-tsukuba/gfarm
+          #ref: 2.8
           path: gfarm
 
       - name: checkout gfarm-http-gateway
@@ -129,6 +129,7 @@ jobs:
 
       - name: Start http-gw under test
         run: |
+          make -C gfarm/docker/dist/http-gateway update-keycloak-config
           make -C gfarm/docker/dist/http-gateway \
             "${{ inputs.compose-up-target }}"
 

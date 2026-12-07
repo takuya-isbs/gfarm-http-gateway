@@ -98,6 +98,7 @@ Before running the full suite, the matrix, or a single Web UI case:
 
    ```sh
    make -C ../docker/dist/http-gateway setup
+   make -C ../docker/dist/http-gateway update-keycloak-config
    make -C ../docker/dist/http-gateway up
    ```
 

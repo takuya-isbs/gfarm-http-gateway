@@ -9,7 +9,7 @@ DOCKER_DIST_PROJECT_DIR ?= $(abspath ../../..)
 DOCKER_DIST_COMPOSE_ENV_FILES ?= --env-file .env
 COMPOSE = docker compose $(DOCKER_DIST_COMPOSE_ENV_FILES) -f $(abspath $(DOCKER_DIST_COMPOSE_FILE)) --project-directory $(DOCKER_DIST_PROJECT_DIR)
 
-.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild pull test-e2e test-e2e-matrix test-e2e-https test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd list-webui-cases test-webui clean-test-cache
+.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd list-webui-cases test-webui clean-test-cache
 
 export GFARM_HTTP_WEBUI_CASE
 export GFARM_HTTP_PLAYWRIGHT_CACHE_HOME
@@ -48,6 +48,10 @@ compose-up-systemd-nobuild:
 
 pull:
 	$(COMPOSE) pull --ignore-buildable --ignore-pull-failures --quiet
+
+update-keycloak-config:
+	$(MAKE) -C ../jwt-server setup-keycloak \
+		KEYCLOAK_EXTRA_CONFIG_FILE="$(abspath $(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/docker-dist/keycloak-config-extra.yaml)"
 
 # Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*
 test-e2e:
