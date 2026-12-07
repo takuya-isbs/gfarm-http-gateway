@@ -1173,18 +1173,21 @@ test("Caps breadcrumb height with vertical scroll so file list remains visible",
 // ID: WEB-LIST-010
 test("Scrolls file list to the last item on short viewports", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 380 });
-    const entries = Array.from({ length: 10 }, (_, i) => ({
-        path: `/short_vp_dir/file_${i + 1}.txt`,
-        name: `file_${i + 1}.txt`,
-        is_file: true,
-        is_dir: false,
-        is_sym: false,
-        size: 10,
-        mtime: 1700000000,
-        mode: "0644",
-        uname: "user1",
-        gname: "group1",
-    }));
+    const entries = Array.from({ length: 10 }, (_, i) => {
+        const num = String(i + 1).padStart(2, "0");
+        return {
+            path: `/short_vp_dir/file_${num}.txt`,
+            name: `file_${num}.txt`,
+            is_file: true,
+            is_dir: false,
+            is_sym: false,
+            size: 10,
+            mtime: 1700000000,
+            mode: "0644",
+            uname: "user1",
+            gname: "group1",
+        };
+    });
 
     await page.route("**/dir/short_vp_dir**", async (route) => {
         await route.fulfill({
@@ -1195,7 +1198,7 @@ test("Scrolls file list to the last item on short viewports", async ({ page }) =
     });
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/short_vp_dir`);
-    await isVisible(page, "file_1.txt");
+    await isVisible(page, "file_01.txt");
 
     const listview = getListViewLocator(page);
     await expect(listview).toBeVisible();
@@ -1208,9 +1211,10 @@ test("Scrolls file list to the last item on short viewports", async ({ page }) =
             await scrollContainer.evaluate((el) => {
                 el.scrollTop = el.scrollHeight;
             });
-            return listview.locator('[data-testid="row-sm-file_10.txt"]').count();
+            const row = listview.locator('[data-testid="row-sm-file_10.txt"]').first();
+            return (await row.count()) > 0 && (await row.isVisible());
         })
-        .toBeGreaterThan(0);
+        .toBe(true);
     await isVisible(page, "file_10.txt");
 });
 
@@ -1230,4 +1234,32 @@ test("Navigates to parent directory with parent-dir-button and disables it at ro
     await parentBtn.click();
     await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/$`));
     await expect(parentBtn).toBeDisabled();
+});
+
+// ID: WEB-LIST-011
+test("Does not duplicate file rows when overlapping directory fetches occur", async ({ page }) => {
+    const entry = {
+        name: "from-client.txt",
+        path: "/dup_race_dir/from-client.txt",
+        is_file: true,
+        is_dir: false,
+        is_sym: false,
+        size: 12,
+        mtime: 1700000000,
+        mode: "0644",
+        uname: "user1",
+        gname: "group1",
+    };
+
+    await page.route("**/dir/dup_race_dir**", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body: `${JSON.stringify(entry)}\n`,
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/dup_race_dir`);
+    await expect(getRowLocator(page, "from-client.txt")).toHaveCount(1);
+    await expect(getRowLocator(page, "from-client.txt")).toBeVisible();
 });

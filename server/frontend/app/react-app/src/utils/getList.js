@@ -24,12 +24,13 @@ export default async function getList(dirPath, showHidden, setData, signal, batc
     let lastYield = 0;
 
     const flushBatch = async () => {
-        if (batch.length === 0) return;
+        if (batch.length === 0 || signal?.aborted) return;
         const now = performance.now();
         if (now - lastYield > 16) {
             await new Promise((r) => requestAnimationFrame(r));
             lastYield = performance.now();
         }
+        if (signal?.aborted) return;
         setData(batch.splice(0, batch.length));
     };
 

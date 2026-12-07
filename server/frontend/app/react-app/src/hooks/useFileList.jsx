@@ -16,12 +16,13 @@ const pickListFields = (x) => ({
 });
 
 function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
-    const [itemsState, setItemsState] = useState({ path: null, items: [] });
+    const [itemsState, setItemsState] = useState({ reqId: 0, path: null, items: [] });
     const [listGetError, setListGetError] = useState(null);
     const [loading, setLoading] = useState(false);
 
     // To prevent continuous calls and double fetches
     const abortRef = useRef(null);
+    const reqIdRef = useRef(0);
 
     // Refs to avoid stale closures
     const dirRef = useRef(dirPath);
@@ -37,10 +38,11 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
             abortRef.current?.abort();
             const ac = new AbortController();
             abortRef.current = ac;
+            const reqId = ++reqIdRef.current;
 
             setLoading(true);
             setListGetError(null);
-            setItemsState({ path, items: [] });
+            setItemsState({ reqId, path, items: [] });
             const seen = new Set();
 
             try {
@@ -48,6 +50,7 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
                     path,
                     showHidden,
                     (batch) => {
+                        if (ac.signal.aborted || abortRef.current !== ac) return;
                         // Discard "." ".." and duplicates and project to the minimum required fields
                         const next = [];
                         for (const r of Array.isArray(batch) ? batch : [batch]) {
@@ -58,25 +61,30 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
                             next.push(pickListFields(r));
                         }
                         if (next.length) {
-                            setItemsState((prev) => ({
-                                path,
-                                items: prev.path === path ? [...prev.items, ...next] : next,
-                            }));
+                            setItemsState((prev) =>
+                                prev.reqId === reqId
+                                    ? { reqId, path, items: [...prev.items, ...next] }
+                                    : prev
+                            );
                         }
                     },
                     ac.signal,
                     batchSize
                 );
-                setListGetError(null);
+                if (abortRef.current === ac) {
+                    setListGetError(null);
+                }
             } catch (err) {
-                if (err.name !== "AbortError") {
+                if (err.name !== "AbortError" && abortRef.current === ac) {
                     const msg = `${err.name} : ${err.message}`;
                     console.error("listGetError", msg);
                     setListGetError(msg);
                 }
             } finally {
-                if (abortRef.current === ac) abortRef.current = null;
-                setLoading(false);
+                if (abortRef.current === ac) {
+                    abortRef.current = null;
+                    setLoading(false);
+                }
                 console.debug("getList done");
             }
         },

@@ -63,6 +63,8 @@
 
 ## Bug fix
 
+* WebUI: ignore aborted or superseded directory fetch batches in `useFileList` /
+  `getList` so overlapping requests do not duplicate rows in the file list
 * Config: fail at startup when the `gfarm-http-gateway` configuration file or
   `gfarm_config_file` does not exist (`/dev/null` is allowed for
   `GFARM_HTTP_CONFIG_FILE`)
