@@ -9,11 +9,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     systemd-sysv \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy server files to /opt/gfarm-http-gateway as documented in server/README.md
-COPY . /opt/gfarm-http-gateway
-
-# Reuse the base image Python environment for gfarm-http-gateway-common.sh
-RUN ln -sfn /app/gfarm-http-gateway/venv /opt/gfarm-http-gateway/venv \
+# Reuse /app/gfarm-http-gateway from the base image at /opt/gfarm-http-gateway
+RUN ln -sfn /app/gfarm-http-gateway /opt/gfarm-http-gateway \
     && mkdir -p /etc/pki/tls/certs \
     && ln -sfn /config/certs /etc/pki/tls/certs/gfarm
 
