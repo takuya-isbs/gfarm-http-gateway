@@ -278,3 +278,60 @@ test("Displays error notification when ACL update fails", async ({ page }) => {
     await expect(errorNotification).toContainText("500");
     await expect(errorNotification).toContainText("error test");
 });
+
+// ID: WEB-ACL-007
+test("Confirms before switching tabs with unsaved ACL changes", async ({ page }) => {
+    const currentDirectory = "/documents";
+    const targetFile = "report.docx";
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, targetFile, "acl");
+
+    const sidepanel = page.getByTestId("sidepanel");
+    const acltab = page.getByTestId("acl-tab");
+    const ownerRead = acltab.locator("#perm-0-r");
+    await expect(ownerRead).toBeChecked();
+
+    // Edit ACL without saving
+    await ownerRead.uncheck();
+    await expect(ownerRead).not.toBeChecked();
+
+    // Attempt to switch to Detail tab -> confirmation modal appears
+    await sidepanel.getByRole("button", { name: "Detail" }).click();
+    const confirmModal = page.getByTestId("unsaved-changes-modal");
+    await expect(confirmModal).toBeVisible();
+
+    // Cancel keeps ACL tab and unsaved edit
+    await confirmModal.getByTestId("modal-button-cancel").click();
+    await expect(confirmModal).not.toBeVisible();
+    await expect(acltab).toBeVisible();
+    await expect(ownerRead).not.toBeChecked();
+
+    // Switch again and confirm discard -> switches to Detail tab and resets unsaved edits
+    await sidepanel.getByRole("button", { name: "Detail" }).click();
+    await expect(confirmModal).toBeVisible();
+    await confirmModal.getByTestId("modal-button-confirm").click();
+    await expect(confirmModal).not.toBeVisible();
+    await expect(page.getByTestId("detail-Path")).toBeVisible();
+
+    // Returning to ACL tab shows saved ACL state
+    await sidepanel.getByRole("button", { name: "ACL" }).click();
+    await expect(acltab.locator("#perm-0-r")).toBeChecked();
+});
+
+// ID: WEB-ACL-008
+test("Closes SidePanel without confirmation even with unsaved ACL changes", async ({ page }) => {
+    const currentDirectory = "/documents";
+    const targetFile = "report.docx";
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, targetFile, "acl");
+
+    const sidepanel = page.getByTestId("sidepanel");
+    const acltab = page.getByTestId("acl-tab");
+    await acltab.locator("#perm-0-r").uncheck();
+
+    await sidepanel.locator(".btn-close").first().click();
+    await expect(page.getByTestId("unsaved-changes-modal")).not.toBeVisible();
+    await expect(sidepanel).toHaveClass(/hide/);
+});

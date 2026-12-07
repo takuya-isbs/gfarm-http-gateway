@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import changeMode from "@utils/changeMode";
 import { useNotifications } from "@context/NotificationContext";
 import PropTypes from "prop-types";
@@ -28,7 +28,7 @@ function permissionsToOctal(p) {
     return `${special}${owner}${group}${other}`.replace(/^0+/, "") || "0";
 }
 
-function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl }) {
+function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirtyChange }) {
     const title = "Perms";
     const { addNotification } = useNotifications();
     const [octal, setOctal] = useState("644");
@@ -38,6 +38,12 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl }) {
         other: { r: true, w: false, x: false },
         special: { sticky: false },
     });
+
+    const savedOctal = useMemo(() => {
+        if (!detailContent?.Mode) return null;
+        const parsed = parseOctal(detailContent.Mode);
+        return parsed ? permissionsToOctal(parsed) : detailContent.Mode;
+    }, [detailContent]);
 
     useEffect(() => {
         if (detailContent) {
@@ -49,7 +55,13 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl }) {
                 setOctal(detailContent.Mode);
             }
         }
-    }, [detailContent]);
+    }, [detailContent, active]);
+
+    const isDirty = active && savedOctal !== null && octal !== savedOctal;
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty, onDirtyChange]);
 
     const handleOctalChange = (rawValue) => {
         const nextOctal = rawValue.replace(/[^\d]/g, "").slice(0, 4);
@@ -182,4 +194,5 @@ PermsTab.propTypes = {
     detailContent: PropTypes.object,
     refreshAttr: PropTypes.func,
     refreshAcl: PropTypes.func,
+    onDirtyChange: PropTypes.func,
 };

@@ -19,7 +19,30 @@ function getAclEntryKey(entry) {
     return key;
 }
 
-function ACLTab({ item, active, aclData, refreshAcl, refreshAttr }) {
+function cloneAclEntries(list) {
+    return (list || []).map((entry) => ({
+        ...entry,
+        acl_perms: { ...(entry.acl_perms || {}) },
+    }));
+}
+
+function areAclEntriesEqual(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    return a.every((entryA, index) => {
+        const entryB = b[index];
+        return (
+            entryA.acl_type === entryB.acl_type &&
+            (entryA.acl_name ?? "") === (entryB.acl_name ?? "") &&
+            Boolean(entryA.is_default) === Boolean(entryB.is_default) &&
+            Boolean(entryA.base) === Boolean(entryB.base) &&
+            Boolean(entryA.acl_perms?.r) === Boolean(entryB.acl_perms?.r) &&
+            Boolean(entryA.acl_perms?.w) === Boolean(entryB.acl_perms?.w) &&
+            Boolean(entryA.acl_perms?.x) === Boolean(entryB.acl_perms?.x)
+        );
+    });
+}
+
+function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange }) {
     const title = "ACL";
     const { addNotification } = useNotifications();
     const [entries, setEntries] = useState([]);
@@ -54,8 +77,14 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr }) {
     }, [active]);
 
     useEffect(() => {
-        if (aclData) setEntries(aclData);
-    }, [aclData]);
+        if (aclData) setEntries(cloneAclEntries(aclData));
+    }, [aclData, active]);
+
+    const isDirty = active && Boolean(aclData) && !areAclEntriesEqual(entries, aclData);
+
+    useEffect(() => {
+        onDirtyChange?.(isDirty);
+    }, [isDirty, onDirtyChange]);
 
     const updateEntry = async () => {
         for (const entry of entries) {
@@ -80,15 +109,23 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr }) {
     };
 
     const handleChange = (index, field, value) => {
-        const updated = [...entries];
-        if (field === "acl_type" || field === "acl_name" || field === "is_default") {
-            updated[index][field] = value;
-            if (field === "acl_type" && value === "other") {
-                updated[index]["acl_name"] = "";
+        const updated = entries.map((entry, idx) => {
+            if (idx !== index) return entry;
+            const nextEntry = {
+                ...entry,
+                acl_perms: { ...(entry.acl_perms || {}) },
+            };
+            if (field === "acl_type" || field === "acl_name" || field === "is_default") {
+                nextEntry[field] = value;
+                if (field === "acl_type" && value === "other") {
+                    nextEntry.acl_name = "";
+                }
+            } else {
+                nextEntry.acl_perms[field] = value;
             }
-        } else {
-            updated[index].acl_perms[field] = value;
-        }
+            aclEntryKeyMap.set(nextEntry, getAclEntryKey(entry));
+            return nextEntry;
+        });
         setEntries(updated);
     };
 
@@ -261,6 +298,7 @@ ACLTab.propTypes = {
     aclData: PropTypes.array,
     refreshAcl: PropTypes.func,
     refreshAttr: PropTypes.func,
+    onDirtyChange: PropTypes.func,
 };
 
 export default ACLTab;

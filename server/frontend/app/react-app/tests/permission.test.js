@@ -201,3 +201,67 @@ test("Normalizes leading zeros in Mode returned by GET /attr after updating perm
     await expect(octalInput).toHaveValue("640");
     await expect(permstab.locator("#perm-other-r")).not.toBeChecked();
 });
+
+// ID: WEB-PERM-006
+test("Confirms before switching tabs with unsaved permission changes", async ({ page }) => {
+    const currentDirectory = "/documents";
+    const targetFile = "report.docx";
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, targetFile, "permissions");
+
+    const sidepanel = page.getByTestId("sidepanel");
+    const permstab = page.getByTestId("perms-tab");
+    const octalInput = permstab.locator("#perms-octal-input");
+    await expect(octalInput).toHaveValue("644");
+
+    // Edit permission without saving
+    await permstab.locator("#perm-other-r").uncheck();
+    await expect(octalInput).toHaveValue("640");
+
+    // Attempt to switch to Detail tab -> confirmation modal appears
+    await sidepanel.getByRole("button", { name: "Detail" }).click();
+    const confirmModal = page.getByTestId("unsaved-changes-modal");
+    await expect(confirmModal).toBeVisible();
+
+    // Cancel keeps Perms tab and unsaved value
+    await confirmModal.getByTestId("modal-button-cancel").click();
+    await expect(confirmModal).not.toBeVisible();
+    await expect(permstab).toBeVisible();
+    await expect(octalInput).toHaveValue("640");
+
+    // Switch again and confirm discard -> switches to Detail tab and resets unsaved edits
+    await sidepanel.getByRole("button", { name: "Detail" }).click();
+    await expect(confirmModal).toBeVisible();
+    await confirmModal.getByTestId("modal-button-confirm").click();
+    await expect(confirmModal).not.toBeVisible();
+    await expect(page.getByTestId("detail-Path")).toBeVisible();
+
+    // Returning to Perms tab shows saved value and no confirmation
+    await sidepanel.getByRole("button", { name: "Perms" }).click();
+    await expect(octalInput).toHaveValue("644");
+
+    // Switching tabs without unsaved changes does not show confirmation
+    await sidepanel.getByRole("button", { name: "Detail" }).click();
+    await expect(confirmModal).not.toBeVisible();
+    await expect(page.getByTestId("detail-Path")).toBeVisible();
+});
+
+// ID: WEB-PERM-007
+test("Closes SidePanel without confirmation even with unsaved permission changes", async ({
+    page,
+}) => {
+    const currentDirectory = "/documents";
+    const targetFile = "report.docx";
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, targetFile, "permissions");
+
+    const sidepanel = page.getByTestId("sidepanel");
+    const permstab = page.getByTestId("perms-tab");
+    await permstab.locator("#perm-other-r").uncheck();
+
+    await sidepanel.locator(".btn-close").click();
+    await expect(page.getByTestId("unsaved-changes-modal")).not.toBeVisible();
+    await expect(sidepanel).toHaveClass(/hide/);
+});

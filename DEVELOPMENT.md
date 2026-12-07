@@ -251,11 +251,11 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `CLI-UNIT-*` | Go client HTTP method & header redaction unit tests (4) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (28) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (29) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-FILE-*` | Create dir/symlink, delete, move, rename, copy (24) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-XFER-*` | Upload, download, and `gfptar` archive operations (27) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-PERM-*` | File and directory permissions (5) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-ACL-*` | ACL management (6) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-PERM-*` | File and directory permissions (7) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-ACL-*` | ACL management (8) | `Src5` | `Run3, Run4, Run5` |
 | `E2E-CLI-*` | Real-Gfarm CLI operations via `gfarm-http` (21) | `Src6` | `Run6, Run7` |
 | `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (2) | `Src7` | `Run7, Run8` |
 | `E2E-WEB-*` | Real-Gfarm Web UI file operations (16) | `Src8` | `Run7, Run8` |
@@ -527,7 +527,7 @@ Location: `server/frontend/app/react-app/tests/settings.modal.test.js`
 - `WEB-SET-004`: `Updates and reset upload parallel limit in Settings`
 - `WEB-SET-005`: `Redirects to #auth_error when an API request returns 401`
 
-#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-010)
+#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-011)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -541,6 +541,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-LIST-008`: `Displays unsupported name badge and disables controls for filenames with newline`
 - `WEB-LIST-009`: `Displays unsupported name badge and disables controls on mobile for filenames with newline`
 - `WEB-LIST-010`: `Scrolls file list to the last item on short viewports`
+- `WEB-LIST-011`: `Does not duplicate file rows when overlapping directory fetches occur`
 
 #### `WEB-SORT-*` (WEB-SORT-001..WEB-SORT-008)
 
@@ -693,7 +694,7 @@ Location: `server/frontend/app/react-app/tests/gfptar.test.js`
 - `WEB-GFPTAR-009`: `Cancels an ongoing gfptar operation`
 - `WEB-GFPTAR-010`: `Shows error status when gfptar stream emits an error string`
 
-#### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-005)
+#### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-007)
 
 Location: `server/frontend/app/react-app/tests/permission.test.js`
 
@@ -702,8 +703,10 @@ Location: `server/frontend/app/react-app/tests/permission.test.js`
 - `WEB-PERM-003`: `Syncs checkboxes with octal input and hide sticky bit for files`
 - `WEB-PERM-004`: `Displays an error notification when permission update fails`
 - `WEB-PERM-005`: `Toggles individual permission checkboxes and reflect the octal value`
+- `WEB-PERM-006`: `Confirms before switching tabs with unsaved permission changes`
+- `WEB-PERM-007`: `Closes SidePanel without confirmation even with unsaved permission changes`
 
-#### `WEB-ACL-*` (WEB-ACL-001..WEB-ACL-006)
+#### `WEB-ACL-*` (WEB-ACL-001..WEB-ACL-008)
 
 Location: `server/frontend/app/react-app/tests/acl.test.js`
 
@@ -713,6 +716,8 @@ Location: `server/frontend/app/react-app/tests/acl.test.js`
 - `WEB-ACL-004`: `Deletes an ACL entry`
 - `WEB-ACL-005`: `Toggles default ACL entries for a directory`
 - `WEB-ACL-006`: `Displays an error notification when ACL update fails`
+- `WEB-ACL-007`: `Confirms before switching tabs with unsaved ACL changes`
+- `WEB-ACL-008`: `Closes SidePanel without confirmation even with unsaved ACL changes`
 
 #### `E2E-CLI-*` (E2E-CLI-001..E2E-CLI-021)
 

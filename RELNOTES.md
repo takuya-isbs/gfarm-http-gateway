@@ -50,6 +50,9 @@
   `New`, filters, actions, and user menu) above the full-width breadcrumb bar
 * WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
   extensions (`.txt`, etc.) in the file type filter dropdown
+* WebUI: prompt for confirmation before switching tabs in the SidePanel when
+  the `Perms` or `ACL` tab has unsaved changes (closing the panel discards
+  changes without prompting)
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
   at startup
 * Config: validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
