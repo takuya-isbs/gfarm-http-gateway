@@ -441,7 +441,7 @@ test("Filters files by extension (.txt)", async ({ page }) => {
     const clearButton = page.locator('[data-testid="file-filter-clear-button"]');
     await expect(clearButton).toBeVisible();
 
-    const txtFilterCheckbox = page.locator("#HomePage-dropdown-filter-txt");
+    const txtFilterCheckbox = page.locator('input[id="HomePage-dropdown-filter-.txt"]');
     await expect(txtFilterCheckbox).toBeVisible();
     await txtFilterCheckbox.check();
 
@@ -461,7 +461,7 @@ test("Filters files by extension (.txt)", async ({ page }) => {
         await isVisible(page, folder.name, true);
     }
 
-    await expect(filterToggleButton).toHaveText("Types: txt");
+    await expect(filterToggleButton).toHaveText(".txt");
 
     await filterToggleButton.click();
     await clearButton.click();
@@ -485,8 +485,9 @@ test("Filters folders alone and together with a file extension", async ({ page }
     const rowListSelector = getRowListSelector(page);
 
     await filterToggleButton.click();
-    const folderFilter = page.locator("#HomePage-dropdown-filter-folder");
+    const folderFilter = page.locator("#HomePage-dropdown-filter-Folder");
     await expect(folderFilter).toBeVisible();
+    await expect(page.locator('label[for="HomePage-dropdown-filter-Folder"]')).toHaveText("Folder");
     await folderFilter.check();
     await filterToggleButton.click();
 
@@ -499,7 +500,7 @@ test("Filters folders alone and together with a file extension", async ({ page }
     }
 
     await filterToggleButton.click();
-    await page.locator("#HomePage-dropdown-filter-txt").check();
+    await page.locator('input[id="HomePage-dropdown-filter-.txt"]').check();
     await filterToggleButton.click();
 
     await expect(listview.locator(rowListSelector)).toHaveCount(folders.length + txtFiles.length);
@@ -517,7 +518,7 @@ test("Leaves a visible gap between file type checkboxes and labels", async ({ pa
 
     await page.locator('[data-testid="file-filter-dropdown"]').click();
 
-    for (const type of ["folder", "txt"]) {
+    for (const type of ["Folder", ".txt"]) {
         const label = page.locator(`label[for="HomePage-dropdown-filter-${type}"]`);
         await expect(label).toBeVisible();
         await expect(label).toHaveCSS("column-gap", "8px");
@@ -1046,4 +1047,74 @@ test("Wraps a long folder name inside the breadcrumb and list without horizontal
         () => document.documentElement.scrollWidth > window.innerWidth
     );
     expect(overflow).toBe(false);
+});
+
+test("Filters by Symlink, No extension, and dotfile .folder without colliding with Folder", async ({
+    page,
+}) => {
+    const entries = [
+        { name: "subdir", is_file: false, is_dir: true, is_sym: false, size: 0, mtime: 1700000000 },
+        {
+            name: "link_to_file",
+            is_file: false,
+            is_dir: false,
+            is_sym: true,
+            size: 10,
+            mtime: 1700000000,
+        },
+        {
+            name: "README",
+            is_file: true,
+            is_dir: false,
+            is_sym: false,
+            size: 20,
+            mtime: 1700000000,
+        },
+        {
+            name: "config.folder",
+            is_file: true,
+            is_dir: false,
+            is_sym: false,
+            size: 30,
+            mtime: 1700000000,
+        },
+    ];
+
+    await page.route("**/dir/filter_types_dir**", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/x-ndjson",
+            body: toNDJSON(
+                entries.map((e) => ({
+                    path: `/filter_types_dir/${e.name}`,
+                    ...e,
+                    mode: e.is_dir ? "0755" : "0644",
+                    uname: "user1",
+                    gname: "group1",
+                }))
+            ),
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/filter_types_dir`);
+    const filterToggleButton = page.locator('[data-testid="file-filter-dropdown"]');
+    await filterToggleButton.click();
+
+    await expect(page.locator('label[for="HomePage-dropdown-filter-Folder"]')).toHaveText("Folder");
+    await expect(page.locator('label[for="HomePage-dropdown-filter-Symlink"]')).toHaveText(
+        "Symlink"
+    );
+    await expect(page.locator('label[for="HomePage-dropdown-filter-No extension"]')).toHaveText(
+        "No extension"
+    );
+    await expect(page.locator('label[for="HomePage-dropdown-filter-.folder"]')).toHaveText(
+        ".folder"
+    );
+
+    await page.locator('input[id="HomePage-dropdown-filter-Symlink"]').check();
+    await filterToggleButton.click();
+    await isVisible(page, "link_to_file");
+    await isVisible(page, "subdir", true);
+    await isVisible(page, "README", true);
+    await isVisible(page, "config.folder", true);
 });

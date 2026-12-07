@@ -13,9 +13,11 @@ function FileTypeFilter({ parentName, fileTypes, filterTypes, setFilterTypes }) 
     };
 
     const filterLabel =
-        filterTypes.length > 0
-            ? `Types: ${filterTypes.map((t) => (t === "folder" ? "Folder" : t.toLowerCase())).join(", ")}`
-            : "Filter by type";
+        filterTypes.length === 0
+            ? "Filter by type"
+            : filterTypes.length === 1
+              ? filterTypes[0]
+              : `${filterTypes.length} types selected`;
 
     return (
         <div className="btn-group" role="group">
@@ -55,7 +57,7 @@ function FileTypeFilter({ parentName, fileTypes, filterTypes, setFilterTypes }) 
                                     checked={filterTypes.includes(type)}
                                     onChange={() => toggleType(type)}
                                 />
-                                {type.toLowerCase()}
+                                {type}
                             </label>
                         </li>
                     ))}

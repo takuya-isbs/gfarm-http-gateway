@@ -44,6 +44,8 @@
   LF (`\n`) characters as greyed out and disabled (`Unsupported name`)
 * WebUI: wrap breadcrumb navigation items and long folder names across lines
   without horizontal overflow
+* WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
+  extensions (`.txt`, etc.) in the file type filter dropdown
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
   at startup
 * Config: validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup

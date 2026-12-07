@@ -139,7 +139,7 @@ function FileListView({
                         <BsHouse style={{ fontSize: "1.1rem" }} />
                     </button>
                     <div className="d-flex flex-wrap">
-                        <div className="btn-group me-4" role="group">
+                        <div className="d-flex flex-wrap gap-1 me-4" role="group">
                             <FileTypeFilter
                                 parentName={parentName}
                                 fileTypes={fileTypes}

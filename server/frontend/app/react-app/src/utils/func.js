@@ -247,21 +247,25 @@ export const loadExternalCss = (url) => {
     document.head.appendChild(link);
 };
 
+export const FILE_TYPE_FOLDER = "Folder";
+export const FILE_TYPE_SYMLINK = "Symlink";
+export const FILE_TYPE_NO_EXT = "No extension";
+
+export const getFileTypeKey = (file) => {
+    if (file.is_sym) return FILE_TYPE_SYMLINK;
+    if (file.is_dir) return FILE_TYPE_FOLDER;
+    const parts = file.name?.split(".") ?? [];
+    if (parts.length > 1 && parts[parts.length - 1] !== "") {
+        return `.${parts[parts.length - 1].toLowerCase()}`;
+    }
+    return FILE_TYPE_NO_EXT;
+};
+
 export const getFileTypes = (files) => {
     const types = new Set();
-
     files.forEach((file) => {
-        if (file.is_dir) {
-            types.add("folder");
-            return;
-        }
-
-        const parts = file.name?.split(".");
-        if (parts?.length > 1) {
-            types.add(parts.pop().toLowerCase());
-        }
+        types.add(getFileTypeKey(file));
     });
-
     return Array.from(types);
 };
 
@@ -280,12 +284,7 @@ export const filterItems = (items, filterTypes, dateFilter) => {
         let isTypeMatch = true;
         let isDateMatch = true;
         if (filterTypes.length !== 0) {
-            if (file.is_dir) {
-                isTypeMatch = filterTypes.includes("folder");
-            } else {
-                const ext = file.name.split(".").pop().toLowerCase();
-                isTypeMatch = filterTypes.includes(ext);
-            }
+            isTypeMatch = filterTypes.includes(getFileTypeKey(file));
         }
 
         const updated = file.mtime * 1000;
