@@ -527,7 +527,7 @@ Location: `server/frontend/app/react-app/tests/settings.modal.test.js`
 - `WEB-SET-004`: `Updates and reset upload parallel limit in Settings`
 - `WEB-SET-005`: `Redirects to #auth_error when an API request returns 401`
 
-#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-009)
+#### `WEB-LIST-*` (WEB-LIST-001..WEB-LIST-010)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -540,8 +540,9 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-LIST-007`: `Selects all items via header checkbox and keyboard shortcuts`
 - `WEB-LIST-008`: `Displays unsupported name badge and disables controls for filenames with newline`
 - `WEB-LIST-009`: `Displays unsupported name badge and disables controls on mobile for filenames with newline`
+- `WEB-LIST-010`: `Scrolls file list to the last item on short viewports`
 
-#### `WEB-SORT-*` (WEB-SORT-001..WEB-SORT-007)
+#### `WEB-SORT-*` (WEB-SORT-001..WEB-SORT-008)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -552,8 +553,9 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-SORT-005`: `Filters folders alone and together with a file extension`
 - `WEB-SORT-006`: `Leaves a visible gap between file type checkboxes and labels`
 - `WEB-SORT-007`: `Filters files by modified date using all available options`
+- `WEB-SORT-008`: `Filters by Symlink, No extension, and dotfile .folder without colliding with Folder`
 
-#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-011)
+#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-013)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -568,6 +570,8 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-NAV-009`: `Navigates into the sole directory when a directory has only one subdirectory`
 - `WEB-NAV-010`: `Wraps breadcrumb items onto multiple lines when path has many segments`
 - `WEB-NAV-011`: `Wraps a long folder name inside the breadcrumb and list without horizontal overflow`
+- `WEB-NAV-012`: `Caps breadcrumb height with vertical scroll so file list remains visible`
+- `WEB-NAV-013`: `Navigates to parent directory with parent-dir-button and disables it at root`
 
 #### `WEB-DETAIL-*` (WEB-DETAIL-001..WEB-DETAIL-003)
 

@@ -1049,6 +1049,7 @@ test("Wraps a long folder name inside the breadcrumb and list without horizontal
     expect(overflow).toBe(false);
 });
 
+// ID: WEB-SORT-008
 test("Filters by Symlink, No extension, and dotfile .folder without colliding with Folder", async ({
     page,
 }) => {
@@ -1119,6 +1120,7 @@ test("Filters by Symlink, No extension, and dotfile .folder without colliding wi
     await isVisible(page, "config.folder", true);
 });
 
+// ID: WEB-NAV-012
 test("Caps breadcrumb height with vertical scroll so file list remains visible", async ({
     page,
 }) => {
@@ -1163,6 +1165,7 @@ test("Caps breadcrumb height with vertical scroll so file list remains visible",
     await isVisible(page, "visible_file.txt");
 });
 
+// ID: WEB-LIST-010
 test("Scrolls file list to the last item on short viewports", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 320 });
     const entries = Array.from({ length: 10 }, (_, i) => ({
@@ -1199,4 +1202,22 @@ test("Scrolls file list to the last item on short viewports", async ({ page }) =
         el.scrollTop = el.scrollHeight;
     });
     await isVisible(page, "file_10.txt");
+});
+
+// ID: WEB-NAV-013
+test("Navigates to parent directory with parent-dir-button and disables it at root", async ({
+    page,
+}) => {
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents/presentations`);
+
+    const parentBtn = page.locator('[data-testid="parent-dir-button"]');
+    await expect(parentBtn).toBeVisible();
+    await expect(parentBtn).toBeEnabled();
+
+    await parentBtn.click();
+    await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/documents$`));
+
+    await parentBtn.click();
+    await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/$`));
+    await expect(parentBtn).toBeDisabled();
 });

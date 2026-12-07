@@ -1,11 +1,9 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import FileListView from "@components/FileListView/FileListView";
-import CurrentDirView from "@components/CurrentDirView";
 import SidePanel from "@components/SidePanel/SidePanel";
 import ProgressView from "@components/ProgressView";
 import UploadDropZone from "@components/UploadDropZone";
-import UserMenu from "@components/UserMenu";
 import MoveModal from "@components/Modal/MoveModel";
 import ArchiveModal from "@components/Modal/ArchiveModal";
 import DeleteModal from "@components/Modal/DeleteModal";
@@ -262,22 +260,7 @@ function HomePage() {
     const busy = listLoading || symlinkLoading;
 
     return (
-        <div className="container-fluid bg-body vh-100 d-flex flex-column">
-            <div className="flex-shrink-0">
-                <nav className="navbar">
-                    <div className="container-fluid d-flex flex-column">
-                        <div className="w-100 clearfix">
-                            <div className="float-end ms-3 mb-1">
-                                <UserMenu />
-                            </div>
-                            <CurrentDirView
-                                currentDir={currentDir}
-                                onNavigate={jumpDirectory}
-                            />
-                        </div>
-                    </div>
-                </nav>
-            </div>
+        <div className="container-fluid bg-body vh-100 d-flex flex-column pt-2">
             <div className="flex-grow-1 d-flex flex-column overflow-hidden" style={{ minHeight: 0 }}>
                 {busy ? (
                     <div className="d-flex justify-content-center align-items-center">

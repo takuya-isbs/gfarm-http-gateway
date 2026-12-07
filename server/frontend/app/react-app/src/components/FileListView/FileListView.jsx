@@ -5,11 +5,13 @@ import UploadMenu from "@components/FileListView/UploadMenu";
 import { FileActionMenu, ContextMenu } from "@components/FileListView/FileActionMenu";
 import ListView from "@components/FileListView/ListView";
 import IconView from "@components/FileListView/IconView";
-import { hasTouchScreen } from "@utils/func";
+import CurrentDirView from "@components/CurrentDirView";
+import UserMenu from "@components/UserMenu";
+import { getParentPath, hasTouchScreen } from "@utils/func";
 import { useViewMode } from "@context/ViewModeContext";
 import { useUserInfo } from "@context/UserInfoContext";
 import "@css/FileListView.css";
-import { BsHouse } from "react-icons/bs";
+import { BsArrowUp, BsHouse } from "react-icons/bs";
 import {
     useFilteredSortedItems,
     useContextMenuState,
@@ -126,43 +128,59 @@ function FileListView({
         ItemMenuActions,
     });
 
+    const isRootDir = !currentDir || currentDir === "/";
+    const parentDir = isRootDir ? "/" : getParentPath(currentDir);
+
     return (
         <div className="d-flex flex-column h-100" data-testid="storage-view">
             <div className="flex-shrink-0">
-                <div className="d-flex mb-1">
+                <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
+                    <UserMenu />
                     <button
-                        className="btn btn-sm me-2"
+                        className="btn btn-sm btn-outline-secondary"
                         type="button"
                         onClick={() => handleItemClick(userInfo.home_directory, false, true)}
                         data-testid="home-button"
+                        title="Home directory"
+                        aria-label="Home directory"
                     >
                         <BsHouse style={{ fontSize: "1.1rem" }} />
                     </button>
-                    <div className="d-flex flex-wrap">
-                        <div className="d-flex flex-wrap gap-1 me-4" role="group">
-                            <FileTypeFilter
-                                parentName={parentName}
-                                fileTypes={fileTypes}
-                                filterTypes={filterTypes}
-                                setFilterTypes={setFilterTypes}
-                            />
-                            <DateFilter dateFilter={dateFilter} setDateFilter={setDateFilter} />
-                        </div>
-
-                        <div className="d-flex gap-2">
-                            {selectedItems.length === 0 && (
-                                <UploadMenu
-                                    actions={UploadMenuActions}
-                                    uploadDir={currentDir}
-                                    currentItems={currentItems}
-                                />
-                            )}
-                            <FileActionMenu
-                                selectedItems={selectedItems}
-                                actions={SelectedMenuActions}
-                            />
-                        </div>
-                    </div>
+                    <button
+                        className="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        disabled={isRootDir}
+                        onClick={() => handleItemClick(parentDir, false, true)}
+                        data-testid="parent-dir-button"
+                        title="Parent directory"
+                        aria-label="Parent directory"
+                    >
+                        <BsArrowUp style={{ fontSize: "1.1rem" }} />
+                    </button>
+                    {selectedItems.length === 0 && (
+                        <UploadMenu
+                            actions={UploadMenuActions}
+                            uploadDir={currentDir}
+                            currentItems={currentItems}
+                        />
+                    )}
+                    <FileActionMenu
+                        selectedItems={selectedItems}
+                        actions={SelectedMenuActions}
+                    />
+                    <FileTypeFilter
+                        parentName={parentName}
+                        fileTypes={fileTypes}
+                        filterTypes={filterTypes}
+                        setFilterTypes={setFilterTypes}
+                    />
+                    <DateFilter dateFilter={dateFilter} setDateFilter={setDateFilter} />
+                </div>
+                <div className="w-100 mb-2">
+                    <CurrentDirView
+                        currentDir={currentDir}
+                        onNavigate={(path) => handleItemClick(path, false, true)}
+                    />
                 </div>
             </div>
             <div className="flex-grow-1 overflow-hidden" style={{ zIndex: 0, minHeight: 0 }}>

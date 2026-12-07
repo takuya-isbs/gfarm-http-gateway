@@ -45,6 +45,8 @@
 * WebUI: wrap breadcrumb navigation items and long folder names across lines
   without horizontal overflow (and cap breadcrumb height with vertical scroll
   so the file list remains visible on deep paths)
+* WebUI: reorganize the top toolbar (`Home`, new `Parent directory` button,
+  `New`, filters, actions, and user menu) above the full-width breadcrumb bar
 * WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
   extensions (`.txt`, etc.) in the file type filter dropdown
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
