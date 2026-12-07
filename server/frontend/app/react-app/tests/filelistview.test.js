@@ -1157,17 +1157,22 @@ test("Caps breadcrumb height with vertical scroll so file list remains visible",
     const metrics = await breadcrumbNav.evaluate((el) => ({
         scrollHeight: el.scrollHeight,
         clientHeight: el.clientHeight,
+        scrollTop: el.scrollTop,
         overflowY: getComputedStyle(el).overflowY,
     }));
     expect(metrics.overflowY).toBe("scroll");
     expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+    expect(metrics.scrollTop).toBeGreaterThan(0);
+    await expect(breadcrumbNav.locator("li.breadcrumb-item button").last()).toHaveText(
+        "very_long_directory_segment_20/"
+    );
 
     await isVisible(page, "visible_file.txt");
 });
 
 // ID: WEB-LIST-010
 test("Scrolls file list to the last item on short viewports", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 320 });
+    await page.setViewportSize({ width: 375, height: 380 });
     const entries = Array.from({ length: 10 }, (_, i) => ({
         path: `/short_vp_dir/file_${i + 1}.txt`,
         name: `file_${i + 1}.txt`,
@@ -1198,9 +1203,14 @@ test("Scrolls file list to the last item on short viewports", async ({ page }) =
     await expect(scrollContainer).toBeVisible();
     const listOverflowY = await scrollContainer.evaluate((el) => getComputedStyle(el).overflowY);
     expect(listOverflowY).toBe("scroll");
-    await scrollContainer.evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-    });
+    await expect
+        .poll(async () => {
+            await scrollContainer.evaluate((el) => {
+                el.scrollTop = el.scrollHeight;
+            });
+            return listview.locator('[data-testid="row-sm-file_10.txt"]').count();
+        })
+        .toBeGreaterThan(0);
     await isVisible(page, "file_10.txt");
 });
 

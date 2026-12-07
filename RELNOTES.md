@@ -43,8 +43,9 @@
 * WebUI: display existing Gfarm entries containing NUL (`\x00`), CR (`\r`), or
   LF (`\n`) characters as greyed out and disabled (`Unsupported name`)
 * WebUI: wrap breadcrumb navigation items and long folder names across lines
-  without horizontal overflow (and cap breadcrumb height with vertical scroll
-  so the file list remains visible on deep paths)
+  without horizontal overflow (cap breadcrumb height with vertical scroll,
+  place trailing slashes after each folder name, and auto-scroll to the
+  bottom on directory changes)
 * WebUI: reorganize the top toolbar (`Home`, new `Parent directory` button,
   `New`, filters, actions, and user menu) above the full-width breadcrumb bar
 * WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file

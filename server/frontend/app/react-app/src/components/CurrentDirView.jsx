@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { ESCAPED_PREFIX_FOR_REGEX, RE_HAS_SCHEME_PREFIX, normalizeGfarmUrl } from "@utils/func";
 import PropTypes from "prop-types";
 
@@ -28,15 +28,26 @@ const splitGfarmPath = (input) => {
 function CurrentDirView({ currentDir, onNavigate }) {
     // const parts = currentDir.split("/").filter(Boolean); // remove empty strings
     const parts = splitGfarmPath(currentDir);
+    const navRef = useRef(null);
+
+    useEffect(() => {
+        if (navRef.current) {
+            navRef.current.scrollTop = navRef.current.scrollHeight;
+        }
+    }, [currentDir]);
 
     return (
         <nav
+            ref={navRef}
             aria-label="breadcrumb"
             className="always-show-scrollbar"
             style={{ maxHeight: "min(25vh, 10rem)", overflowY: "scroll" }}
         >
-            <ol className="breadcrumb d-block mb-0">
-                <li className="breadcrumb-item d-inline-block align-middle">
+            <ol
+                className="breadcrumb d-block mb-0"
+                style={{ "--bs-breadcrumb-divider": "''" }}
+            >
+                <li className="breadcrumb-item d-inline-block align-middle ps-0">
                     <button
                         type="button"
                         className="btn p-0 align-baseline"
@@ -52,13 +63,14 @@ function CurrentDirView({ currentDir, onNavigate }) {
                             className="d-inline-block align-text-top"
                         />
                     </button>
+                    <span className="text-muted mx-1">/</span>
                 </li>
                 {parts.map((part, index) => {
                     const path = "/" + parts.slice(0, index + 1).join("/");
                     return (
                         <li
                             key={path}
-                            className="breadcrumb-item d-inline-block align-middle mw-100"
+                            className="breadcrumb-item d-inline-block align-middle mw-100 ps-0 me-1"
                             style={{ minWidth: 0 }}
                         >
                             <button
@@ -69,7 +81,7 @@ function CurrentDirView({ currentDir, onNavigate }) {
                                     onNavigate(path);
                                 }}
                             >
-                                {part}
+                                {`${part}/`}
                             </button>
                         </li>
                     );
