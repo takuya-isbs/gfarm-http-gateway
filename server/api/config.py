@@ -79,6 +79,7 @@ _TOML_SECTION_MAPS: dict[str, dict[str, str]] = {
     "auth": {
         "sasl_mechanism_for_password": "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
         "allow_anonymous": "GFARM_HTTP_ALLOW_ANONYMOUS",
+        "login_type": "GFARM_HTTP_LOGIN_TYPE",
         "anonymous_username": "GFARM_HTTP_ANONYMOUS_USERNAME",
     },
     "redis": {
@@ -163,6 +164,7 @@ class AuthConfig:
     sasl_mechanism_for_password: str
     allow_anonymous: bool
     anonymous_username: str
+    login_type: str = "oidc"
 
 
 @dataclass(frozen=True)
@@ -572,10 +574,19 @@ def _build_app_config(
 
     async_gfexport = str2bool(data["GFARM_HTTP_ASYNC_GFEXPORT"])
 
+    login_type = str(data["GFARM_HTTP_LOGIN_TYPE"]).strip().lower()
+    if login_type not in ("oidc", "password"):
+        _raise_config_error(
+            f"Invalid GFARM_HTTP_LOGIN_TYPE: {data['GFARM_HTTP_LOGIN_TYPE']} "
+            "(expected 'oidc' or 'password')",
+            logger_obj=logger_obj,
+        )
+
     auth = AuthConfig(
         sasl_mechanism_for_password=str(data["GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD"]),
         allow_anonymous=str2bool(data["GFARM_HTTP_ALLOW_ANONYMOUS"]),
         anonymous_username=str(data["GFARM_HTTP_ANONYMOUS_USERNAME"]),
+        login_type=login_type,
     )
 
     oidc_providers = _build_oidc_providers(

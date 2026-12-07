@@ -105,6 +105,7 @@ OIDC_LOGOUT_URL = app_config.oidc.logout_url
 VERIFY_CERT = app_config.verify_cert
 SASL_MECHANISM_FOR_PASSWORD = app_config.auth.sasl_mechanism_for_password
 ALLOW_ANONYMOUS = app_config.auth.allow_anonymous
+LOGIN_TYPE = app_config.auth.login_type
 ANONYMOUS_USERNAME = app_config.auth.anonymous_username
 ASYNC_GFEXPORT = app_config.async_gfexport
 

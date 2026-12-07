@@ -2590,6 +2590,43 @@ def test_prepare_tmpdir_creates_with_0700() -> None:
         assert (os.stat(target).st_mode & 0o777) == 0o700
 
 
+# ID: API-AUTH-024
+def test_login_page_toggles_form_by_login_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(gfarm_http_gateway, "LOGIN_TYPE", "oidc")
+    res_oidc = client.get("/login")
+    assert res_oidc.status_code == 200
+    assert 'id="oidc-btn"' in res_oidc.text
+    assert 'id="login-form"' not in res_oidc.text
+
+    monkeypatch.setattr(gfarm_http_gateway, "LOGIN_TYPE", "password")
+    res_password = client.get("/login")
+    assert res_password.status_code == 200
+    assert 'id="oidc-btn"' not in res_password.text
+    assert 'id="login-form"' in res_password.text
+    assert 'action="./login_passwd"' in res_password.text
+
+
+# ID: API-AUTH-025
+def test_login_endpoints_enforce_login_type(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(gfarm_http_gateway, "LOGIN_TYPE", "oidc")
+    res_passwd = client.post(
+        "/login_passwd",
+        data={"username": "u", "password": "p"},
+        follow_redirects=False,
+    )
+    assert res_passwd.status_code == 403
+    assert "Password login is disabled" in res_passwd.json()["detail"]
+
+    monkeypatch.setattr(gfarm_http_gateway, "LOGIN_TYPE", "password")
+    res_oidc = client.get("/login_oidc", follow_redirects=False)
+    assert res_oidc.status_code == 403
+    assert "OIDC login is disabled" in res_oidc.json()["detail"]
+
+
 # ID: API-TMPDIR-002
 def test_prepare_tmpdir_cleans_existing_valid_dir() -> None:
     with tempfile.TemporaryDirectory() as base:

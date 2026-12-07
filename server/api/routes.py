@@ -165,7 +165,8 @@ async def login_page(request: Request,
     return gw.template_response(request, "login.html",
                              {"error": error,
                               "csrf_token": csrf_token,
-                              "oidc_providers": gw.OIDC_PROVIDERS})
+                              "oidc_providers": gw.OIDC_PROVIDERS,
+                              "login_type": gw.LOGIN_TYPE})
 
 
 @router.get("/login_oidc")
@@ -175,6 +176,8 @@ async def login_oidc(request: Request,
     """
     start OIDC login
     """
+    if gw.LOGIN_TYPE != "oidc":
+        raise HTTPException(status_code=403, detail="OIDC login is disabled")
     if provider:
         if provider not in gw.OIDC_PROVIDERS_BY_ID:
             raise HTTPException(
@@ -295,6 +298,8 @@ async def login_passwd(request: Request,
                        username: str = Form(),
                        password: str = Form(),
                        csrf_token: str | None = Form(None)) -> Any:
+    if gw.LOGIN_TYPE != "password":
+        raise HTTPException(status_code=403, detail="Password login is disabled")
     gw.check_csrf(request, csrf_token)
     gw.delete_token(request)
     gw.set_user_passwd(request, username, password)

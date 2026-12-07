@@ -763,3 +763,45 @@ def test_dev_null_config_file_loads_env_only() -> None:
     cfg = gw_config.load_config("/dev/null", env=env)
     assert cfg.debug is True
     assert cfg.gfarm_config_file == DUMMY_GFARM_CONF
+
+
+# ID: API-CONF-028
+def test_login_type_config_default_override_and_validation(tmp_path: Path) -> None:
+    toml_path = tmp_path / "pw.toml"
+    toml_path.write_text(
+        f'gfarm_config_file = "{DUMMY_GFARM_CONF}"\n'
+        'tmpdir = "/tmp/gfarm-http-test"\n'
+        'origins = ["http://localhost:8000"]\n'
+        '[session]\nsecret = "test-secret"\n'
+        '[auth]\nlogin_type = "password"\n'
+        '[[oidc]]\nid = "default"\nclient_id = "cid"\n'
+        'base_url = "https://keycloak.test/realms/test"\n'
+        'meta_url = "https://keycloak.test/realms/test/.well-known/openid-configuration"\n',
+        encoding="utf-8",
+    )
+    base_env = dict(
+        gw_config.load_legacy_config_from_file(
+            SERVER_DIR / "gfarm-http-gateway.conf.sample"
+        )
+    )
+    base_env.update(
+        {
+            "GFARM_HTTP_GFARM_CONFIG_FILE": DUMMY_GFARM_CONF,
+            "GFARM_HTTP_TMPDIR": "/tmp/gfarm-http-test",
+            "GFARM_HTTP_ORIGINS": "http://localhost:8000",
+            "GFARM_HTTP_SESSION_SECRET": "test-secret",
+            "GFARM_HTTP_OIDC_CLIENT_ID": "cid",
+            "GFARM_HTTP_OIDC_BASE_URL": "https://keycloak.test/realms/test",
+            "GFARM_HTTP_OIDC_META_URL": "https://keycloak.test/realms/test/.well-known/openid-configuration",
+        }
+    )
+    cfg_default = gw_config.load_config("/dev/null", env=base_env)
+    assert cfg_default.auth.login_type == "oidc"
+
+    cfg_password = gw_config.load_config(str(toml_path), env=base_env)
+    assert cfg_password.auth.login_type == "password"
+
+    bad_env = dict(base_env)
+    bad_env["GFARM_HTTP_LOGIN_TYPE"] = "invalid"
+    with pytest.raises(gw_config.ConfigError, match="GFARM_HTTP_LOGIN_TYPE"):
+        gw_config.load_config("/dev/null", env=bad_env)

@@ -16,6 +16,7 @@
       <h2 id="title" class="mb-4 text-center">Login</h2>
       <div id="error" class="alert alert-danger d-none" role="alert"></div>
 
+      {% if login_type != 'password' %}
       <form action="./login_oidc" method="GET">
         {% if oidc_providers is defined and oidc_providers | length > 1 %}
         <div class="mb-3">
@@ -75,9 +76,7 @@
           Login
         </button>
       </form>
-
-      <!-- <hr class="my-4" />
-
+      {% else %}
       <form id="login-form" action="./login_passwd" method="POST">
         <div class="mb-3">
           <label for="username" class="form-label">Username</label>
@@ -89,7 +88,8 @@
         </div>
         <input type="hidden" id="csrf_token" name="csrf_token" value="{{ csrf_token }}">
         <button type="submit" class="btn btn-primary w-100">Login</button>
-      </form>-->
+      </form>
+      {% endif %}
     </div>
 
     <!-- Install Button, outside the card -->

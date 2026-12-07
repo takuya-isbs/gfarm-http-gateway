@@ -240,8 +240,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (11) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (24) | `Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (23) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (25) | `Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (25) | `Src1` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |

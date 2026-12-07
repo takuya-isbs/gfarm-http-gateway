@@ -25,6 +25,10 @@
   `token_required_scopes` for access token validation
 * Auth: accept case-insensitive `Basic` and `Bearer` schemes in the
   `Authorization` header
+* Auth: add `[auth].login_type` (`"oidc"` by default, or `"password"`) to
+  exclusively select whether `server/templates/login.html` and login endpoints
+  use OIDC (`GET /login_oidc`) or password (`POST /login_passwd`, returning
+  `403 Forbidden` for the inactive method)
 * Auth: add CSRF token validation alongside `SameSite=Lax` (defense in depth)
   via `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
   mismatch) for session-cookie requests while exempting `Authorization` header
