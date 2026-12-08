@@ -72,6 +72,8 @@
 
 ## Bug fix
 
+* WebUI: improve contrast of warning and info notification popups (dark text
+  and visible close button) so they remain readable in dark mode
 * WebUI: ignore aborted or superseded directory fetch batches in `useFileList` /
   `getList` so overlapping requests do not duplicate rows in the file list
 * Config: fail at startup when the `gfarm-http-gateway` configuration file or

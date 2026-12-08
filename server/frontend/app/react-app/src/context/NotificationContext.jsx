@@ -61,10 +61,10 @@ export function NotificationProvider({ children }) {
                         key={n.id}
                         className={`toast show mb-2 me-2 ${
                             n.type === "error"
-                                ? "bg-danger text-white"
+                                ? "text-bg-danger"
                                 : n.type === "warning"
-                                  ? "bg-warning"
-                                  : "bg-info"
+                                  ? "text-bg-warning"
+                                  : "text-bg-info"
                         }`}
                         role="alert"
                         style={{ minWidth: "250px" }}
@@ -75,7 +75,7 @@ export function NotificationProvider({ children }) {
                                 {n.name} : {n.message}
                             </div>
                             <button
-                                className="btn-close btn-close-white ms-2"
+                                className={`btn-close ${n.type === "error" ? "btn-close-white " : ""}ms-2`}
                                 onClick={() => removeNotification(n.id)}
                             />
                         </div>

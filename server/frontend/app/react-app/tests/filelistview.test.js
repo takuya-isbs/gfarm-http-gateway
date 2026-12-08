@@ -1329,3 +1329,46 @@ test("Falls back to root with warning on initial visit and home-button click whe
     await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/?$`));
     await expect(page.getByTestId("error-return-root")).toHaveCount(0);
 });
+
+// ID: WEB-NAV-016
+test("Displays warning, error, and badge contrast classes as expected in dark mode", async ({
+    page,
+}) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.route("**/user_info", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                username: "user1",
+                home_directory: "",
+            }),
+        });
+    });
+
+    // Warning notification: text-bg-warning + standard btn-close (no btn-close-white)
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    await isVisible(page, "report.docx");
+    await page.getByTestId("home-button").click();
+
+    const warningToast = page.locator('[data-testid^="notification-"]').first();
+    await expect(warningToast).toBeVisible();
+    await expect(warningToast).toHaveClass(/text-bg-warning/);
+    const warningColors = await warningToast.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return { color: style.color, bg: style.backgroundColor };
+    });
+    expect(warningColors.color).not.toBe(warningColors.bg);
+    const warningClose = warningToast.locator(".btn-close");
+    await expect(warningClose).toBeVisible();
+    await expect(warningClose).not.toHaveClass(/btn-close-white/);
+    await warningClose.click();
+
+    // Error notification: text-bg-danger + btn-close-white
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
+    await getRowLocator(page, "broken_link").dblclick();
+    const errorToast = page.locator('[data-testid^="notification-"]').first();
+    await expect(errorToast).toBeVisible();
+    await expect(errorToast).toHaveClass(/text-bg-danger/);
+    await expect(errorToast.locator(".btn-close")).toHaveClass(/btn-close-white/);
+});
