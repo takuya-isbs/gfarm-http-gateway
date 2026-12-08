@@ -939,36 +939,13 @@ GitHub Actions update step should find no further changes to commit.
 
 ### To update React app dependencies
 
-GitHub Actions does not automatically update the React app dependencies. Update
-Patch and Minor dependencies together as one change, then test that group.
-Update packages in the Major version zero group separately, because a minor
-version increase before `1.0.0` may include breaking changes. Handle regular
-Major updates separately after reviewing their compatibility. A failing test
-identifies a problem in its update group, but does not by itself identify which
-dependency caused it.
-Run the procedure in the c2 environment with Node.js 26. Before starting, make
-sure `package.json` and `package-lock.json` have no unrelated unreviewed edits.
-
-From the `server/` directory, change to the React app directory. Run the
-baseline checks there before updating; if they fail, resolve the baseline
-failure first. Install the Chromium browser as described in the React app
-README if it is not already available.
+For semver-compatible Patch/Minor updates and full Web UI verification in one command from `server/`, run (install Playwright browsers once with `make setup-playwright-all` if not installed):
 
 ```bash
-cd frontend/app/react-app
+make update-npm-deps
 ```
 
-```bash
-npm ci
-npm run lint
-npm run build
-npm run test:unit-webui:chromium
-```
-
-The current lint script does not set ESLint's `--max-warnings` option, so
-warnings alone do not fail `npm run lint`. Save the baseline warning output and
-compare it with the output after the update. ESLint errors or Prettier check
-failures still fail the command.
+GitHub Actions also updates `package-lock.json` automatically after all Web UI and E2E tests pass. For Major version zero (`0.x`) or Major updates (which `npm update` does not apply automatically), update packages separately after reviewing compatibility, then run `make update-npm-deps` (or `lint`, `build`, and `test-unit-webui-all`) in the c2 environment with Node.js 26.
 
 #### Update npm packages
 
