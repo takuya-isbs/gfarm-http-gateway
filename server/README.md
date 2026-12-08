@@ -273,7 +273,7 @@ Edit `compose.yaml`:
 - Mount Redis files to Redis container, e.g.:
   - `./redis/redis.conf:/config/redis.conf:ro`
 - Mount NGINX files to NGINX container, e.g.:
-  - `./nginx/gfarm.conf:/etc/nginx/conf.d/gfarm.conf:ro`
+  - `./nginx/gfarm.conf:/etc/nginx/conf.d/default.conf:ro`
   - `./nginx/certs:/etc/nginx/certs:ro`
 
 > NOTE: `<REVERSE_PROXY_IP>`  
@@ -939,13 +939,15 @@ GitHub Actions update step should find no further changes to commit.
 
 ### To update React app dependencies
 
-For semver-compatible Patch/Minor updates and full Web UI verification in one command from `server/`, run (install Playwright browsers once with `make setup-playwright-all` if not installed):
+For semver-compatible Patch/Minor updates from `server/`, update `package-lock.json` and then run the verification checks (install Playwright browsers once with `make setup-playwright-all` if not installed):
 
 ```bash
-make update-npm-deps
+make update-package-lock
+make lint
+make test-unit-webui-all
 ```
 
-GitHub Actions also updates `package-lock.json` automatically after all Web UI and E2E tests pass. For Major version zero (`0.x`) or Major updates (which `npm update` does not apply automatically), update packages separately after reviewing compatibility, then run `make update-npm-deps` (or `lint`, `build`, and `test-unit-webui-all`) in the c2 environment with Node.js 26.
+GitHub Actions runs `make update-package-lock` first, verifies all Web UI and E2E tests against the updated `package-lock.json`, and commits it automatically when all checks pass. For Major version zero (`0.x`) or Major updates (which `npm update` does not apply automatically), update packages separately after reviewing compatibility, then run `lint`, `build`, and `test-unit-webui-all` in the c2 environment with Node.js 26.
 
 #### Update npm packages
 

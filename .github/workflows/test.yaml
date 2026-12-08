@@ -44,10 +44,36 @@ jobs:
           path: server/requirements.txt
           if-no-files-found: error
 
+  prepare-package-lock:
+    name: Update npm package-lock.json (artifact)
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Update npm dependencies
+        working-directory: server
+        run: make update-package-lock
+
+      - name: Upload updated package-lock.json
+        uses: actions/upload-artifact@v7
+        with:
+          name: updated-package-lock
+          path: server/frontend/app/react-app/package-lock.json
+          if-no-files-found: error
+
   unit-test:
     name: unit test
     needs:
       - prepare-requirements
+      - prepare-package-lock
     # Keep ubuntu-latest so future Ubuntu updates expose compatibility problems across the CI checks.
     permissions:
       contents: read
@@ -61,6 +87,12 @@ jobs:
         with:
           name: frozen-requirements
           path: server
+
+      - name: Download updated package-lock.json
+        uses: actions/download-artifact@v7
+        with:
+          name: updated-package-lock
+          path: server/frontend/app/react-app
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -113,6 +145,8 @@ jobs:
   # WebKit/Mobile Safari tests are flaky, so retries are enabled, though low-probability failures may still occur.
   unit-test-browsers:
     name: unit test (${{ matrix.label }})
+    needs:
+      - prepare-package-lock
     permissions:
       contents: read
     runs-on: ubuntu-latest
@@ -139,6 +173,12 @@ jobs:
     steps:
       - name: checkout
         uses: actions/checkout@v7
+
+      - name: Download updated package-lock.json
+        uses: actions/download-artifact@v7
+        with:
+          name: updated-package-lock
+          path: server/frontend/app/react-app
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -169,6 +209,7 @@ jobs:
     name: docker/dist real-Gfarm E2E (Python 3.11)
     needs:
       - prepare-requirements
+      - prepare-package-lock
     uses: ./.github/workflows/docker-dist-e2e.yml
     with:
       python-version: "3.11"
@@ -180,6 +221,7 @@ jobs:
     name: docker/dist real-Gfarm E2E (Python 3.15 via NGINX HTTPS)
     needs:
       - prepare-requirements
+      - prepare-package-lock
     uses: ./.github/workflows/docker-dist-e2e.yml
     with:
       python-version: "3.15"
@@ -193,6 +235,7 @@ jobs:
     name: docker/dist real-Gfarm E2E (systemd)
     needs:
       - prepare-requirements
+      - prepare-package-lock
     uses: ./.github/workflows/docker-dist-e2e.yml
     with:
       python-version: "3.15"
@@ -208,6 +251,7 @@ jobs:
     # e2e-test-systemd only verifies that the systemd configuration works properly.
     needs:
       - prepare-requirements
+      - prepare-package-lock
       - unit-test
       - e2e-test-python3_11
       - e2e-test-python3_15
@@ -259,6 +303,7 @@ jobs:
   update-package-lock:
     name: Update npm package-lock.json
     needs:
+      - prepare-package-lock
       - unit-test
       - unit-test-browsers
       - e2e-test-python3_15
@@ -272,15 +317,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - name: Download updated package-lock.json
+        uses: actions/download-artifact@v7
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          name: updated-package-lock
+          path: ${{ runner.temp }}/updated-package-lock
 
-      - name: Update npm dependencies and run Web UI checks
-        run: |
-          make -C server setup-playwright-all
-          make -C server update-npm-deps
+      - name: Apply updated package-lock.json
+        run: cp "${RUNNER_TEMP}/updated-package-lock/package-lock.json" server/frontend/app/react-app/package-lock.json
 
       - name: Commit package-lock.json
         id: commit

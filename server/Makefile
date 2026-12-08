@@ -94,11 +94,8 @@ setup-latest-freeze:
 	./venv/bin/pip3 freeze > requirements.txt
 	git --no-pager diff -- requirements.txt 2>/dev/null || true
 
-update-npm-deps:
+update-package-lock:
 	npm --prefix frontend/app/react-app update
-	npm --prefix frontend/app/react-app run lint
-	npm --prefix frontend/app/react-app run build
-	$(MAKE) test-unit-webui-all
 
 clear-venv:
 	rm -rf ./venv
