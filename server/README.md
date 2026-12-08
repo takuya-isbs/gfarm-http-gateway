@@ -865,6 +865,8 @@ On server shutdown, if any audited requests were handled, an aggregated per-rout
 AUDIT_STATS routes=<n> | <METHOD> <route>: count=<total> errors=<4xx_or_5xx> avg_ms=<ms> p95_ms=<ms> max_ms=<ms> | ...
 ```
 
+To enable or disable Uvicorn HTTP access logs (`uvicorn.access`) and `AuditMiddleware` logs (`AUDIT` / `AUDIT_STATS`), set `[logging].access_log` (default: `false`) and `[logging].audit_log` (default: `true`) in `gfarm-http-gateway.toml` (or `GFARM_HTTP_ACCESS_LOG` / `GFARM_HTTP_AUDIT_LOG` in the environment). `uvicorn.access` is disabled by default and is usually unnecessary when a reverse proxy (such as NGINX) already records HTTP access logs. Neither setting affects Gfarm command operation logs (`user=..., cmd=..., args=...`).
+
 
 ## API Documentation
 

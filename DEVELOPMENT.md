@@ -246,7 +246,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (11) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (28) | `Src1, Src2` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (30) | `Src1, Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (27) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
@@ -254,7 +254,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-ACL-*` | ACL, users, and groups endpoints (6) | `Src1` | `Run1, Run5` |
 | `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
-| `API-AUDIT-*` | Audit middleware logging and statistics aggregation (7) | `Src2` | `Run1, Run5` |
+| `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
 | `CLI-UNIT-*` | Go client HTTP method & header redaction unit tests (4) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
@@ -336,6 +336,7 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-023`: `test_oidc_per_provider_token_settings`
 - `API-CONF-024`: `test_empty_gfarm_config_file_raises_config_error`
 - `API-CONF-029`: `test_stateless_mode_config`
+- `API-CONF-030`: `test_logging_access_and_audit_log_flags`
 - `API-CONF-030`: `test_lifespan_exits_when_redis_ping_fails`
 - `API-CONF-031`: `test_decrypt_token_clears_session_on_store_mismatch`
 
@@ -496,7 +497,7 @@ Location: `server/api/test/test_api_route_coverage.py`
 - `API-COV-004`: `test_coverage_below_baseline_detects_new_operation_and_flag`
 - `API-COV-005`: `test_analyze_coverage_counts_enum_path_parameter_values`
 
-#### `API-AUDIT-*` (API-AUDIT-001..API-AUDIT-007)
+#### `API-AUDIT-*` (API-AUDIT-001..API-AUDIT-008)
 
 Location: `server/api/test/test_audit.py`
 
@@ -507,6 +508,7 @@ Location: `server/api/test/test_audit.py`
 - `API-AUDIT-005`: `test_audit_middleware_skips_excluded_prefixes_and_normalizes_404`
 - `API-AUDIT-006`: `test_audit_stats_summary_aggregation`
 - `API-AUDIT-007`: `test_gateway_app_registers_audit_middleware_and_stats`
+- `API-AUDIT-008`: `test_audit_middleware_disabled_and_uvicorn_access_logger_toggle`
 
 #### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-005)
 

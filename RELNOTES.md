@@ -14,6 +14,12 @@
 * API/Auth: add `stateless_mode` (`GFARM_HTTP_STATELESS_MODE`, default `false`)
   to run without Redis by storing refresh tokens in encrypted session cookies
   (requires `[session].encrypt = true`; disables `POST /zip` and `POST /gfptar`)
+* API/Logging: add `[logging].access_log` (`GFARM_HTTP_ACCESS_LOG`, default
+  `false`; `true` in `gfarm-http-gateway-for-docker-dist.toml`) to toggle
+  `uvicorn.access` logs (does not affect Gfarm command operation logs)
+* API/Logging: add `[logging].audit_log` (`GFARM_HTTP_AUDIT_LOG`, default
+  `true`) to toggle `AuditMiddleware` (`AUDIT` / `AUDIT_STATS`) logs (does not
+  affect Gfarm command operation logs)
 
 ## Updated feature
 
@@ -47,7 +53,9 @@
   open empty files consistently
 * API: emit structured `AUDIT` logs (request ID, client IP, user, auth type,
   method, route template, status code, and full streaming duration) and
-  shutdown `AUDIT_STATS` summaries via `AuditMiddleware`
+  shutdown `AUDIT_STATS` summaries via `AuditMiddleware`; disable
+  `uvicorn.access` by default (breaking change, since reverse proxies usually
+  log HTTP access; Gfarm command operation logs are unaffected)
 * WebUI: show error status in the upload progress view when all files fail
   (displaying the `error` badge and `Upload failed` message instead of
   `completed`)

@@ -852,3 +852,29 @@ def test_stateless_mode_config(tmp_path: Path) -> None:
     env_bad["GFARM_HTTP_SESSION_ENCRYPT"] = "false"
     with pytest.raises(gw_config.ConfigError, match="GFARM_HTTP_SESSION_ENCRYPT"):
         gw_config.load_config("/dev/null", env=env_bad)
+
+
+# ID: API-CONF-030
+def test_logging_access_and_audit_log_flags(tmp_path: Path) -> None:
+    default_toml = tmp_path / "default.toml"
+    default_toml.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+    cfg_default = gw_config.load_config(str(default_toml), env={})
+    assert cfg_default.logging.access_log is False
+    assert cfg_default.logging.audit_log is True
+
+    configured_toml = tmp_path / "configured.toml"
+    configured_toml.write_text(
+        MINIMAL_TOML_CONF
+        + "\n[logging]\naccess_log = true\naudit_log = false\n",
+        encoding="utf-8",
+    )
+    cfg_configured = gw_config.load_config(str(configured_toml), env={})
+    assert cfg_configured.logging.access_log is True
+    assert cfg_configured.logging.audit_log is False
+
+    cfg_env = gw_config.load_config(
+        str(configured_toml),
+        env={"GFARM_HTTP_ACCESS_LOG": "false", "GFARM_HTTP_AUDIT_LOG": "yes"},
+    )
+    assert cfg_env.logging.access_log is False
+    assert cfg_env.logging.audit_log is True

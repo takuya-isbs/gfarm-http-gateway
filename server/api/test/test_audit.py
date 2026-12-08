@@ -209,3 +209,40 @@ def test_gateway_app_registers_audit_middleware_and_stats() -> None:
     snap = gw.app.state.audit_stats.snapshot()
     assert ("GET", "/user_info") in snap
     assert snap[("GET", "/user_info")]["count"] >= 1
+
+
+# ID: API-AUDIT-008
+def test_audit_middleware_disabled_and_uvicorn_access_logger_toggle() -> None:
+    import logging
+
+    import gfarm_http_gateway as gw
+
+    logs: list[str] = []
+    stats = AuditStats()
+    app = FastAPI()
+    app.add_middleware(
+        AuditMiddleware,
+        stats=stats,
+        emit_log=logs.append,
+        enabled=False,
+    )
+
+    @app.get("/ping")
+    async def ping() -> JSONResponse:
+        return JSONResponse({"ok": True})
+
+    client = TestClient(app)
+    res = client.get("/ping")
+    assert res.status_code == 200
+    assert logs == []
+    assert stats.snapshot() == {}
+
+    dummy_logger = logging.getLogger("test.uvicorn.access.toggle")
+    dummy_handler = logging.NullHandler()
+    gw.configure_uvicorn_access_logger(dummy_logger, False, dummy_handler)
+    assert dummy_logger.disabled is True
+    assert dummy_logger.handlers == []
+
+    gw.configure_uvicorn_access_logger(dummy_logger, True, dummy_handler)
+    assert dummy_logger.disabled is False
+    assert dummy_logger.handlers == [dummy_handler]

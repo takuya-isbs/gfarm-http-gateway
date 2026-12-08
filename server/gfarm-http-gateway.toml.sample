@@ -247,3 +247,12 @@ logout_url = ""
 
 # [optional] (env: GFARM_HTTP_SYSLOG_SOCK_TYPE)
 #syslog_sock_type = "udp"
+
+# [optional] Enable Uvicorn HTTP access log (uvicorn.access) (env: GFARM_HTTP_ACCESS_LOG)
+# Usually unnecessary when a reverse proxy (e.g., NGINX) already records access logs.
+# Does not affect AUDIT logs or Gfarm command operation logs (cmd=..., args=...).
+#access_log = false
+
+# [optional] Enable AuditMiddleware (AUDIT / AUDIT_STATS) logs (env: GFARM_HTTP_AUDIT_LOG)
+# Does not affect Gfarm command operation logs (cmd=..., args=...).
+#audit_log = true

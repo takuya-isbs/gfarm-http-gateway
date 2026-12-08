@@ -44,3 +44,5 @@ local_logfile_compression = ""
 syslog = "no"
 syslog_facility = "local0"
 syslog_sock_type = "udp"
+access_log = false
+audit_log = true

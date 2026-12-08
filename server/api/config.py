@@ -107,6 +107,8 @@ _TOML_SECTION_MAPS: dict[str, dict[str, str]] = {
         "syslog": "GFARM_HTTP_SYSLOG",
         "syslog_facility": "GFARM_HTTP_SYSLOG_FACILITY",
         "syslog_sock_type": "GFARM_HTTP_SYSLOG_SOCK_TYPE",
+        "access_log": "GFARM_HTTP_ACCESS_LOG",
+        "audit_log": "GFARM_HTTP_AUDIT_LOG",
     },
 }
 
@@ -218,6 +220,8 @@ class LoggingConfig:
     syslog: str | tuple[str, int] | None
     syslog_facility: str | int
     syslog_sock_type: socket.SocketKind
+    access_log: bool = False
+    audit_log: bool = True
 
 
 @dataclass(frozen=True)
@@ -655,6 +659,8 @@ def _build_app_config(
         ),
         syslog_facility=data["GFARM_HTTP_SYSLOG_FACILITY"],
         syslog_sock_type=syslog_sock_type,
+        access_log=str2bool(data.get("GFARM_HTTP_ACCESS_LOG", False)),
+        audit_log=str2bool(data.get("GFARM_HTTP_AUDIT_LOG", True)),
     )
 
     return AppConfig(

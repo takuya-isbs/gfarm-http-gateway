@@ -119,16 +119,18 @@ class AuditMiddleware:
         stats: AuditStats | None = None,
         emit_log: Callable[[str], None] | None = None,
         exclude_prefixes: tuple[str, ...] = ("/static", "/assets"),
+        enabled: bool = True,
     ) -> None:
         self.app = app
         self.stats = stats if stats is not None else AuditStats()
         self.emit_log = emit_log if emit_log is not None else logger.info
         self.exclude_prefixes = exclude_prefixes
+        self.enabled = enabled
 
     async def __call__(
         self, scope: Scope, receive: Receive, send: Send
     ) -> None:
-        if scope.get("type") != "http":
+        if not self.enabled or scope.get("type") != "http":
             await self.app(scope, receive, send)
             return
 

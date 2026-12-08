@@ -195,6 +195,8 @@ LOCAL_LOGFILE_COMPRESSION = app_config.logging.local_logfile_compression
 SYSLOG = app_config.logging.syslog
 SYSLOG_FACILITY = app_config.logging.syslog_facility
 SYSLOG_SOCK_TYPE = app_config.logging.syslog_sock_type
+ACCESS_LOG_ENABLED = app_config.logging.access_log
+AUDIT_LOG_ENABLED = app_config.logging.audit_log
 
 HTTP_MAX_ATTEMPTS = app_config.oidc_max_attempts
 HTTP_RETRY_INTERVAL = app_config.oidc_retry_interval
@@ -276,11 +278,27 @@ class InterceptHandler(logging.Handler):
 #     format_string += "{exception}\n"
 #     return format_string
 
+def configure_uvicorn_access_logger(
+    access_logger: logging.Logger,
+    enabled: bool,
+    handler: logging.Handler,
+) -> None:
+    if enabled:
+        access_logger.disabled = False
+        access_logger.handlers = [handler]
+    else:
+        access_logger.disabled = True
+        access_logger.handlers = []
+        access_logger.propagate = False
+
+
 # set format for uvicorn
 # See: https://github.com/encode/uvicorn/blob/master/uvicorn/config.py
 #   (uvicorn loggers: .error .access .asgi)
 logger_uvicorn_access = logging.getLogger("uvicorn.access")
-logger_uvicorn_access.handlers = [InterceptHandler()]
+configure_uvicorn_access_logger(
+    logger_uvicorn_access, ACCESS_LOG_ENABLED, InterceptHandler()
+)
 
 if GFARM_HTTP_DEBUG:
     DEBUG = True
@@ -451,7 +469,11 @@ async def lifespan(app: FastAPI) -> Any:
             await app.state.redis.close()
         if hasattr(app.state, "zip_executor"):
             app.state.zip_executor.shutdown(wait=True, cancel_futures=True)
-        if hasattr(app.state, "audit_stats") and app.state.audit_stats.snapshot():
+        if (
+            AUDIT_LOG_ENABLED
+            and hasattr(app.state, "audit_stats")
+            and app.state.audit_stats.snapshot()
+        ):
             logger.info(app.state.audit_stats.format_summary())
 
 
@@ -518,7 +540,11 @@ app.add_middleware(
 app.add_middleware(ChunkedSessionMiddleware, secret_key=SESSION_SECRET,
                    same_site="lax",
                    max_age=SESSION_MAX_AGE)
-app.add_middleware(AuditMiddleware, stats=app.state.audit_stats)
+app.add_middleware(
+    AuditMiddleware,
+    stats=app.state.audit_stats,
+    enabled=AUDIT_LOG_ENABLED,
+)
 
 
 def _build_oauth_client_kwargs(oidc_cfg: OidcProviderConfig) -> dict[str, Any]:

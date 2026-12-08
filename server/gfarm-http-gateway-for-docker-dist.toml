@@ -100,3 +100,6 @@ local_logfile_compression = ""
 syslog = "no"
 syslog_facility = "local0"
 syslog_sock_type = "udp"
+# Default is false; enabled here for E2E/development debugging.
+access_log = true
+audit_log = true

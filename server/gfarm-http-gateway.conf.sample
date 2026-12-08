@@ -346,6 +346,19 @@ GFARM_HTTP_SYSLOG_FACILITY=local0
 #   value: udp (default), tcp
 GFARM_HTTP_SYSLOG_SOCK_TYPE=udp
 
+# GFARM_HTTP_ACCESS_LOG
+#   Enable Uvicorn HTTP access logs (uvicorn.access).
+#   Usually unnecessary when a reverse proxy (e.g., NGINX) already records access logs.
+#   Does not affect AUDIT logs or Gfarm command operation logs (cmd=..., args=...).
+#   value: yes, no (default)
+GFARM_HTTP_ACCESS_LOG=no
+
+# GFARM_HTTP_AUDIT_LOG
+#   Enable AuditMiddleware (AUDIT / AUDIT_STATS) logs.
+#   Does not affect Gfarm command operation logs (cmd=..., args=...).
+#   value: yes (default), no
+GFARM_HTTP_AUDIT_LOG=yes
+
 # ========================================
 # Development & Debug (for production, keep default values)
 # ========================================
