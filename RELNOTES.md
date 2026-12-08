@@ -18,17 +18,18 @@
   characters (`+`, `/`) in `[session].secret` / `GFARM_HTTP_SESSION_SECRET`
   to URL-safe Base64 (`-`, `_`)
 * Auth: allow selecting the target Gfarm username on the login page (e.g., for
-  `cyrus-sasl-xoauth2-idp` group/shared accounts), controlled per provider via
-  `allow_username` and `allowed_usernames`
+  `cyrus-sasl-xoauth2-idp` group/shared accounts), controlled per `[[oidc]]`
+  provider via `allow_gfarm_username` (`GFARM_HTTP_OIDC_ALLOW_GFARM_USERNAME`)
+  and `allowed_gfarm_usernames` (`GFARM_HTTP_OIDC_ALLOWED_GFARM_USERNAMES`)
 * Auth: verify JWT issuers per `[[oidc]]` provider (with discovery metadata
   fallback) and support per-provider `request_scopes` for login requests and
   `token_required_scopes` for access token validation
 * Auth: accept case-insensitive `Basic` and `Bearer` schemes in the
   `Authorization` header
-* Auth: add `[auth].login_type` (`"oidc"` by default, or `"password"`) to
-  exclusively select whether `server/templates/login.html` and login endpoints
-  use OIDC (`GET /login_oidc`) or password (`POST /login_passwd`, returning
-  `403 Forbidden` for the inactive method)
+* Auth: add `[auth].login_type` (`GFARM_HTTP_LOGIN_TYPE`, `"oidc"` by default, or
+  `"password"`) to exclusively select whether the login page and login
+  endpoints use OIDC (`GET /login_oidc`) or password (`POST /login_passwd`,
+  returning `403 Forbidden` for the inactive method)
 * Auth: add CSRF token validation alongside `SameSite=Lax` (defense in depth)
   via `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
   mismatch) for session-cookie requests while exempting `Authorization` header
@@ -54,11 +55,12 @@
   `New`, filters, actions, and user menu) above the full-width breadcrumb bar
 * WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
   extensions (`.txt`, etc.) in the file type filter dropdown
-* WebUI: prompt for confirmation before switching tabs in the SidePanel when
+* WebUI: prompt for confirmation before switching tabs in the side panel when
   the `Perms` or `ACL` tab has unsaved changes (closing the panel discards
   changes without prompting)
 * WebUI: navigate to `/` and show a warning notification when clicking the
-  `Home` button while no `home_directory` is registered for the user
+  `Home` button while no home directory is registered for the user in Gfarm
+  (`gfuser`)
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
   at startup
 * Config: validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup
@@ -74,8 +76,8 @@
 
 * WebUI: improve contrast of warning and info notification popups (dark text
   and visible close button) so they remain readable in dark mode
-* WebUI: ignore aborted or superseded directory fetch batches in `useFileList` /
-  `getList` so overlapping requests do not duplicate rows in the file list
+* WebUI: prevent duplicate rows in the file list when overlapping directory
+  requests occur
 * Config: fail at startup when the `gfarm-http-gateway` configuration file or
   `gfarm_config_file` does not exist (`/dev/null` is allowed for
   `GFARM_HTTP_CONFIG_FILE`)
@@ -87,7 +89,7 @@
 * include directories in Web UI file type filtering
 * WebUI: ignore `Enter` key submission during IME composition in rename and
   new-directory input modals
-* WebUI: fix missing `=` in the `get_fullpath` query parameter of `getSymlink`
+* WebUI: fix query parameter formatting for symlink resolution requests
   (no impact on current features; fixed for future use)
 * WebUI: ensure the upload progress bar updates to the final percentage on
   completion (fixing cases where fast or empty-file uploads stayed below 100%
