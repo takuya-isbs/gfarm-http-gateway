@@ -57,6 +57,8 @@
 * WebUI: prompt for confirmation before switching tabs in the SidePanel when
   the `Perms` or `ACL` tab has unsaved changes (closing the panel discards
   changes without prompting)
+* WebUI: navigate to `/` and show a warning notification when clicking the
+  `Home` button while no `home_directory` is registered for the user
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
   at startup
 * Config: validate `tmpdir` / `GFARM_HTTP_TMPDIR` in the Python server at startup

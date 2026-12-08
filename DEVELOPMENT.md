@@ -251,7 +251,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `CLI-UNIT-*` | Go client HTTP method & header redaction unit tests (4) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (29) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (31) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-FILE-*` | Create dir/symlink, delete, move, rename, copy (24) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-XFER-*` | Upload, download, and `gfptar` archive operations (27) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-PERM-*` | File and directory permissions (7) | `Src5` | `Run3, Run4, Run5` |
@@ -556,7 +556,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-SORT-007`: `Filters files by modified date using all available options`
 - `WEB-SORT-008`: `Filters by Symlink, No extension, and dotfile .folder without colliding with Folder`
 
-#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-013)
+#### `WEB-NAV-*` (WEB-NAV-001..WEB-NAV-015)
 
 Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 
@@ -573,6 +573,8 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-NAV-011`: `Wraps a long folder name inside the breadcrumb and list without horizontal overflow`
 - `WEB-NAV-012`: `Caps breadcrumb height with vertical scroll so file list remains visible`
 - `WEB-NAV-013`: `Navigates to parent directory with parent-dir-button and disables it at root`
+- `WEB-NAV-014`: `Navigates to root and warns on home-button click when home_directory is not set`
+- `WEB-NAV-015`: `Falls back to root with warning on initial visit and home-button click when home_directory does not exist`
 
 #### `WEB-DETAIL-*` (WEB-DETAIL-001..WEB-DETAIL-003)
 

@@ -243,6 +243,23 @@ function HomePage() {
         [addItemsToDownload, setItemsToDelete, setItemsToMove]
     );
 
+    const homeDirPath = userInfo?.home_directory ? normalizeGfarmUrl(userInfo.home_directory) : "";
+    const isMissingHomeDir =
+        Boolean(listGetError) &&
+        Boolean(homeDirPath) &&
+        homeDirPath !== "/" &&
+        currentDir === homeDirPath;
+
+    useEffect(() => {
+        if (!isMissingHomeDir) return;
+        addNotification(
+            "Home directory",
+            "Home directory does not exist. Navigating to root directory.",
+            "warning"
+        );
+        navigate(`${pathHead}/`, { replace: true });
+    }, [isMissingHomeDir, addNotification, navigate, pathHead]);
+
     if (userLoading) {
         return (
             <div
@@ -255,13 +272,17 @@ function HomePage() {
         );
     }
     if (!userInfo) return <LoginPage />;
+    if (isMissingHomeDir) return null;
     if (listGetError) return <ErrorPage error={listGetError} />;
 
     const busy = listLoading || symlinkLoading;
 
     return (
         <div className="container-fluid bg-body vh-100 d-flex flex-column pt-2">
-            <div className="flex-grow-1 d-flex flex-column overflow-hidden" style={{ minHeight: 0 }}>
+            <div
+                className="flex-grow-1 d-flex flex-column overflow-hidden"
+                style={{ minHeight: 0 }}
+            >
                 {busy ? (
                     <div className="d-flex justify-content-center align-items-center">
                         <div className="spinner-border" role="status" aria-hidden="true" />

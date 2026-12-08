@@ -1263,3 +1263,69 @@ test("Does not duplicate file rows when overlapping directory fetches occur", as
     await expect(getRowLocator(page, "from-client.txt")).toHaveCount(1);
     await expect(getRowLocator(page, "from-client.txt")).toBeVisible();
 });
+
+// ID: WEB-NAV-014
+test("Navigates to root and warns on home-button click when home_directory is not set", async ({
+    page,
+}) => {
+    await page.route("**/user_info", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                username: "user1",
+                home_directory: "",
+            }),
+        });
+    });
+
+    // Initial visit falls back to root without showing a warning notification
+    await page.goto(`${FRONTEND_URL}/`);
+    await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/?$`));
+    await expect(page.locator('[data-testid^="notification-"]')).toHaveCount(0);
+
+    // Navigate into a subdirectory, then click home-button -> navigates to / and warns
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    await isVisible(page, "report.docx");
+    await page.getByTestId("home-button").click();
+
+    await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/?$`));
+    const notification = page.locator('[data-testid^="notification-"]');
+    await expect(notification).toBeVisible();
+    await expect(notification).toContainText(/home directory/i);
+});
+
+// ID: WEB-NAV-015
+test("Falls back to root with warning on initial visit and home-button click when home_directory does not exist", async ({
+    page,
+}) => {
+    await page.route("**/user_info", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                username: "user1",
+                home_directory: "/missing_home",
+            }),
+        });
+    });
+    await page.route("**/dir/missing_home**", async (route) => {
+        await route.fulfill({
+            status: 404,
+            contentType: "application/json",
+            body: JSON.stringify({ detail: "No such file or directory" }),
+        });
+    });
+
+    // Initial visit falls back to root with warning notification (no 404 ErrorPage)
+    await page.goto(`${FRONTEND_URL}/`);
+    await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/?$`));
+    const notification = page.locator('[data-testid^="notification-"]');
+    await expect(notification.first()).toBeVisible();
+    await expect(notification.first()).toContainText(/home directory/i);
+
+    // Click home-button -> also falls back to / with warning notification (no 404 ErrorPage)
+    await page.getByTestId("home-button").click();
+    await expect(page).toHaveURL(new RegExp(`#${ROUTE_STORAGE}/?$`));
+    await expect(page.getByTestId("error-return-root")).toHaveCount(0);
+});

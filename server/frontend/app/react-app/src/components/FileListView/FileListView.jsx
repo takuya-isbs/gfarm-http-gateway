@@ -10,6 +10,7 @@ import UserMenu from "@components/UserMenu";
 import { getParentPath, hasTouchScreen } from "@utils/func";
 import { useViewMode } from "@context/ViewModeContext";
 import { useUserInfo } from "@context/UserInfoContext";
+import { useNotifications } from "@context/NotificationContext";
 import "@css/FileListView.css";
 import { BsArrowUp, BsHouse } from "react-icons/bs";
 import {
@@ -41,6 +42,7 @@ function FileListView({
 }) {
     const { viewMode } = useViewMode();
     const { userInfo } = useUserInfo();
+    const { addNotification } = useNotifications();
     const isTouchDevice = useMemo(() => hasTouchScreen(), []);
     const [sortDirection, setSortDirection] = useState({ column: "Name", order: "asc" });
     const [filterTypes, setFilterTypes] = useState("");
@@ -139,7 +141,18 @@ function FileListView({
                     <button
                         className="btn btn-sm btn-outline-secondary"
                         type="button"
-                        onClick={() => handleItemClick(userInfo.home_directory, false, true)}
+                        onClick={() => {
+                            if (userInfo?.home_directory) {
+                                handleItemClick(userInfo.home_directory, false, true);
+                            } else {
+                                addNotification(
+                                    "Home directory",
+                                    "Home directory is not registered. Navigating to root directory.",
+                                    "warning"
+                                );
+                                handleItemClick("/", false, true);
+                            }
+                        }}
                         data-testid="home-button"
                         title="Home directory"
                         aria-label="Home directory"
@@ -164,10 +177,7 @@ function FileListView({
                             currentItems={currentItems}
                         />
                     )}
-                    <FileActionMenu
-                        selectedItems={selectedItems}
-                        actions={SelectedMenuActions}
-                    />
+                    <FileActionMenu selectedItems={selectedItems} actions={SelectedMenuActions} />
                     <FileTypeFilter
                         parentName={parentName}
                         fileTypes={fileTypes}

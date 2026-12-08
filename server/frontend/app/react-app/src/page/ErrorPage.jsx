@@ -30,6 +30,13 @@ function ErrorPage({ error, errorcode = 0 }) {
                             Return to home
                         </Link>
                     </p>
+                    {userInfo?.home_directory && (
+                        <p>
+                            <Link to={`${ROUTE_STORAGE}/`} data-testid="error-return-root">
+                                Return to root (/)
+                            </Link>
+                        </p>
+                    )}
                 </div>
             )}
             <p>
