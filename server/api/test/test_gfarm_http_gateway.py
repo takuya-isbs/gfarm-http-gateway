@@ -275,6 +275,12 @@ async def test_login_oidc_username_is_used_by_set_env(monkeypatch: Any) -> None:
     assert env["GFARM_SASL_USER"] == "selected-user"
 
 
+@pytest.fixture(params=[False, True], ids=["redis", "stateless"])
+def gateway_mode(request: pytest.FixtureRequest) -> Any:
+    with patch.object(gfarm_http_gateway, "STATELESS_MODE", request.param):
+        yield
+
+
 @pytest.fixture
 def mock_claims() -> Any:
     with patch("jose.jwt.get_unverified_claims") as mock:
@@ -745,6 +751,7 @@ expect_gfls = ((expect_gfls_stdout).encode(), b"error", 0)
 
 
 # ID: API-LIST-001
+@pytest.mark.usefixtures("gateway_mode")
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_gfls], indirect=True)
 async def test_dir_list(
@@ -928,6 +935,7 @@ expect_gfstat = (gfstat_file_stdout.encode(), b"", 0)
 
 
 # ID: API-FILE-003
+@pytest.mark.usefixtures("gateway_mode")
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "path, expected_content_type",
@@ -952,6 +960,7 @@ async def test_file_export(
 
 
 # ID: API-FILE-004
+@pytest.mark.usefixtures("gateway_mode")
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfmv", [expect_no_stdout], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
@@ -1037,6 +1046,7 @@ async def test_file_remove_with_args(mock_claims: Any, mock_exec: Any) -> None:
 
 
 # ID: API-FILE-008
+@pytest.mark.usefixtures("gateway_mode")
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_move_rename(mock_claims: Any, mock_exec: Any) -> None:
@@ -1092,6 +1102,7 @@ expect_gfuser = (expect_gfuser_stdout.encode(), b"error", 0)
 
 
 # ID: API-AUTH-008
+@pytest.mark.usefixtures("gateway_mode")
 @pytest.mark.asyncio
 @pytest.mark.parametrize("mock_gfwhoami", [expect_gfwhoami], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfuser], indirect=True)
@@ -2940,4 +2951,77 @@ async def test_file_download_empty_file_returns_200(
     assert resp_dl.content == b""
     assert resp_dl.headers["content-length"] == "0"
     assert 'filename="empty.txt"' in resp_dl.headers["content-disposition"]
+
+
+# ID: API-ARCH-012
+def test_stateless_mode_disables_zip_and_gfptar() -> None:
+    with patch.object(gfarm_http_gateway, "STATELESS_MODE", True):
+        res_zip = client.post(
+            "/zip",
+            data={"paths": ["/tmp/a.txt"]},
+            headers=req_headers_oidc_auth,
+        )
+        assert res_zip.status_code == 403
+        assert "stateless mode" in res_zip.json()["detail"]
+
+        res_tar = client.post(
+            "/gfptar",
+            json={
+                "command": "create",
+                "basedir": "/tmp",
+                "source": ["a"],
+                "outdir": "/tmp",
+                "options": [],
+            },
+            headers=req_headers_oidc_auth,
+        )
+        assert res_tar.status_code == 403
+        assert "stateless mode" in res_tar.json()["detail"]
+
+
+# ID: API-CONF-030
+@pytest.mark.asyncio
+async def test_lifespan_exits_when_redis_ping_fails() -> None:
+    with (
+        patch.object(gfarm_http_gateway, "TOKEN_STORE", "database"),
+        patch("gfarm_http_gateway.RedisClient") as mock_redis_cls,
+    ):
+        mock_redis = mock_redis_cls.return_value
+        mock_redis.connect = AsyncMock()
+        mock_redis.ping = AsyncMock(side_effect=ConnectionError("redis down"))
+        mock_redis.close = AsyncMock()
+        with pytest.raises(ConnectionError, match="redis down"):
+            async with gfarm_http_gateway.lifespan(gfarm_http_gateway.app):
+                pass
+        mock_redis.close.assert_awaited_once()
+
+
+# ID: API-CONF-031
+@pytest.mark.asyncio
+async def test_decrypt_token_clears_session_on_store_mismatch() -> None:
+    req = MagicMock()
+    req.session = {"token": "encrypted"}
+    with (
+        patch.object(gfarm_http_gateway, "TOKEN_STORE", "session"),
+        patch.object(
+            gfarm_http_gateway,
+            "decrypt_json",
+            return_value={"token_id": "id1", "key": "k1", "access_token": "at"},
+        ),
+    ):
+        assert await gfarm_http_gateway.decrypt_token(req, "encrypted") is None
+        assert "token" not in req.session
+
+    req2 = MagicMock()
+    req2.session = {"token": "encrypted"}
+    with (
+        patch.object(gfarm_http_gateway, "TOKEN_STORE", "database"),
+        patch.object(
+            gfarm_http_gateway,
+            "decrypt_json",
+            return_value={"access_token": "at", "refresh_token": "rt"},
+        ),
+    ):
+        assert await gfarm_http_gateway.decrypt_token(req2, "encrypted") is None
+        assert "token" not in req2.session
 

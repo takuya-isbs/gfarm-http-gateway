@@ -84,3 +84,20 @@ async def test_release_lock_returns_eval_result() -> None:
     assert await client.release_lock("key", "value") is True
     assert await client.release_lock("key", "value") is False
     assert await client.release_lock("key", "value") is False
+
+
+# ID: API-REDIS-006
+@pytest.mark.asyncio
+async def test_ping_logs_error_and_reraises_on_connection_failure() -> None:
+    client = make_client()
+    client._client = AsyncMock()
+    client._client.ping.side_effect = ConnectionError("redis down")
+    client.logger = Mock()
+
+    with pytest.raises(ConnectionError, match="redis down"):
+        await client.ping()
+
+    client.logger.error.assert_called_once()
+    fmt, arg = client.logger.error.call_args.args
+    assert "{}" in fmt
+    assert "redis down" in arg

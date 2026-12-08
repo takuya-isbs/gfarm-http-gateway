@@ -1372,3 +1372,60 @@ test("Displays warning, error, and badge contrast classes as expected in dark mo
     await expect(errorToast).toHaveClass(/text-bg-danger/);
     await expect(errorToast.locator(".btn-close")).toHaveClass(/btn-close-white/);
 });
+
+// ID: WEB-FLV-012
+test("Offers only single-file downloads and hides gfptar in stateless mode", async ({ page }) => {
+    await page.route("**/user_info", async (route) => {
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({
+                username: "testuser",
+                loginname: "testuser",
+                home_directory: "/",
+                csrf_token: "test-csrf-token",
+                stateless_mode: true,
+            }),
+        });
+    });
+
+    const items = [
+        { name: "documents", path: "/documents", is_dir: true },
+        { name: "link", path: "/link", is_sym: true },
+        { name: "file.txt", path: "/file.txt", is_file: true },
+    ].map((item) => ({
+        is_dir: false,
+        is_file: false,
+        is_sym: false,
+        size: 0,
+        mtime: 1700000000,
+        ...item,
+    }));
+    await mockCustomDirList(page, () => items);
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
+    const directory = getRowLocator(page, "documents");
+    const directoryCheckbox = directory.getByRole("checkbox");
+    const linkCheckbox = getRowLocator(page, "link").getByRole("checkbox");
+    const fileCheckbox = getRowLocator(page, "file.txt").getByRole("checkbox");
+    await directoryCheckbox.check();
+
+    await expect(page.getByTestId("action-menu")).toBeVisible();
+    await expect(page.getByTestId("action-menu-gfptar")).toHaveCount(0);
+    const download = page.getByTestId("action-menu-download");
+    await expect(download).toHaveCount(0);
+    await directory.getByTestId("item-menu").click();
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(menu.getByRole("button", { name: "Download", exact: true })).toHaveCount(0);
+    await directory.getByTestId("item-menu").click();
+
+    await directoryCheckbox.uncheck();
+    await linkCheckbox.check();
+    await expect(download).toHaveCount(0);
+    await linkCheckbox.uncheck();
+    await fileCheckbox.check();
+    await expect(download).not.toHaveCount(0);
+    await linkCheckbox.check();
+    await expect(download).toHaveCount(0);
+});

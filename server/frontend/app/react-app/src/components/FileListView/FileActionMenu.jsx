@@ -14,7 +14,7 @@ import {
     BsLink45Deg,
     BsFileEarmarkPlus,
 } from "react-icons/bs";
-import { ItemMenuActionsShape } from "@components/FileListView/propTypes";
+import { ItemMenuActionsShape, SelectedMenuActionsShape } from "@components/FileListView/propTypes";
 import { FileItemShape } from "@hooks/useFileList";
 import PropTypes from "prop-types";
 
@@ -22,15 +22,19 @@ function FileActionMenu({ actions, selectedItems }) {
     if (selectedItems.length === 0) return null;
 
     const rawButtons = [
-        {
-            label: (
-                <>
-                    <BsDownload className="me-2" /> Download
-                </>
-            ),
-            onClick: () => actions.download(selectedItems),
-            testid: "download",
-        },
+        ...(actions.download
+            ? [
+                  {
+                      label: (
+                          <>
+                              <BsDownload className="me-2" /> Download
+                          </>
+                      ),
+                      onClick: () => actions.download(selectedItems),
+                      testid: "download",
+                  },
+              ]
+            : []),
         {
             label: (
                 <>
@@ -49,15 +53,19 @@ function FileActionMenu({ actions, selectedItems }) {
             onClick: () => actions.move(selectedItems),
             testid: "move",
         },
-        {
-            label: (
-                <>
-                    <BsArchive className="me-2" /> gfptar
-                </>
-            ),
-            onClick: () => actions.archive(),
-            testid: "gfptar",
-        },
+        ...(actions.archive
+            ? [
+                  {
+                      label: (
+                          <>
+                              <BsArchive className="me-2" /> gfptar
+                          </>
+                      ),
+                      onClick: () => actions.archive(),
+                      testid: "gfptar",
+                  },
+              ]
+            : []),
     ];
 
     return (
@@ -138,7 +146,7 @@ function buildMenuItems(item, actions, { onClose } = {}) {
             icon: <BsFiles />,
             onClick: () => actions.copy(item),
         },
-        {
+        actions.canDownload([item]) && {
             key: "download",
             label: "Download",
             icon: <BsDownload />,
@@ -329,7 +337,7 @@ export { FileActionMenu, ItemMenu, ContextMenu };
 
 FileActionMenu.propTypes = {
     selectedItems: PropTypes.arrayOf(FileItemShape).isRequired,
-    actions: ItemMenuActionsShape.isRequired,
+    actions: SelectedMenuActionsShape.isRequired,
 };
 
 MenuList.propTypes = {

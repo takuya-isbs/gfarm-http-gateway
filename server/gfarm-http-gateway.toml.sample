@@ -42,6 +42,14 @@ recursive_max_depth = 16
 verify_cert = true
 # [required] (env: GFARM_HTTP_ASYNC_GFEXPORT)
 async_gfexport = true
+# [optional] Stateless / lightweight mode (default: false).
+# When true: stores refresh tokens in encrypted session cookies (no Redis required)
+# and disables POST /zip and POST /gfptar (returns 403 Forbidden).
+# Note: tokens > 4KB are automatically split across chunked cookies, which increases
+# per-request header traffic; parallel refresh races across concurrent tabs may occur.
+# For reverse-proxy header limits, see "Stateless mode" in server/README.md.
+# (env: GFARM_HTTP_STATELESS_MODE)
+#stateless_mode = false
 # [required] (env: GFARM_HTTP_DEBUG)
 debug = false
 
@@ -63,6 +71,8 @@ max_age = 604800
 compress_type = "gzip"
 
 # [required] Encrypt session data in cookie.
+# Keep this enabled in production. Disable it only for local debugging.
+# Stateless mode requires encryption.
 # (env: GFARM_HTTP_SESSION_ENCRYPT)
 encrypt = true
 

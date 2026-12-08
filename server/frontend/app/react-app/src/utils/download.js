@@ -2,6 +2,10 @@ import { encodePath } from "@utils/func";
 import { API_URL } from "@utils/config";
 import { getCsrfToken } from "@utils/apiFetch";
 
+export function isSingleFileDownload(files) {
+    return files.length === 1 && Boolean(files[0].is_file);
+}
+
 async function download(files, setError) {
     if (!files || files.length === 0) {
         setError("No file selected for download");
@@ -10,7 +14,7 @@ async function download(files, setError) {
 
     console.debug("download:", files);
 
-    if (files.length === 1 && files[0].is_file) {
+    if (isSingleFileDownload(files)) {
         const epath = encodePath(files[0].path);
         const dlurl = `${API_URL}/file${epath}?action=download`;
         const filename = files[0].path.split("/").pop();

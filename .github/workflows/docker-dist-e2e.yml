@@ -24,12 +24,19 @@ on:
         description: Make target to start the http-gw container under test
         required: true
         type: string
+      run-stateless-e2e:
+        description: Also run stateless_mode E2E tests in this job
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   e2e:
     name: Python ${{ inputs.python-version }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      GFARM_HTTP_TEST_PASSWORD: PASSWORD
     permissions:
       contents: read
     steps:
@@ -133,31 +140,15 @@ jobs:
           make -C gfarm/docker/dist/http-gateway \
             "${{ inputs.compose-up-target }}"
 
-      - name: Wait for http-gw
-        env:
-          GFARM_HTTP_GATEWAY_URL: ${{ inputs.http-gw-url }}
-          INSECURE_TLS: ${{ inputs.insecure-tls }}
-        run: |
-          curl_options=()
-          if [[ "$INSECURE_TLS" == true ]]; then
-            curl_options+=(--insecure)
-          fi
-          for attempt in $(seq 1 60); do
-            if docker exec gfarm-c1 curl "${curl_options[@]}" --fail --silent \
-              "${GFARM_HTTP_GATEWAY_URL}/openapi.json" >/dev/null; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "${GFARM_HTTP_GATEWAY_URL} did not become ready within 120 seconds." >&2
-          exit 1
-
       - name: Run real-Gfarm E2E tests
         env:
-          GFARM_HTTP_TEST_PASSWORD: PASSWORD
           GFARM_HTTP_GATEWAY_URL: ${{ inputs.http-gw-url }}
           GFARM_HTTP_TEST_INSECURE: ${{ inputs.insecure-tls }}
         run: make -C gfarm/docker/dist/http-gateway test-e2e
+
+      - name: Run stateless_mode E2E tests
+        if: inputs.run-stateless-e2e
+        run: make -C gfarm/docker/dist/http-gateway test-e2e-stateless
 
       - name: Collect container logs on failure
         if: failure()

@@ -64,6 +64,7 @@ _TOML_TOP_LEVEL_MAP: dict[str, str] = {
     "recursive_max_depth": "GFARM_HTTP_RECURSIVE_MAX_DEPTH",
     "verify_cert": "GFARM_HTTP_VERIFY_CERT",
     "async_gfexport": "GFARM_HTTP_ASYNC_GFEXPORT",
+    "stateless_mode": "GFARM_HTTP_STATELESS_MODE",
     "oidc_max_attempts": "GFARM_HTTP_OIDC_MAX_ATTEMPTS",
     "oidc_retry_interval": "GFARM_HTTP_OIDC_RETRY_INTERVAL",
     "debug": "GFARM_HTTP_DEBUG",
@@ -228,6 +229,7 @@ class AppConfig:
     recursive_max_depth: int
     verify_cert: bool | str
     async_gfexport: bool
+    stateless_mode: bool
     oidc_max_attempts: int
     oidc_retry_interval: float
     session: SessionConfig
@@ -573,6 +575,12 @@ def _build_app_config(
         verify_cert = verify_path
 
     async_gfexport = str2bool(data["GFARM_HTTP_ASYNC_GFEXPORT"])
+    stateless_mode = str2bool(data.get("GFARM_HTTP_STATELESS_MODE", False))
+    if stateless_mode and not session_encrypt:
+        _raise_config_error(
+            "GFARM_HTTP_STATELESS_MODE=true requires GFARM_HTTP_SESSION_ENCRYPT=true",
+            logger_obj=logger_obj,
+        )
 
     login_type = str(data["GFARM_HTTP_LOGIN_TYPE"]).strip().lower()
     if login_type not in ("oidc", "password"):
@@ -657,6 +665,7 @@ def _build_app_config(
         recursive_max_depth=recursive_max_depth,
         verify_cert=verify_cert,
         async_gfexport=async_gfexport,
+        stateless_mode=stateless_mode,
         oidc_max_attempts=int(data["GFARM_HTTP_OIDC_MAX_ATTEMPTS"]),
         oidc_retry_interval=float(data["GFARM_HTTP_OIDC_RETRY_INTERVAL"]),
         session=SessionConfig(

@@ -8,12 +8,18 @@ current_label=
 current_started=0
 matrix_started=false
 variant_filter=
+start_command=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --variant)
             variant_filter=${2:?Missing value for --variant}
             shift 2
+            ;;
+        --)
+            shift
+            start_command=("$@")
+            break
             ;;
         *)
             echo "Unknown option: $1" >&2
@@ -55,6 +61,9 @@ if [[ -e "${log_file}" ]]; then
         *) echo "Cancelled; kept existing ${log_file}." >&2; exit 1 ;;
     esac
 fi
+if (("${#start_command[@]}" > 0)); then
+    "${start_command[@]}"
+fi
 : >"${log_file}"
 printf 'Detailed test output: %s\n' "${log_file}" >&2
 matrix_started=true
@@ -66,6 +75,7 @@ variants=(
     "http-gw-python3-11 (CLI)|http://http-gw-python3-11:8000|false|cli-only"
     "http-gw-python3-15 (CLI)|http://http-gw-python3-15:8000|false|cli-only"
     "http-gw-systemd (CLI)|http://http-gw-systemd:8000|false|cli-only"
+    "http-gw-stateless (Web UI)|https://http-gw-stateless-https|true|stateless"
 )
 status=0
 
@@ -83,6 +93,11 @@ for variant in "${variants[@]}"; do
     case "${mode}" in
         cli-only) runner_args+=(--cli-only) ;;
         webui-only) runner_args+=(--webui-only) ;;
+        stateless)
+            GFARM_HTTP_WEBUI_CASE="stateless HTTPS login uses chunked cookies and disables archives"
+            export GFARM_HTTP_WEBUI_CASE
+            runner_args+=(--webui-case)
+            ;;
     esac
     if GFARM_HTTP_GATEWAY_URL="${url}" GFARM_HTTP_TEST_INSECURE="${insecure}" \
         "${runner}" "${runner_args[@]}" >>"${log_file}" 2>&1; then

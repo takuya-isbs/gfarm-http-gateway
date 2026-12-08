@@ -64,6 +64,42 @@ cp redis.conf.sample ./redis/redis.conf
 
 > NOTE: Keep Redis TLS settings consistent with `gfarm-http-gateway.toml` / `gfarm-http-gateway.conf` (`[redis]` / Database (Redis) section).
 
+#### Stateless mode (`stateless_mode = true` / `GFARM_HTTP_STATELESS_MODE=true`)
+
+- **Default (`false`, Redis)**
+  - **Pros**: Serializes token refresh via a Redis lock; keeps the refresh token in Redis to reduce session cookie size; supports `POST /zip` and `POST /gfptar`.
+  - **Cons**: Requires a Redis server.
+- **Stateless (`true`, Encrypted Cookie, requires `[session].encrypt = true`)**
+  - **Pros**: No Redis required; lightweight deployment; supports tokens > 4KB via automatic cookie chunking.
+  - **Cons**: Higher per-request HTTP header traffic (tokens sent in cookies on every request; reverse proxy header size limits still apply even with chunked cookies); parallel refresh races across tabs; `POST /zip` and `POST /gfptar` disabled (`403`).
+  - The Web UI offers downloads for single regular files and hides the archive action.
+
+To run without Redis using the Compose sample, remove the `redis` service and
+the gateway's `depends_on` entry for it from your copy of `compose.yaml`.
+Skip the Redis setup steps.
+
+Stateless mode can work with the default NGINX settings. Token and header
+sizes depend on the identity provider's signing algorithm and the number and
+size of token claims. (In one development Keycloak environment, a normal
+login issued a single 2.4 KiB session cookie and about 2.6 KiB of response
+headers in total.)
+
+If your identity provider issues larger tokens and the resulting headers exceed
+the NGINX limits, check the affected direction:
+
+- **Gateway to browser:** Size `proxy_buffer_size` for the full upstream
+  response header, especially the login callback's `Location` and
+  `Set-Cookie` fields. This limit applies even with `proxy_buffering off`.
+  If the upstream header exceeds this buffer, NGINX returns HTTP 502 and
+  logs `upstream sent too big header`. If you raise `proxy_buffer_size`,
+  check that `proxy_busy_buffers_size` and `proxy_buffers` remain compatible,
+  then run `nginx -t`.
+- **Browser to gateway:** Check `large_client_header_buffers` if NGINX
+  rejects a request containing the combined `Cookie` header. Each header
+  field must fit within one buffer.
+
+Raise these limits only when the headers observed in your deployment require it.
+
 
 ## Quick Start (example using Docker)
 

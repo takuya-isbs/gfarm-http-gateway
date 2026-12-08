@@ -102,17 +102,17 @@ Before running the full suite, the matrix, or a single Web UI case:
    make -C ../docker/dist/http-gateway up
    ```
 
-   If the services are already configured and running, reuse them. For Redis configuration, certificate setup, or restarting the stack, see “Run with Docker Compose” in the Gfarm checkout's `docker/dist/http-gateway/README.md`.
+   If the services are already configured and running, reuse them. Local and GitHub Actions startup targets use the same Compose health checks, which request `/openapi.json` from each gateway and HTTPS proxy. For Redis configuration, certificate setup, or restarting the stack, see “Run with Docker Compose” in the Gfarm checkout's `docker/dist/http-gateway/README.md`.
 3. Choose a test command below.
 
 - Gfarm client command (`gfarm-http`) through a configured `gfarm-http-gateway`: Configure `GFARM_HTTP_URL` and authentication, ensure `/tmp` exists in Gfarm, then run `make -C client test`. It removes its unique test directory on exit.
-- Full docker/dist suite: Run from this repository root with the Keycloak test user's password:
+- Full docker/dist suite against one running gateway: Run from this repository root with the Keycloak test user's password:
 
   ```sh
   GFARM_HTTP_TEST_PASSWORD=... make -C ../docker/dist/http-gateway test-e2e
   ```
 
-- Python version matrix: Run the Web UI and CLI suites through `http-gw-https`, then CLI suites against Python 3.11 and 3.15:
+- Docker/dist matrix: Start the stack and run the assigned suites for HTTPS, Python 3.11, Python 3.15, systemd, and stateless mode:
 
   ```sh
   GFARM_HTTP_TEST_PASSWORD=... make -C ../docker/dist/http-gateway test-e2e-matrix
@@ -120,7 +120,13 @@ Before running the full suite, the matrix, or a single Web UI case:
 
   Python versions and source checksums are managed in `server/python-versions.env` and shared by the Dockerfile, Compose, and Bake definitions.
 
-  It prints each suite's result and elapsed time and writes detailed output to `test-e2e-matrix.log` in the current directory. It asks before overwriting an existing log.
+  The matrix and its individual targets share `test-e2e-matrix.log`. The matrix and stateless targets ask before starting containers if that log exists. After approval, startup must succeed before the log is overwritten.
+
+- Stateless HTTPS only: After registering the Keycloak redirect URLs with `update-keycloak-config`, run `make -C ../docker/dist/http-gateway test-e2e-stateless` with the test user's password and an existing gateway image.
+
+  In the docker/dist Keycloak environment, a regular login issued one 2,451-byte session cookie containing both tokens. The response headers totaled 2,667 bytes, which fit the smaller 4 KiB Nginx default.
+
+  The test pads the post-login destination with 3,200 characters to force cookie splitting independently of token size. The callback's long `Location` and multiple `Set-Cookie` fields exceeded an 8 KiB response buffer. The dedicated example in `server/e2e-test/docker-dist/nginx-stateless.conf` uses `proxy_buffer_size 16k` with `proxy_buffering off` and the default request-header limits and timeouts.
 
 - One docker/dist Web UI case:
   - List case titles with `make -C ../docker/dist/http-gateway list-webui-cases`. Listing does not require the docker/dist services or a password.
@@ -240,30 +246,30 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | Category | Scope | Src | Run |
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (11) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (25) | `Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions (25) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (28) | `Src1, Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (27) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
-| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (10) | `Src1` | `Run1, Run5` |
+| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (11) | `Src1` | `Run1, Run5` |
 | `API-ACL-*` | ACL, users, and groups endpoints (6) | `Src1` | `Run1, Run5` |
-| `API-REDIS-*` | Redis client locks and operations (5) | `Src2` | `Run1, Run5` |
+| `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
 | `CLI-UNIT-*` | Go client HTTP method & header redaction unit tests (4) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (32) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-FILE-*` | Create dir/symlink, delete, move, rename, copy (24) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-XFER-*` | Upload, download, and `gfptar` archive operations (27) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-XFER-*`, `WEB-FLV-012` | Upload, download, and `gfptar` archive operations (28) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-PERM-*` | File and directory permissions (7) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-ACL-*` | ACL management (8) | `Src5` | `Run3, Run4, Run5` |
 | `E2E-CLI-*` | Real-Gfarm CLI operations via `gfarm-http` (21) | `Src6` | `Run6, Run7` |
-| `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (2) | `Src7` | `Run7, Run8` |
+| `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (3) | `Src7` | `Run7, Run8` |
 | `E2E-WEB-*` | Real-Gfarm Web UI file operations (16) | `Src8` | `Run7, Run8` |
 
 **Src (Implementation)**
 
 - `Src1`: `server/api/test/test_gfarm_http_gateway.py`
-- `Src2`: `server/api/test/test_config.py`, `server/api/test/test_redis_client.py`, `server/api/test/test_api_route_coverage.py`
+- `Src2`: `server/api/test/test_config.py`, `server/api/test/test_chunked_session.py`, `server/api/test/test_redis_client.py`, `server/api/test/test_api_route_coverage.py`
 - `Src3`: `client/cmd/gfarm-http/client_test.go`
 - `Src4`: `client/cmd/gfarm-http/openapi_contract_test.go`
 - `Src5`: `server/frontend/app/react-app/tests/*.test.js` (per-file paths listed below)
@@ -328,6 +334,9 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-022`: `test_oidc_allow_gfarm_username_and_allowed_gfarm_usernames_parsing`
 - `API-CONF-023`: `test_oidc_per_provider_token_settings`
 - `API-CONF-024`: `test_empty_gfarm_config_file_raises_config_error`
+- `API-CONF-029`: `test_stateless_mode_config`
+- `API-CONF-030`: `test_lifespan_exits_when_redis_ping_fails`
+- `API-CONF-031`: `test_decrypt_token_clears_session_on_store_mismatch`
 
 #### `API-AUTH-*` (API-AUTH-001..API-AUTH-012)
 
@@ -345,6 +354,11 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-010`: `test_user_info_None`
 - `API-AUTH-011`: `test_user_info_distinguishes_auth_and_connection_error`
 - `API-AUTH-012`: `test_parse_authorization_scheme_case_insensitive`
+
+Location: `server/api/test/test_chunked_session.py`
+
+- `API-AUTH-026`: `test_chunked_session_splits_and_reassembles_large_session`
+- `API-AUTH-027`: `test_chunked_session_accepts_multiple_cookie_headers`
 
 #### `API-OIDC-*` (API-OIDC-001..API-OIDC-014)
 
@@ -447,6 +461,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ARCH-008`: `test_gfptar_update`
 - `API-ARCH-009`: `test_gfptar_append`
 - `API-ARCH-010`: `test_gfptar_error`
+- `API-ARCH-012`: `test_stateless_mode_disables_zip_and_gfptar`
 
 #### `API-ACL-*` (API-ACL-001..API-ACL-006)
 
@@ -459,7 +474,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ACL-005`: `test_get_groups`
 - `API-ACL-006`: `test_get_group_with_long_format`
 
-#### `API-REDIS-*` (API-REDIS-001..API-REDIS-005)
+#### `API-REDIS-*` (API-REDIS-001..API-REDIS-006)
 
 Location: `server/api/test/test_redis_client.py`
 
@@ -468,6 +483,7 @@ Location: `server/api/test/test_redis_client.py`
 - `API-REDIS-003`: `test_acquire_lock_succeeds_after_retry`
 - `API-REDIS-004`: `test_acquire_lock_returns_failure_after_retries`
 - `API-REDIS-005`: `test_release_lock_returns_eval_result`
+- `API-REDIS-006`: `test_ping_logs_error_and_reraises_on_connection_failure`
 
 #### `API-COV-*` (API-COV-001..API-COV-005)
 
@@ -748,7 +764,7 @@ Location: `client/test/gfarm-http-test.sh`
 - `E2E-CLI-020`: `test_gfuser`
 - `E2E-CLI-021`: `test_gfgroup`
 
-#### `E2E-AUTH-*` (E2E-AUTH-001..E2E-AUTH-002)
+#### `E2E-AUTH-*` (E2E-AUTH-001..E2E-AUTH-003)
 
 Location: `server/frontend/app/react-app/tests/`
 
@@ -756,6 +772,7 @@ Location: `server/frontend/app/react-app/tests/`
   - `E2E-AUTH-001`: `obtain a JWT passphrase from the docker/dist JWT Server`
 - `docker-dist.integration.spec.js`:
   - `E2E-AUTH-002`: `real Keycloak login and Gfarm file sharing with gfarm-http`
+  - `E2E-AUTH-003`: `stateless HTTPS login uses chunked cookies and disables archives`
 
 #### `E2E-WEB-*` (E2E-WEB-001..E2E-WEB-016)
 
@@ -778,7 +795,7 @@ Location: `server/frontend/app/react-app/tests/docker-dist.operations.spec.js`
 - `E2E-WEB-015`: `GET and PUT /acl/{path}, GET /users, GET /groups: read and update an ACL`
 - `E2E-WEB-016`: `POST /gfptar: create a Gfarm archive`
 
-#### Matrix Environment Variants (`E2E-HTTPS-001`, `E2E-PYTHON-V311-001`, `E2E-PYTHON-V315-001`, `E2E-SYSTEMD-001`)
+#### Matrix Environment Variants (`E2E-HTTPS-001`, `E2E-PYTHON-V311-001`, `E2E-PYTHON-V315-001`, `E2E-SYSTEMD-001`, `E2E-STATELESS-001`)
 
 Location: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`, `server/e2e-test/docker-dist/Dockerfile.systemd`
 
@@ -786,3 +803,4 @@ Location: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`, `server/e2e
 - `E2E-PYTHON-V311-001`: Run the E2E CLI suite on Python 3.11 (`test-e2e-python3-11`)
 - `E2E-PYTHON-V315-001`: Run the E2E CLI suite on Python 3.15 (`test-e2e-python3-15`)
 - `E2E-SYSTEMD-001`: Start `gfarm-http.service` via `systemd` in the `http-gw-systemd` container and run the E2E CLI suite (`test-e2e-systemd`)
+- `E2E-STATELESS-001`: Run Keycloak login and file sharing, verify split session cookies, and check that both archive endpoints return 403 through the stateless HTTPS proxy (`test-e2e-stateless`).

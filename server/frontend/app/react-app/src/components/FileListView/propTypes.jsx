@@ -7,6 +7,7 @@ export const ItemMenuActionsShape = PropTypes.shape({
     move: PropTypes.func.isRequired,
     copy: PropTypes.func,
     download: PropTypes.func.isRequired,
+    canDownload: PropTypes.func.isRequired,
     create_symlink: PropTypes.func,
     permission: PropTypes.func,
     accessControl: PropTypes.func,
@@ -21,7 +22,7 @@ export const UploadMenuActionsShape = PropTypes.shape({
 });
 
 export const SelectedMenuActionsShape = PropTypes.shape({
-    download: PropTypes.func.isRequired,
+    download: PropTypes.func,
     remove: PropTypes.func.isRequired,
     move: PropTypes.func.isRequired,
     archive: PropTypes.func,

@@ -74,21 +74,48 @@ class RedisClient:
             self._client = None
 
     async def get(self, key: str) -> bytes | str | None:
-        return await self.client.get(key)
+        try:
+            return await self.client.get(key)
+        except Exception as e:
+            if self.logger:
+                self.logger.error("RedisClient get failed (key={}): {}", key, repr(e))
+            raise
 
     async def set(self, key: str, value: bytes | str) -> bool:
-        return bool(await self.client.set(key, value))
+        try:
+            return bool(await self.client.set(key, value))
+        except Exception as e:
+            if self.logger:
+                self.logger.error("RedisClient set failed (key={}): {}", key, repr(e))
+            raise
 
     async def setex(self, key: str, ttl: int, value: bytes | str) -> bool:
         if self.logger:
             self.logger.debug("setex", key)
-        return await self.client.setex(key, ttl, value)
+        try:
+            return await self.client.setex(key, ttl, value)
+        except Exception as e:
+            if self.logger:
+                self.logger.error("RedisClient setex failed (key={}): {}", key, repr(e))
+            raise
 
     async def delete(self, key: str) -> int:
-        return await self.client.delete(key)
+        try:
+            return await self.client.delete(key)
+        except Exception as e:
+            if self.logger:
+                self.logger.error(
+                    "RedisClient delete failed (key={}): {}", key, repr(e)
+                )
+            raise
 
     async def ping(self) -> bool:
-        return await self.client.ping()
+        try:
+            return await self.client.ping()
+        except Exception as e:
+            if self.logger:
+                self.logger.error("RedisClient ping failed: {}", repr(e))
+            raise
 
     async def acquire_lock(self, key: str, ttl: int = 10,
                            retry_count: int = 3,

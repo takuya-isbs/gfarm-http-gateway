@@ -121,7 +121,8 @@ async def user_info(request: Request,
                 return JSONResponse(content={"username": name,
                                              "loginname": user,
                                              "home_directory": home_directory,
-                                             "csrf_token": gw.ensure_csrf(request)})
+                                             "csrf_token": gw.ensure_csrf(request),
+                                             "stateless_mode": gw.STATELESS_MODE})
             else:
                 raise RuntimeError("user not found")
         except gf.AuthenticationError as e:
@@ -144,7 +145,8 @@ async def user_info(request: Request,
         return JSONResponse(content={"username": name,
                                      "loginname": user,
                                      "home_directory": home_directory,
-                                     "csrf_token": gw.ensure_csrf(request)})
+                                     "csrf_token": gw.ensure_csrf(request),
+                                     "stateless_mode": gw.STATELESS_MODE})
 
     raise HTTPException(status_code=401, detail="Failed to get user info")
 
@@ -811,6 +813,11 @@ async def zip_export(request: Request,
                      csrf_token: str | None = Form(default=None),
                      authorization: str | None = Header(default=None),
                      x_csrf_token: str | None = Header(default=None)) -> Any:
+    if gw.STATELESS_MODE:
+        raise HTTPException(
+            status_code=403,
+            detail="POST /zip is disabled in stateless mode",
+        )
     gw.check_csrf(request, x_csrf_token=x_csrf_token or csrf_token)
     opname = "gfexport"
     apiname = "/zip"
@@ -1603,6 +1610,11 @@ async def archive_files(
         tar_data: Tar,
         authorization: str | None = Header(default=None),
         x_csrf_token: str | None = Header(default=None)) -> Any:
+    if gw.STATELESS_MODE:
+        raise HTTPException(
+            status_code=403,
+            detail="POST /gfptar is disabled in stateless mode",
+        )
     gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfptar"
     apiname = "/gfptar"

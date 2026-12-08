@@ -11,6 +11,9 @@
   `display_name`, `issuers`, `request_scopes`, `token_required_scopes`,
   `allow_username`, `allowed_usernames`, `token_verify`,
   `token_min_valid_time_remaining`, `token_audience`, `token_user_claim`)
+* API/Auth: add `stateless_mode` (`GFARM_HTTP_STATELESS_MODE`, default `false`)
+  to run without Redis by storing refresh tokens in encrypted session cookies
+  (requires `[session].encrypt = true`; disables `POST /zip` and `POST /gfptar`)
 
 ## Updated feature
 

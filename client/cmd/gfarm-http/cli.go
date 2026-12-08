@@ -77,7 +77,7 @@ var commands = map[string]*Command{
 	},
 	"tar": {
 		Name:        "tar",
-		Description: "archive files in parallel",
+		Description: "archive files in parallel (mainly for testing; limited by access token lifetime; disabled in server stateless mode)",
 		Handler:     handleTar,
 	},
 	"getfacl": {
@@ -108,7 +108,7 @@ var commands = map[string]*Command{
 	"zipdownload": {
 
 		Name:        "zipdownload",
-		Description: "download files as zip",
+		Description: "download files as zip (mainly for testing; limited by access token lifetime; disabled in server stateless mode)",
 		Handler:     handleZipDownload,
 	},
 }

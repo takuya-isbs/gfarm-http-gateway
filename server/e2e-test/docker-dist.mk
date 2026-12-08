@@ -8,8 +8,11 @@ DOCKER_DIST_COMPOSE_FILE ?= $(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/docker-dis
 DOCKER_DIST_PROJECT_DIR ?= $(abspath ../../..)
 DOCKER_DIST_COMPOSE_ENV_FILES ?= --env-file .env
 COMPOSE = docker compose $(DOCKER_DIST_COMPOSE_ENV_FILES) -f $(abspath $(DOCKER_DIST_COMPOSE_FILE)) --project-directory $(DOCKER_DIST_PROJECT_DIR)
+# Keep the matrix runner from executing during a make dry run.
+DOCKER_DIST_NESTED_MAKE := $(MAKE)
+HTTP_GW_WAIT = --wait --wait-timeout 120
 
-.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd list-webui-cases test-webui clean-test-cache
+.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache
 
 export GFARM_HTTP_WEBUI_CASE
 export GFARM_HTTP_PLAYWRIGHT_CACHE_HOME
@@ -17,14 +20,21 @@ export GFARM_HTTP_PYTHON_VERSION GFARM_HTTP_PYTHON_311_VERSION
 
 help-integration-test:
 	@echo "make bake-images - build http-gw images with Buildx Bake"
-	@echo "make test-e2e - run the docker/dist real-Gfarm E2E test suite"
-	@echo "make test-e2e-matrix - run Web UI and CLI on http-gw-https, then CLI on Python 3.11/3.15"
+	@echo "make test-e2e - run the CLI, Web UI login, and Web UI file tests against one running gateway (GFARM_HTTP_GATEWAY_URL)"
+	@echo "make test-e2e-matrix - start the stack and run the suites assigned to each gateway variant below"
+	@echo "Individual matrix targets:"
+	@echo "make test-e2e-https - run the Web UI and CLI suites over HTTPS"
+	@echo "make test-e2e-python3-11 - run the CLI suite against the Python 3.11 gateway"
+	@echo "make test-e2e-python3-15 - run the CLI suite against the Python 3.15 gateway"
+	@echo "make test-e2e-systemd - run the CLI suite against the systemd-managed gateway"
+	@echo "make test-e2e-stateless - start stateless HTTPS and run its Web UI test"
+	@echo "The matrix and its individual variants share test-e2e-matrix.log and ask before overwriting it."
 	@echo "make list-webui-cases - list real-Gfarm Playwright case titles"
 	@echo "make test-webui GFARM_HTTP_WEBUI_CASE='title' - run one Web UI case"
 	@echo "make clean-test-cache - remove cached Playwright dependencies"
 
 compose-up:
-	$(COMPOSE) up -d --build --force-recreate
+	$(COMPOSE) up --build --force-recreate $(HTTP_GW_WAIT)
 
 bake-images:
 	cd "$(DOCKER_DIST_PROJECT_DIR)" && set -a && . "$(PYTHON_VERSIONS_FILE)" && set +a && \
@@ -34,17 +44,15 @@ bake-images:
 compose-config:
 	$(COMPOSE) config --quiet
 
-compose-up-nobuild:
-	$(COMPOSE) up -d --no-build --force-recreate
+compose-up-python3.11-nobuild: HTTP_GW_SERVICES = http-gw-python3.11
+compose-up-python3.15-nobuild: HTTP_GW_SERVICES = http-gw nginx
+compose-up-systemd-nobuild: HTTP_GW_SERVICES = http-gw-systemd
+compose-up-stateless-nobuild: HTTP_GW_SERVICES = nginx-stateless
 
-compose-up-python3.11-nobuild:
-	$(COMPOSE) up -d --no-build --force-recreate http-gw-python3.11
+compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild: HTTP_GW_RECREATE = --force-recreate
 
-compose-up-python3.15-nobuild:
-	$(COMPOSE) up -d --no-build --force-recreate http-gw nginx
-
-compose-up-systemd-nobuild:
-	$(COMPOSE) up -d --no-build --force-recreate http-gw-systemd
+compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild:
+	$(COMPOSE) up --no-build $(HTTP_GW_WAIT) $(HTTP_GW_RECREATE) $(HTTP_GW_SERVICES)
 
 pull:
 	$(COMPOSE) pull --ignore-buildable --ignore-pull-failures --quiet
@@ -59,7 +67,8 @@ test-e2e:
 
 # Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*
 test-e2e-matrix:
-	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh"
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" \
+		-- "$(DOCKER_DIST_NESTED_MAKE)" compose-up-matrix-nobuild
 
 # Test IDs: E2E-HTTPS-001
 test-e2e-https:
@@ -76,6 +85,11 @@ test-e2e-python3-15:
 # Test IDs: E2E-SYSTEMD-001
 test-e2e-systemd:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-systemd"
+
+# Test IDs: E2E-STATELESS-001
+test-e2e-stateless:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" \
+		--variant "http-gw-stateless" -- "$(DOCKER_DIST_NESTED_MAKE)" compose-up-stateless-nobuild
 
 list-webui-cases:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh" --list-webui-cases

@@ -40,6 +40,7 @@ mode=all
 webui_case=${GFARM_HTTP_WEBUI_CASE:-}
 declare -A webui_case_fixture_paths=(
     ["real Keycloak login and Gfarm file sharing with gfarm-http"]=""
+    ["stateless HTTPS login uses chunked cookies and disables archives"]=""
     ["GET /user_info and GET /dir/{path}: list Gfarm directory"]="download-source.txt symlink-target/"
     ["PUT /dir/{path}: create a Gfarm directory"]=""
     ["DELETE /file/{path} (recursive=on): delete a Gfarm directory through the Web UI"]=""

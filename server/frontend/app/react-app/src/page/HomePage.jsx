@@ -19,6 +19,7 @@ import { useShowHidden } from "@context/ShowHiddenContext";
 import { useNotifications } from "@context/NotificationContext";
 import { ROUTE_STORAGE } from "@utils/config";
 import displayFile from "@utils/display";
+import { isSingleFileDownload } from "@utils/download";
 import { getSymlink } from "@utils/symlink";
 import { getParentPath, normalizeGfarmUrl } from "@utils/func";
 import { ErrorCodes, get_ui_error } from "@utils/error";
@@ -182,9 +183,14 @@ function HomePage() {
         [currentItems, setItemToCopy]
     );
 
+    const canDownload = useCallback(
+        (items) => !userInfo?.stateless_mode || isSingleFileDownload(items),
+        [userInfo?.stateless_mode]
+    );
     const ItemMenuActions = useMemo(
         () => ({
             download: addItemsToDownload,
+            canDownload,
             showDetail: (item) => {
                 handleShowDetail(item, "detail");
             },
@@ -209,6 +215,7 @@ function HomePage() {
         }),
         [
             addItemsToDownload,
+            canDownload,
             handleShowDetail,
             handleDisplayFile,
             setItemsToDelete,
@@ -232,16 +239,26 @@ function HomePage() {
         [addItemsToUpload]
     );
 
+    const canDownloadSelected = canDownload(selectedItems);
+
     const SelectedMenuActions = useMemo(
         () => ({
-            download: addItemsToDownload,
+            download: canDownloadSelected ? addItemsToDownload : undefined,
             remove: setItemsToDelete,
             move: setItemsToMove,
-            archive: () => {
-                setShowGfptarModal(true);
-            },
+            archive: userInfo?.stateless_mode
+                ? undefined
+                : () => {
+                      setShowGfptarModal(true);
+                  },
         }),
-        [addItemsToDownload, setItemsToDelete, setItemsToMove]
+        [
+            canDownloadSelected,
+            addItemsToDownload,
+            setItemsToDelete,
+            setItemsToMove,
+            userInfo?.stateless_mode,
+        ]
     );
 
     const homeDirPath = userInfo?.home_directory ? normalizeGfarmUrl(userInfo.home_directory) : "";

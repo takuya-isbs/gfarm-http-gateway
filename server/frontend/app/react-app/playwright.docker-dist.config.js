@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
     testDir: "./tests",
     testMatch: "docker-dist.integration.spec.js",
+    grepInvert: /@stateless/,
     fullyParallel: false,
     forbidOnly: true,
     retries: 0,

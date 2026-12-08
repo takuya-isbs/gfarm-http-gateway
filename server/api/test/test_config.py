@@ -791,6 +791,7 @@ def test_login_type_config_default_override_and_validation(tmp_path: Path) -> No
             "GFARM_HTTP_ORIGINS": "http://localhost:8000",
             "GFARM_HTTP_SESSION_SECRET": "test-secret",
             "GFARM_HTTP_OIDC_CLIENT_ID": "cid",
+            "GFARM_HTTP_OIDC_CLIENT_SECRET": "csec",
             "GFARM_HTTP_OIDC_BASE_URL": "https://keycloak.test/realms/test",
             "GFARM_HTTP_OIDC_META_URL": "https://keycloak.test/realms/test/.well-known/openid-configuration",
         }
@@ -805,3 +806,49 @@ def test_login_type_config_default_override_and_validation(tmp_path: Path) -> No
     bad_env["GFARM_HTTP_LOGIN_TYPE"] = "invalid"
     with pytest.raises(gw_config.ConfigError, match="GFARM_HTTP_LOGIN_TYPE"):
         gw_config.load_config("/dev/null", env=bad_env)
+
+
+# ID: API-CONF-029
+def test_stateless_mode_config(tmp_path: Path) -> None:
+    toml_path = tmp_path / "stateless.toml"
+    toml_path.write_text("stateless_mode = true\n", encoding="utf-8")
+    base_env = dict(os.environ)
+    for k in list(base_env):
+        if k.startswith("GFARM_HTTP_"):
+            del base_env[k]
+    base_env.update(
+        {
+            "GFARM_HTTP_GFARM_CONFIG_FILE": DUMMY_GFARM_CONF,
+            "GFARM_HTTP_TMPDIR": "/tmp/gfarm-http-test",
+            "GFARM_HTTP_ORIGINS": "http://localhost:8000",
+            "GFARM_HTTP_SESSION_SECRET": "test-secret",
+            "GFARM_HTTP_SESSION_ENCRYPT": "true",
+            "GFARM_HTTP_SESSION_COMPRESS_TYPE": "none",
+            "GFARM_HTTP_SESSION_MAX_AGE": "3600",
+            "GFARM_HTTP_DEBUG": "false",
+            "GFARM_HTTP_RECURSIVE_MAX_DEPTH": "100",
+            "GFARM_HTTP_VERIFY_CERT": "true",
+            "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD": "plain",
+            "GFARM_HTTP_ALLOW_ANONYMOUS": "false",
+            "GFARM_HTTP_ASYNC_GFEXPORT": "true",
+            "GFARM_HTTP_OIDC_CLIENT_ID": "cid",
+            "GFARM_HTTP_OIDC_CLIENT_SECRET": "csec",
+            "GFARM_HTTP_OIDC_BASE_URL": "https://keycloak.test/realms/test",
+            "GFARM_HTTP_OIDC_META_URL": "https://keycloak.test/realms/test/.well-known/openid-configuration",
+            "GFARM_HTTP_OIDC_KEYS_URL": "https://keycloak.test/keys",
+            "GFARM_HTTP_OIDC_LOGOUT_URL": "https://keycloak.test/logout",
+            "GFARM_HTTP_OIDC_OVERRIDE_REDIRECT_URI": "",
+            "GFARM_HTTP_OIDC_REDIRECT_URI_PAGE": "/auth",
+        }
+    )
+    assert gw_config.load_config("/dev/null", env=base_env).stateless_mode is False
+    assert gw_config.load_config(str(toml_path), env=base_env).stateless_mode is True
+    env_true = dict(base_env)
+    env_true["GFARM_HTTP_STATELESS_MODE"] = "true"
+    env_true["GFARM_HTTP_SESSION_ENCRYPT"] = "true"
+    assert gw_config.load_config("/dev/null", env=env_true).stateless_mode is True
+    env_bad = dict(base_env)
+    env_bad["GFARM_HTTP_STATELESS_MODE"] = "true"
+    env_bad["GFARM_HTTP_SESSION_ENCRYPT"] = "false"
+    with pytest.raises(gw_config.ConfigError, match="GFARM_HTTP_SESSION_ENCRYPT"):
+        gw_config.load_config("/dev/null", env=env_bad)

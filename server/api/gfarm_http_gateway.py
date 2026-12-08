@@ -24,6 +24,7 @@ from typing import Any
 import httpx
 import requests
 from authlib.integrations.starlette_client import OAuth
+from chunked_session import ChunkedSessionMiddleware
 from cryptography.fernet import Fernet
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -43,7 +44,6 @@ from gfarm_commands import (
 from jose import jwt
 from loguru import logger
 from redis_client import RedisClient
-from starlette.middleware.sessions import SessionMiddleware
 
 from config import (
     ConfigError,
@@ -170,8 +170,8 @@ prepare_tmpdir(TMPDIR)
 TMPDIR_TOKENS = os.path.join(TMPDIR, TMPDIR_SUBDIRS[0])
 TMPDIR_TARTMP = os.path.join(TMPDIR, TMPDIR_SUBDIRS[1])
 
-# always use Redis as Token Store
-TOKEN_STORE = "database"  # "session" | "database"
+STATELESS_MODE = app_config.stateless_mode
+TOKEN_STORE = "session" if STATELESS_MODE else "database"  # "session" | "database"
 REDIS_HOST = app_config.redis.host
 REDIS_PORT = app_config.redis.port
 REDIS_DB = app_config.redis.db
@@ -427,6 +427,12 @@ async def lifespan(app: FastAPI) -> Any:
                                       password=REDIS_PASSWORD,
                                       logger=logger)
         await app.state.redis.connect()
+        try:
+            await app.state.redis.ping()
+        except Exception as e:
+            logger.error("Failed to connect to Redis at startup: {}", repr(e))
+            await app.state.redis.close()
+            raise
     app.state.zip_executor = ThreadPoolExecutor()
     try:
         yield
@@ -497,7 +503,7 @@ app.add_middleware(
 )
 
 # https://www.starlette.io/middleware/#sessionmiddleware
-app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET,
+app.add_middleware(ChunkedSessionMiddleware, secret_key=SESSION_SECRET,
                    same_site="lax",
                    max_age=SESSION_MAX_AGE)
 
@@ -677,11 +683,18 @@ async def encrypt_token(token: Any, request: Any) -> Any:
 
 async def decrypt_token(request: Any, encrypted_token: Any) -> Any:
     try:
-        return decrypt_json(encrypted_token)
+        token = decrypt_json(encrypted_token)
     except Exception as e:
         ipaddr = get_client_ip_from_request(request)
         logger.warning(f"{ipaddr}:0 decrypt_token error=" + str(e))
         return None
+    if isinstance(token, dict):
+        using_db = TOKEN_STORE.lower() == "database"
+        has_db_ref = "token_id" in token
+        if using_db != has_db_ref:
+            request.session.pop("token", None)
+            return None
+    return token
 
 
 async def set_token(request: Request, token: Any) -> None:

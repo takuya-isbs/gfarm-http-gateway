@@ -187,6 +187,7 @@ jobs:
       compose-up-target: compose-up-python3.15-nobuild
       http-gw-url: https://http-gw-https
       insecure-tls: true
+      run-stateless-e2e: true
 
   e2e-test-systemd:
     name: docker/dist real-Gfarm E2E (systemd)
