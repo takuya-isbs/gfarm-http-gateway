@@ -18,6 +18,7 @@ const pickListFields = (x) => ({
 function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
     const [itemsState, setItemsState] = useState({ reqId: 0, path: null, items: [] });
     const [listGetError, setListGetError] = useState(null);
+    const [listGetErrorStatus, setListGetErrorStatus] = useState(null);
     const [loading, setLoading] = useState(false);
 
     // To prevent continuous calls and double fetches
@@ -42,6 +43,7 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
 
             setLoading(true);
             setListGetError(null);
+            setListGetErrorStatus(null);
             setItemsState({ reqId, path, items: [] });
             const seen = new Set();
 
@@ -73,12 +75,14 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
                 );
                 if (abortRef.current === ac) {
                     setListGetError(null);
+                    setListGetErrorStatus(null);
                 }
             } catch (err) {
                 if (err.name !== "AbortError" && abortRef.current === ac) {
                     const msg = `${err.name} : ${err.message}`;
                     console.error("listGetError", msg);
                     setListGetError(msg);
+                    setListGetErrorStatus(err.status ?? null);
                 }
             } finally {
                 if (abortRef.current === ac) {
@@ -102,6 +106,7 @@ function useFileList(dirPath, showHidden = true, { batchSize = 200 } = {}) {
         currentItems: itemsState.items,
         currentItemsDir: itemsState.path,
         listGetError,
+        listGetErrorStatus,
         loading,
         refreshItems,
         abort: () => abortRef.current?.abort(),

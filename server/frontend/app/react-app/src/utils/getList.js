@@ -17,7 +17,9 @@ export default async function getList(dirPath, showHidden, setData, signal, batc
     if (!response.ok) {
         const error = await response.json();
         const message = get_error_message(response.status, error?.detail);
-        throw new Error(message);
+        const err = new Error(message);
+        err.status = response.status;
+        throw err;
     }
 
     const batch = [];

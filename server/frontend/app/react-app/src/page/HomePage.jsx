@@ -36,6 +36,7 @@ function HomePage() {
         currentItemsDir,
         loading: listLoading,
         listGetError,
+        listGetErrorStatus,
         refreshItems,
     } = useFileList(currentDir, showHidden);
     const { addNotification } = useNotifications();
@@ -246,6 +247,7 @@ function HomePage() {
     const homeDirPath = userInfo?.home_directory ? normalizeGfarmUrl(userInfo.home_directory) : "";
     const isMissingHomeDir =
         Boolean(listGetError) &&
+        listGetErrorStatus !== 401 &&
         Boolean(homeDirPath) &&
         homeDirPath !== "/" &&
         currentDir === homeDirPath;
