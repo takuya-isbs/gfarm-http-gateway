@@ -6,9 +6,9 @@ services:
     container_name: gfarm-http-gateway
     # NOTE: Set --forwarded-allow-ips to the reverse-proxy container IP on the Compose network (or comma-separated list).
     #       Use "*" only if http-gw is never reachable directly; ensure its port is not exposed or reachable.
-    command: --host 0.0.0.0 --port 8000 --forwarded-allow-ips="*"
+    command: ["--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips=*"]
     # for Run with a Subpath
-    # command: --host 0.0.0.0 --port 8000 --forwarded-allow-ips="*" --root-path /gfarm
+    # command: ["--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips=*", "--root-path", "/gfarm"]
     volumes:
       # Required: Gfarm config
       - ./config/gfarm2.conf:/config/gfarm2.conf:ro
@@ -19,7 +19,8 @@ services:
     # Optional: Custom development CA (e.g. self-signed root CA)
     # - ./config/dev_ca.crt:/config/dev_ca.crt:ro
     depends_on:
-      - redis
+      redis:
+        condition: service_healthy
     restart: unless-stopped
     networks:
       default:
@@ -27,7 +28,7 @@ services:
           - http-gw
 
   redis:
-    image: redis
+    image: redis:7
     command: ["redis-server", "/config/redis.conf"]
     volumes:
       # Required: Redis configuration (copy from server/redis.conf.sample)
@@ -49,12 +50,12 @@ services:
 
   nginx-proxy:
     container_name: nginx-proxy
-    image: nginx:latest
+    image: nginx:stable
     ports:
       - "443:443"    # HTTPS
     volumes:
       # Required: Nginx config
-      - ./nginx/gfarm.conf:/etc/nginx/conf.d/gfarm.conf:ro
+      - ./nginx/gfarm.conf:/etc/nginx/conf.d/default.conf:ro
       # Required for HTTPS: TLS server certs/keys for Nginx
       # set to ssl_certificate and ssl_certificate_key in Nginx config
       - ./nginx/certs:/etc/nginx/certs:ro
