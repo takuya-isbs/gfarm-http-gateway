@@ -23,6 +23,7 @@ from typing import Any
 
 import httpx
 import requests
+from audit import AuditMiddleware, AuditStats
 from authlib.integrations.starlette_client import OAuth
 from chunked_session import ChunkedSessionMiddleware
 from cryptography.fernet import Fernet
@@ -356,13 +357,21 @@ logger.configure(handlers=loguru_handlers)  # type: ignore[arg-type]
 #   logger.bind(payload=dict(request.query_params)).debug("params")  # noqa: E501
 
 
+def _set_audit_identity(request: Any, user: Any, auth_type: Any) -> None:
+    if hasattr(request, "state"):
+        request.state.audit_user = user
+        request.state.audit_auth_type = auth_type
+
+
 def log_login(request: Any, user: Any, login_type: Any) -> None:
+    _set_audit_identity(request, user, login_type)
     ipaddr = request.client.host
     logger.opt(depth=1).info(
         f"{ipaddr}:0 user={user}, login_auth_type={login_type}")
 
 
 def log_login_error(request: Any, user: Any, login_type: Any, error: Any) -> None:
+    _set_audit_identity(request, user, login_type)
     ipaddr = request.client.host
     logger.opt(depth=1).error(
         f"{ipaddr}:0 user={user}, login_auth_type={login_type}, error={error}")
@@ -442,9 +451,12 @@ async def lifespan(app: FastAPI) -> Any:
             await app.state.redis.close()
         if hasattr(app.state, "zip_executor"):
             app.state.zip_executor.shutdown(wait=True, cancel_futures=True)
+        if hasattr(app.state, "audit_stats") and app.state.audit_stats.snapshot():
+            logger.info(app.state.audit_stats.format_summary())
 
 
 app = FastAPI(lifespan=lifespan)
+app.state.audit_stats = AuditStats()
 
 api_path = os.path.abspath(__file__)
 api_dir = os.path.dirname(api_path)
@@ -506,6 +518,7 @@ app.add_middleware(
 app.add_middleware(ChunkedSessionMiddleware, secret_key=SESSION_SECRET,
                    same_site="lax",
                    max_age=SESSION_MAX_AGE)
+app.add_middleware(AuditMiddleware, stats=app.state.audit_stats)
 
 
 def _build_oauth_client_kwargs(oidc_cfg: OidcProviderConfig) -> dict[str, Any]:
@@ -1404,6 +1417,7 @@ async def set_env(request: Any, authorization: Any) -> Any:
             'GFARM_SASL_USER': user,
         })
 
+    _set_audit_identity(request, user, authz_type)
     env.update({
         LOG_USERNAME_KEY: user,
         LOG_CLIENT_IP_KEY: ipaddr,

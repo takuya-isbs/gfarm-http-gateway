@@ -45,6 +45,9 @@
 * API: return HTTP 200 (instead of 204) with `Content-Length: 0` when opening
   or downloading an empty file via `GET /file` so browsers and clients can
   open empty files consistently
+* API: emit structured `AUDIT` logs (request ID, client IP, user, auth type,
+  method, route template, status code, and full streaming duration) and
+  shutdown `AUDIT_STATS` summaries via `AuditMiddleware`
 * WebUI: show error status in the upload progress view when all files fail
   (displaying the `error` badge and `Upload failed` message instead of
   `completed`)

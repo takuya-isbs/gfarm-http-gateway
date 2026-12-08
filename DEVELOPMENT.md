@@ -254,6 +254,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-ACL-*` | ACL, users, and groups endpoints (6) | `Src1` | `Run1, Run5` |
 | `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
+| `API-AUDIT-*` | Audit middleware logging and statistics aggregation (7) | `Src2` | `Run1, Run5` |
 | `CLI-UNIT-*` | Go client HTTP method & header redaction unit tests (4) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
@@ -494,6 +495,18 @@ Location: `server/api/test/test_api_route_coverage.py`
 - `API-COV-003`: `test_analyze_coverage_counts_operations_parameters_and_values_per_client`
 - `API-COV-004`: `test_coverage_below_baseline_detects_new_operation_and_flag`
 - `API-COV-005`: `test_analyze_coverage_counts_enum_path_parameter_values`
+
+#### `API-AUDIT-*` (API-AUDIT-001..API-AUDIT-007)
+
+Location: `server/api/test/test_audit.py`
+
+- `API-AUDIT-001`: `test_audit_middleware_logs_route_template_user_and_duration`
+- `API-AUDIT-002`: `test_audit_middleware_measures_full_streaming_duration`
+- `API-AUDIT-003`: `test_audit_middleware_never_logs_sensitive_headers_or_query`
+- `API-AUDIT-004`: `test_audit_middleware_records_unhandled_exception_as_500`
+- `API-AUDIT-005`: `test_audit_middleware_skips_excluded_prefixes_and_normalizes_404`
+- `API-AUDIT-006`: `test_audit_stats_summary_aggregation`
+- `API-AUDIT-007`: `test_gateway_app_registers_audit_middleware_and_stats`
 
 #### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-005)
 

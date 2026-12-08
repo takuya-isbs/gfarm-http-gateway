@@ -844,6 +844,27 @@ You can display this message anywhere in your custom template, e.g.:
   - Cannot be specified in the configuration file.
   - Defaults are defined in [loguru/\_defaults.py](https://github.com/Delgan/loguru/blob/master/loguru/_defaults.py).
 
+### Audit logs and statistics
+
+`gfarm-http-gateway` emits per-request structured audit logs (`INFO` level) via `AuditMiddleware` (excluding `/static` and `/assets` prefixes):
+
+```text
+AUDIT req_id=<id> client=<ip> user=<user> auth_type=<type> method=<method> route=<route> status=<code|500> duration_ms=<ms> [error=<exc_type>]
+```
+
+- `req_id`: 8-character per-request correlation ID.
+- `client`: Client IP address (reflecting `--forwarded-allow-ips`).
+- `user` / `auth_type`: Authenticated username and auth type (`-` when unauthenticated).
+- `route`: Matched route template (e.g. `/dir/{path:path}`), or `UNMATCHED` when no route matches.
+- `duration_ms`: Elapsed time from request start until full response transmission (including streaming responses).
+- Sensitive headers (`Authorization`, `Cookie`, `X-CSRF-Token`) and query parameter values are never logged.
+
+On server shutdown, if any audited requests were handled, an aggregated per-route summary is logged at `INFO` level:
+
+```text
+AUDIT_STATS routes=<n> | <METHOD> <route>: count=<total> errors=<4xx_or_5xx> avg_ms=<ms> p95_ms=<ms> max_ms=<ms> | ...
+```
+
 
 ## API Documentation
 
