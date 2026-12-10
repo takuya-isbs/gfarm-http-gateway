@@ -266,6 +266,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `E2E-CLI-*` | Real-Gfarm CLI operations via `gfarm-http` (21) | `Src6` | `Run6, Run7` |
 | `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (3) | `Src7` | `Run7, Run8` |
 | `E2E-WEB-*` | Real-Gfarm Web UI file operations (16) | `Src8` | `Run7, Run8` |
+| `E2E-APACHE-*` | Apache HTTP Server HTTPS CLI and Web UI suites (1) | `Src9` | `Run7, Run9` |
+| `E2E-CHAINED-PROXY-*` | Original client IP in audit logs through NGINX and Apache HTTP Server proxy chains (1) | `Src10` | `Run10` |
 
 **Src (Implementation)**
 
@@ -277,6 +279,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Src6`: `client/test/gfarm-http-test.sh`
 - `Src7`: `server/frontend/app/react-app/tests/docker-dist.jwt-server.spec.js`, `docker-dist.integration.spec.js`
 - `Src8`: `server/frontend/app/react-app/tests/docker-dist.operations.spec.js`
+- `Src9`: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`
+- `Src10`: `server/e2e-test/test-chained-proxy-docker-dist.sh`
 
 **Run (Callers)**
 
@@ -288,6 +292,8 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Run6`: `make -C client test`
 - `Run7`: `make -C ../docker/dist/http-gateway test-e2e` / `test-e2e-matrix`
 - `Run8`: `make -C ../docker/dist/http-gateway test-webui`
+- `Run9`: `make -C ../docker/dist/http-gateway test-e2e-apache`
+- `Run10`: `make -C ../docker/dist/http-gateway test-e2e-chained-proxy`
 
 ### Case ID list
 
@@ -810,12 +816,25 @@ Location: `server/frontend/app/react-app/tests/docker-dist.operations.spec.js`
 - `E2E-WEB-015`: `GET and PUT /acl/{path}, GET /users, GET /groups: read and update an ACL`
 - `E2E-WEB-016`: `POST /gfptar: create a Gfarm archive`
 
-#### Matrix Environment Variants (`E2E-HTTPS-001`, `E2E-PYTHON-V311-001`, `E2E-PYTHON-V315-001`, `E2E-SYSTEMD-001`, `E2E-STATELESS-001`)
+#### Matrix Environment Variants (`E2E-HTTPS-001`, `E2E-APACHE-001`, `E2E-PYTHON-V311-001`, `E2E-PYTHON-V315-001`, `E2E-SYSTEMD-001`, `E2E-STATELESS-001`)
 
 Location: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`, `server/e2e-test/docker-dist/Dockerfile.systemd`
 
 - `E2E-HTTPS-001`: Run the E2E CLI and Web UI suites against the HTTPS `nginx` reverse proxy (`test-e2e-https`)
+- `E2E-APACHE-001`: Run the E2E CLI and Web UI suites over HTTPS through Apache HTTP Server (`test-e2e-apache`)
 - `E2E-PYTHON-V311-001`: Run the E2E CLI suite on Python 3.11 (`test-e2e-python3-11`)
 - `E2E-PYTHON-V315-001`: Run the E2E CLI suite on Python 3.15 (`test-e2e-python3-15`)
 - `E2E-SYSTEMD-001`: Start `gfarm-http.service` via `systemd` in the `http-gw-systemd` container and run the E2E CLI suite (`test-e2e-systemd`)
 - `E2E-STATELESS-001`: Run Keycloak login and file sharing, verify split session cookies, and check that both archive endpoints return 403 through the stateless HTTPS proxy (`test-e2e-stateless`).
+
+#### `E2E-CHAINED-PROXY-*`
+
+Location: `server/e2e-test/test-chained-proxy-docker-dist.sh`
+
+- `E2E-CHAINED-PROXY-001`: Start with the running docker/dist Compose stack.
+  The test checks that each two-hop proxy chain records the originating client
+  IP in the audit log after receiving a spoofed `X-Forwarded-For` header.
+  The standalone and chained front proxies mount the same Apache HTTP Server
+  and NGINX samples from `server/`. The `gfarm-proxy-upstream` network alias
+  resolves to the gateway for standalone proxies and to the corresponding
+  mid proxy on each private chain network.

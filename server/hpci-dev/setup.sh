@@ -60,7 +60,8 @@ if [ ! -f redis/redis.conf ]; then
 fi
 
 if [ ! -f nginx/gfarm.conf ]; then
-    sed 's/server_name http-gw\.gfarm\.test;/server_name localhost;/' \
+    sed -e 's/server_name http-gw\.gfarm\.test;/server_name localhost;/' \
+        -e 's/gfarm-proxy-upstream:8000/http-gw:8000/g' \
         "${SERVER_DIR}/nginx.conf.sample" > nginx/gfarm.conf
     echo "Created nginx/gfarm.conf."
 fi

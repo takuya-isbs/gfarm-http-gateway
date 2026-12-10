@@ -1,0 +1,34 @@
+# Mid proxy: accept HTTP on a network shared with the front proxy.
+# Configure Apache to listen on port 8000, or set the listener for your site.
+# Requires Apache HTTP Server 2.4.47 or later.
+# Required modules:
+#   proxy, proxy_http, proxy_wstunnel, headers, reqtimeout, env
+
+<VirtualHost *:8000>
+    ServerName gfarm-proxy-mid
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+
+    # Timeouts, streaming, and large uploads
+    # Increase Timeout / ProxyTimeout if backend operations (e.g., archive creation) take longer.
+    Timeout 60
+    ProxyTimeout 60
+    # Disable body read timeout for slow/large uploads while keeping header timeout
+    RequestReadTimeout header=20-40,MinRate=500 body=0
+    # Allow unlimited upload body size (Apache 2.4.54+ defaults to 1 GiB)
+    LimitRequestBody 0
+    # Stream chunked request bodies directly to backend without spooling to disk
+    SetEnv proxy-sendchunked 1
+    # Optional: disable mod_deflate buffering on large streaming downloads
+    #SetEnv no-gzip 1
+
+    # Preserve forwarded headers and append the front proxy's IP.
+    ProxyAddHeaders On
+    RequestHeader set X-Forwarded-Proto "https" "expr=-z %{HTTP:X-Forwarded-Proto}"
+    RequestHeader set X-Real-IP "%{REMOTE_ADDR}s" "expr=-z %{HTTP:X-Real-IP}"
+
+    # Forward requests to the gateway with WebSocket upgrades and streaming.
+    ProxyPass / http://http-gw:8000/ flushpackets=on upgrade=websocket
+    ProxyPassReverse / http://http-gw:8000/
+</VirtualHost>

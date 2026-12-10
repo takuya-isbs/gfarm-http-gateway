@@ -635,7 +635,7 @@ make test             # run automated tests
 ### Reverse Proxy (required for production)
 
 Run gfarm-http-gateway behind a reverse proxy with HTTPS termination.  
-This section shows an **example configuration** for NGINX.
+The configuration examples below are also used directly by the docker/dist integration tests.
 
 1. Install NGINX
    - RHEL family:
@@ -652,9 +652,8 @@ This section shows an **example configuration** for NGINX.
 2. Prepare Configuration
 
    - Create `/etc/nginx/conf.d/gfarm.conf`
-   - Use the provided sample [`nginx.conf.sample`](./nginx.conf.sample) as a reference.
-     - Modify the `proxy_set_header X-Forwarded-For` line based on your environment.
-     - Also, update other settings according to your environment.
+   - Copy [`nginx.conf.sample`](./nginx.conf.sample) for a standalone or front proxy.
+     Set `server_name`, the certificate paths, and the `proxy_pass` address for your deployment.
    - If serving under a path prefix, see **[Option 3: Run Under a Subpath](#option-3-run-under-a-subpath)** for configuration.
 
 3. Restart NGINX
@@ -670,9 +669,58 @@ This section shows an **example configuration** for NGINX.
      ./bin/gfarm-http-gateway.sh --host 0.0.0.0 --forwarded-allow-ips '<REVERSE_PROXY_IP>'
      ```
 
-    > NOTE: `<REVERSE_PROXY_IP>`  
-    > Add all IP addresses of your reverse proxies, or use '*' (allow all).
-    > For details, see: [Quick Start > Option 2 > 2. Prepare Configuration](#2-prepare-configuration-1)
+   > See [Quick Start > Option 2 > 2. Prepare Configuration](#2-prepare-configuration-1)
+   > for the `<REVERSE_PROXY_IP>` setting.
+
+#### Apache HTTP Server (alternative to NGINX)
+
+An example Apache HTTP Server configuration is provided in [`apache.conf.sample`](./apache.conf.sample).
+
+1. Enable required Apache modules:
+   - Ubuntu/Debian:
+     ```bash
+     sudo a2enmod proxy proxy_http proxy_wstunnel headers ssl reqtimeout env
+     ```
+   - RHEL family: ensure `mod_proxy`, `mod_proxy_http`, `mod_proxy_wstunnel`, `mod_headers`, `mod_ssl`, `mod_reqtimeout`, and `mod_env` are loaded.
+
+2. Prepare Configuration:
+   - Copy [`apache.conf.sample`](./apache.conf.sample) (e.g., to `/etc/apache2/sites-available/gfarm.conf` or `/etc/httpd/conf.d/gfarm.conf`) and adjust `ServerName`, TLS certificate paths, and `ProxyPass` backend.
+   - Use this sample for a standalone or front proxy. For a chain, use the mid-proxy sample listed below for each intermediate hop.
+   - For subpath deployment (`--root-path /gfarm`), use the commented `/gfarm` `ProxyPass` / `ProxyPassReverse` directives.
+
+3. On Ubuntu/Debian, enable the site if you saved the configuration to
+   `/etc/apache2/sites-available/gfarm.conf`.
+
+   ```bash
+   sudo a2ensite gfarm
+   ```
+
+4. Restart Apache and `gfarm-http-gateway`.
+
+#### First vs. intermediate reverse proxy (`X-Forwarded-For`)
+
+| Role | NGINX sample | Apache HTTP Server sample |
+| :--- | :--- | :--- |
+| Standalone or front proxy | [`nginx.conf.sample`](./nginx.conf.sample) | [`apache.conf.sample`](./apache.conf.sample) |
+| Intermediate proxy | [`nginx-mid.conf.sample`](./nginx-mid.conf.sample) | [`apache-mid.conf.sample`](./apache-mid.conf.sample) |
+
+Point the front proxy at gfarm-http-gateway for a standalone deployment or at
+the intermediate proxy for a chained deployment. The front examples use
+`gfarm-proxy-upstream:8000` as the sample upstream address. For Apache, update
+both `ProxyPass` and `ProxyPassReverse`. Point the intermediate proxy at
+gfarm-http-gateway and restrict access to its HTTP listener to the front proxy.
+The Apache mid example requires an Apache `Listen` directive for its port
+(`8000` in the sample).
+
+| Role | NGINX | Apache | Behavior |
+| :--- | :--- | :--- | :--- |
+| **First proxy** (internet-facing) | `proxy_set_header X-Forwarded-For $remote_addr;` | `ProxyAddHeaders Off` + `RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"` | Overwrites client-supplied `X-Forwarded-*` headers so spoofed IPs are rejected |
+| **Intermediate proxy** (behind another proxy) | `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` | `ProxyAddHeaders On` (+ conditional `X-Forwarded-Proto` / `X-Real-IP`) | Preserves the upstream `X-Forwarded-For` chain and appends the direct peer IP |
+
+Configure `--forwarded-allow-ips` with the addresses of every trusted proxy
+in the chain. For `front -> mid -> gfarm-http-gateway`, include both `front`
+and `mid` so the `AUDIT` log records the original client IP. You can use a
+CIDR range if it is dedicated to trusted proxies.
 
 ### Systemd
 

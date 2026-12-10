@@ -1,0 +1,48 @@
+# Front proxy: terminate HTTPS for both standalone and chained deployments.
+# Set the public hostname, TLS paths, and upstream host and port for your site.
+# Requires Apache HTTP Server 2.4.47 or later.
+# Required modules:
+#   proxy, proxy_http, proxy_wstunnel, headers, ssl, reqtimeout, env
+
+<VirtualHost *:443>
+    ServerName http-gw.gfarm.test
+
+    SSLEngine on
+    SSLCertificateFile    /etc/apache2/certs/cert.pem
+    SSLCertificateKeyFile /etc/apache2/certs/key.pem
+
+    ProxyPreserveHost On
+    ProxyRequests Off
+
+    # Timeouts, streaming, and large uploads
+    # Increase Timeout / ProxyTimeout if backend operations (e.g., archive creation) take longer.
+    Timeout 60
+    ProxyTimeout 60
+    # Disable body read timeout for slow/large uploads while keeping header timeout
+    RequestReadTimeout header=20-40,MinRate=500 body=0
+    # Allow unlimited upload body size (Apache 2.4.54+ defaults to 1 GiB)
+    LimitRequestBody 0
+    # Stream chunked request bodies directly to backend without spooling to disk
+    SetEnv proxy-sendchunked 1
+    # Optional: disable mod_deflate buffering on large streaming downloads
+    #SetEnv no-gzip 1
+
+    # --- Forwarded headers ---
+    # First proxy (default): strip/overwrite client-supplied X-Forwarded-For,
+    # X-Real-IP, X-Forwarded-Proto, and X-Forwarded-Host so spoofed headers are rejected.
+    # Also pass --forwarded-allow-ips=<PROXY_IP> to gfarm-http-gateway.
+    ProxyAddHeaders Off
+    RequestHeader set X-Real-IP "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-For "%{REMOTE_ADDR}s"
+    RequestHeader set X-Forwarded-Proto "https"
+    RequestHeader set X-Forwarded-Host "%{HTTP_HOST}s"
+
+    # Send requests to the gateway (standalone) or the mid proxy (chained).
+    # Enable WebSocket upgrades and streaming.
+    ProxyPass / http://gfarm-proxy-upstream:8000/ flushpackets=on upgrade=websocket
+    ProxyPassReverse / http://gfarm-proxy-upstream:8000/
+
+    # Subpath deployment (--root-path /gfarm): replace the root ProxyPass above with:
+    #ProxyPass /gfarm http://gfarm-proxy-upstream:8000/gfarm flushpackets=on upgrade=websocket
+    #ProxyPassReverse /gfarm http://gfarm-proxy-upstream:8000/gfarm
+</VirtualHost>

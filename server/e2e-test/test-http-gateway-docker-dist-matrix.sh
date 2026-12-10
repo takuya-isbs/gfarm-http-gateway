@@ -70,8 +70,12 @@ matrix_started=true
 warn_client_auth_side_effects "modifying client auth state"
 
 variants=(
+    # ID: E2E-HTTPS-001
     "http-gw-https (Web UI)|https://http-gw-https|true|webui-only"
     "http-gw-https (CLI)|https://http-gw-https|true|cli-only"
+    # ID: E2E-APACHE-001
+    "http-gw-apache-https (Web UI)|https://http-gw-apache-https|true|webui-only"
+    "http-gw-apache-https (CLI)|https://http-gw-apache-https|true|cli-only"
     "http-gw-python3-11 (CLI)|http://http-gw-python3-11:8000|false|cli-only"
     "http-gw-python3-15 (CLI)|http://http-gw-python3-15:8000|false|cli-only"
     "http-gw-systemd (CLI)|http://http-gw-systemd:8000|false|cli-only"

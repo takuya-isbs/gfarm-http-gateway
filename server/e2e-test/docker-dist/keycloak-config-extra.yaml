@@ -7,3 +7,6 @@ pub_client_urls+:
   - http://http-gw-stateless:8000/*
   - https://http-gw-stateless-https/*
   - https://http-gw-https/*
+  - https://http-gw-apache-https/*
+  - https://http-gw-nginx-chained-https/*
+  - https://http-gw-apache-chained-https/*

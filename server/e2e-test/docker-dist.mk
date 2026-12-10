@@ -10,9 +10,13 @@ DOCKER_DIST_COMPOSE_ENV_FILES ?= --env-file .env
 COMPOSE = docker compose $(DOCKER_DIST_COMPOSE_ENV_FILES) -f $(abspath $(DOCKER_DIST_COMPOSE_FILE)) --project-directory $(DOCKER_DIST_PROJECT_DIR)
 # Keep the matrix runner from executing during a make dry run.
 DOCKER_DIST_NESTED_MAKE := $(MAKE)
-HTTP_GW_WAIT = --wait --wait-timeout 120
+HTTP_GW_COMPOSE_READY_TIMEOUT_SECONDS = 120
+HTTP_GW_COMPOSE_WAIT_FLAGS = --wait --wait-timeout $(HTTP_GW_COMPOSE_READY_TIMEOUT_SECONDS)
 
-.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache
+.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-apache test-e2e-chained-proxy test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache
+
+GFARM_HTTP_GATEWAY_SAMPLE_DIR := $(abspath $(GFARM_HTTP_GATEWAY_DIR)/server)
+export GFARM_HTTP_GATEWAY_SAMPLE_DIR
 
 export GFARM_HTTP_WEBUI_CASE
 export GFARM_HTTP_PLAYWRIGHT_CACHE_HOME
@@ -23,7 +27,9 @@ help-integration-test:
 	@echo "make test-e2e - run the CLI, Web UI login, and Web UI file tests against one running gateway (GFARM_HTTP_GATEWAY_URL)"
 	@echo "make test-e2e-matrix - start the stack and run the suites assigned to each gateway variant below"
 	@echo "Individual matrix targets:"
-	@echo "make test-e2e-https - run the Web UI and CLI suites over HTTPS"
+	@echo "make test-e2e-https - run the Web UI and CLI suites over HTTPS (NGINX)"
+	@echo "make test-e2e-apache - run the Web UI and CLI suites over HTTPS (Apache)"
+	@echo "make test-e2e-chained-proxy - verify the original client IP through both proxy chains on the running stack"
 	@echo "make test-e2e-python3-11 - run the CLI suite against the Python 3.11 gateway"
 	@echo "make test-e2e-python3-15 - run the CLI suite against the Python 3.15 gateway"
 	@echo "make test-e2e-systemd - run the CLI suite against the systemd-managed gateway"
@@ -34,7 +40,7 @@ help-integration-test:
 	@echo "make clean-test-cache - remove cached Playwright dependencies"
 
 compose-up:
-	$(COMPOSE) up --build --force-recreate $(HTTP_GW_WAIT)
+	$(COMPOSE) up --build --force-recreate $(HTTP_GW_COMPOSE_WAIT_FLAGS)
 
 bake-images:
 	cd "$(DOCKER_DIST_PROJECT_DIR)" && set -a && . "$(PYTHON_VERSIONS_FILE)" && set +a && \
@@ -48,11 +54,13 @@ compose-up-python3.11-nobuild: HTTP_GW_SERVICES = http-gw-python3.11
 compose-up-python3.15-nobuild: HTTP_GW_SERVICES = http-gw nginx
 compose-up-systemd-nobuild: HTTP_GW_SERVICES = http-gw-systemd
 compose-up-stateless-nobuild: HTTP_GW_SERVICES = nginx-stateless
+compose-up-apache-nobuild: HTTP_GW_SERVICES = http-gw apache
+compose-up-chained-nobuild: HTTP_GW_SERVICES = http-gw nginx-mid nginx-front apache-mid apache-front
 
-compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild: HTTP_GW_RECREATE = --force-recreate
+compose-up-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-apache-nobuild compose-up-chained-nobuild: HTTP_GW_RECREATE = --force-recreate
 
-compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild:
-	$(COMPOSE) up --no-build $(HTTP_GW_WAIT) $(HTTP_GW_RECREATE) $(HTTP_GW_SERVICES)
+compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild:
+	$(COMPOSE) up --no-build $(HTTP_GW_COMPOSE_WAIT_FLAGS) $(HTTP_GW_RECREATE) $(HTTP_GW_SERVICES)
 
 pull:
 	$(COMPOSE) pull --ignore-buildable --ignore-pull-failures --quiet
@@ -65,7 +73,7 @@ update-keycloak-config:
 test-e2e:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh"
 
-# Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*
+# Test IDs: E2E-CLI-*, E2E-AUTH-*, E2E-WEB-*, E2E-HTTPS-*, E2E-APACHE-*, E2E-PYTHON-*, E2E-SYSTEMD-*, E2E-STATELESS-*
 test-e2e-matrix:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" \
 		-- "$(DOCKER_DIST_NESTED_MAKE)" compose-up-matrix-nobuild
@@ -73,6 +81,14 @@ test-e2e-matrix:
 # Test IDs: E2E-HTTPS-001
 test-e2e-https:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-https"
+
+# Test IDs: E2E-APACHE-001
+test-e2e-apache:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-apache-https"
+
+# Test IDs: E2E-CHAINED-PROXY-001
+test-e2e-chained-proxy:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-chained-proxy-docker-dist.sh" $(COMPOSE)
 
 # Test IDs: E2E-PYTHON-V311-001
 test-e2e-python3-11:

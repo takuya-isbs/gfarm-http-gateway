@@ -3,7 +3,8 @@ map $http_upgrade $connection_upgrade {
     ''      close;
 }
 
-# for HTTPS
+# Front proxy: terminate HTTPS for both standalone and chained deployments.
+# Set the public hostname, TLS paths, and upstream host and port for your site.
 
 server {
   listen 443 ssl http2;
@@ -21,8 +22,6 @@ server {
 
     # First proxy: Trust only the direct client IP address
     proxy_set_header X-Forwarded-For   $remote_addr;
-    # Intermediate proxy: Keep and append to the IP address chain
-    #proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
 
     # HTTP 1.1 support
     proxy_http_version 1.1;
@@ -37,7 +36,8 @@ server {
     proxy_request_buffering off;  # streamy uploading
     client_max_body_size 0;       # allow large uploads
 
-    proxy_pass http://http-gw:8000/;
+    # Send requests to the gateway (standalone) or the mid proxy (chained).
+    proxy_pass http://gfarm-proxy-upstream:8000/;
   }
 
 }

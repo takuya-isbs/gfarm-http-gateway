@@ -56,6 +56,10 @@
   shutdown `AUDIT_STATS` summaries via `AuditMiddleware`; disable
   `uvicorn.access` by default (breaking change, since reverse proxies usually
   log HTTP access; Gfarm command operation logs are unaffected)
+* Docs: add Apache HTTP Server reverse-proxy sample configuration
+  and document standalone and chained deployments, WebSocket, and large
+  streaming transfers. The docker/dist tests use the published Apache HTTP
+  Server and NGINX configuration examples.
 * WebUI: show error status in the upload progress view when all files fail
   (displaying the `error` badge and `Upload failed` message instead of
   `completed`)
