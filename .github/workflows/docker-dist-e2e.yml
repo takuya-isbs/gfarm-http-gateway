@@ -64,6 +64,12 @@ jobs:
           name: updated-package-lock
           path: gfarm/gfarm-http-gateway/server/frontend/app/react-app
 
+      - name: Download Playwright Docker image tag
+        uses: actions/download-artifact@v7
+        with:
+          name: playwright-docker-image
+          path: gfarm/gfarm-http-gateway/server/e2e-test
+
       - name: Get Docker build user
         id: user
         run: |

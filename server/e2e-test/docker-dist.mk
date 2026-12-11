@@ -13,7 +13,7 @@ DOCKER_DIST_NESTED_MAKE := $(MAKE)
 HTTP_GW_COMPOSE_READY_TIMEOUT_SECONDS = 120
 HTTP_GW_COMPOSE_WAIT_FLAGS = --wait --wait-timeout $(HTTP_GW_COMPOSE_READY_TIMEOUT_SECONDS)
 
-.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-apache test-e2e-chained-proxy test-e2e-high-load test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache
+.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python3.11-nobuild compose-up-python3.15-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-apache test-e2e-chained-proxy test-e2e-high-load test-e2e-python3-11 test-e2e-python3-15 test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache clean-old-playwright-images
 
 GFARM_HTTP_GATEWAY_SAMPLE_DIR := $(abspath $(GFARM_HTTP_GATEWAY_DIR)/server)
 export GFARM_HTTP_GATEWAY_SAMPLE_DIR
@@ -46,6 +46,7 @@ help-integration-test:
 	@echo "make list-webui-cases - list real-Gfarm Playwright case titles"
 	@echo "make test-webui GFARM_HTTP_WEBUI_CASE='title' - run one Web UI case"
 	@echo "make clean-test-cache - remove cached Playwright dependencies"
+	@echo "make clean-old-playwright-images - remove Playwright Docker images other than playwright-docker-image.txt"
 
 compose-up:
 	$(COMPOSE) up --build --force-recreate $(HTTP_GW_COMPOSE_WAIT_FLAGS)
@@ -135,3 +136,14 @@ test-webui:
 
 clean-test-cache:
 	GFARM_HTTP_PLAYWRIGHT_CACHE_HOME="$(GFARM_HTTP_PLAYWRIGHT_CACHE_HOME)" "$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist.sh" --clean-cache
+
+clean-old-playwright-images:
+	@set -eu; \
+	current=$$(tr -d '\r\n' < "$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/playwright-docker-image.txt"); \
+	for img in $$(docker image ls --format '{{.Repository}}:{{.Tag}}' mcr.microsoft.com/playwright); do \
+		case "$$img" in \
+			""|"<none>:<none>"|"$$current") continue ;; \
+		esac; \
+		echo "Removing old Playwright image: $$img"; \
+		docker rmi "$$img"; \
+	done

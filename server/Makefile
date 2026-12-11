@@ -96,6 +96,10 @@ setup-latest-freeze:
 
 update-package-lock:
 	npm --prefix frontend/app/react-app update
+	@pw_ver=$$(node -p "require('./frontend/app/react-app/package-lock.json').packages['node_modules/@playwright/test']?.version || ''"); \
+	if [ -n "$$pw_ver" ]; then \
+		sed -i -E "s|(mcr\.microsoft\.com/playwright:v)[0-9]+(\.[0-9]+)*|\1$$pw_ver|" e2e-test/playwright-docker-image.txt; \
+	fi
 
 clear-venv:
 	rm -rf ./venv
