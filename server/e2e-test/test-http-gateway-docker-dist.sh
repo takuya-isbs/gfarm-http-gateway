@@ -66,6 +66,7 @@ Usage:
   $0 --list-webui-cases
   $0 --clean-cache
   $0 --cli-only
+  $0 --high-load
   $0 --webui-only
   GFARM_HTTP_WEBUI_CASE='exact Playwright test title' $0 --webui-case
 EOF
@@ -98,6 +99,13 @@ case "${1:-}" in
             exit 2
         fi
         mode=cli-only
+        ;;
+    --high-load)
+        if (( $# != 1 )); then
+            usage >&2
+            exit 2
+        fi
+        mode=high-load
         ;;
     --webui-only)
         if (( $# != 1 )); then
@@ -135,6 +143,7 @@ gfarm_test_directory=
 gfarm_login_upload_directory=
 playwright_passphrase_file="/run/gfarm-test-secrets/jwt-passphrase"
 host_download=
+host_high_load_output=
 host_secret_dir=
 host_passphrase_file=
 host_react_app_copy_root=
@@ -197,16 +206,61 @@ log_client_workdir() {
     docker_dist_exec ls -ld "${container_workdir}" "${container_client_source_dir}" || true
 }
 
+stop_high_load_jobs() {
+    docker_dist_exec -i bash -s -- "${container_workdir}" <<'EOF'
+set -eu
+workdir=$1
+group_file="${workdir}/high-load.group"
+stop_timeout_seconds=10
+stop_poll_seconds=0.1
+
+# A workload that has not started yet checks this before using Gfarm.
+touch -- "${workdir}/high-load.cancelled"
+if [[ ! -s "${group_file}" ]]; then
+    exit 0
+fi
+group_id=$(<"${group_file}")
+[[ "${group_id}" =~ ^[1-9][0-9]*$ ]]
+if kill -0 -- "-${group_id}" 2>/dev/null; then
+    kill -TERM -- "-${group_id}" 2>/dev/null || :
+    deadline=$(( SECONDS + stop_timeout_seconds ))
+    while kill -0 -- "-${group_id}" 2>/dev/null; do
+        if (( SECONDS >= deadline )); then
+            exit 1
+        fi
+        sleep "${stop_poll_seconds}"
+    done
+fi
+EOF
+}
+
 cleanup() {
-    if [[ "${gfarm_test_root_created}" == true ]]; then
-        api_cli rm -r -f "${gfarm_test_root}" >/dev/null 2>&1 || true
+    local original_status=$? cleanup_failed=false
+
+    if [[ "${mode}" == high-load && "${container_workdir_created}" == true ]]; then
+        trap '' INT TERM
+        if ! stop_high_load_jobs; then
+            echo "[CLEANUP] Could not confirm workload stopped. Inspect Gfarm ${gfarm_test_root} and ${docker_dist_client}:${container_workdir}." >&2
+            cleanup_failed=true
+        fi
     fi
-    if [[ "${container_workdir_created}" == true ]]; then
-        docker exec "${docker_dist_client}" \
-            rm -rf "${container_workdir}" >/dev/null 2>&1 || true
+    if [[ "${cleanup_failed}" == false ]]; then
+        if [[ "${gfarm_test_root_created}" == true ]] &&
+            ! api_cli rm -r -f "${gfarm_test_root}" >/dev/null; then
+            echo "[CLEANUP] Could not remove Gfarm test directory: ${gfarm_test_root}" >&2
+            cleanup_failed=true
+        fi
+        if [[ "${container_workdir_created}" == true ]] &&
+            ! docker exec "${docker_dist_client}" rm -rf -- "${container_workdir}"; then
+            echo "[CLEANUP] Could not remove test directory: ${docker_dist_client}:${container_workdir}" >&2
+            cleanup_failed=true
+        fi
     fi
     if [[ -n "${host_download}" ]]; then
         rm -f "${host_download}"
+    fi
+    if [[ -n "${host_high_load_output}" ]]; then
+        rm -f -- "${host_high_load_output}"
     fi
     if [[ -n "${host_secret_dir}" ]]; then
         rm -rf "${host_secret_dir}"
@@ -216,6 +270,9 @@ cleanup() {
     fi
     if [[ "${client_auth_modified}" == true ]]; then
         warn_client_auth_side_effects "client auth state was modified"
+    fi
+    if [[ "${cleanup_failed}" == true && "${original_status}" == 0 ]]; then
+        exit 1
     fi
 }
 trap cleanup EXIT
@@ -769,14 +826,115 @@ main() {
     print_summary
 }
 
-run_cli_only() {
+prepare_cli_suite() {
     require_test_environment
     initialize_host_temp_paths
     initialize_test_paths
     prepare_gfarm_http
     prepare_cli_credential_if_needed
     prepare_gfarm_oauth
+}
+
+run_cli_only() {
+    prepare_cli_suite
     test_cli_operations
+}
+
+run_high_load_case() {
+    docker_dist_exec -i --env "GFARM_HTTP_URL=${load_url}" \
+        --env "GFARM_HTTP_HIGH_LOAD_ROUTE=${load_label}" setsid --wait bash -s -- \
+        "${load_workload}" "${container_gfarm_http}" "${test_insecure}" \
+        "${container_workdir}" "${gfarm_test_root}/${load_route}-${load_workload}" \
+        "${big_size_bytes}" "${big_file_count}" "${small_size_bytes}" "${small_file_count}" "${parallel_jobs}" \
+        <"${script_dir}/test-high-load-docker-dist.sh" 2>&1 | tee -a "${host_high_load_output}"
+}
+
+run_high_load() {
+    local big_size=${GFARM_HTTP_HIGH_LOAD_BIG_SIZE:?Set BIG_SIZE via make test-e2e-high-load}
+    local small_size=${GFARM_HTTP_HIGH_LOAD_SMALL_SIZE:?Set SMALL_SIZE via make test-e2e-high-load}
+    local big_file_count=${GFARM_HTTP_HIGH_LOAD_BIG_NUM:?Set BIG_NUM via make test-e2e-high-load}
+    local small_file_count=${GFARM_HTTP_HIGH_LOAD_SMALL_NUM:?Set SMALL_NUM via make test-e2e-high-load}
+    local parallel_jobs=${GFARM_HTTP_HIGH_LOAD_SMALL_JOBS:?Set SMALL_JOBS via make test-e2e-high-load}
+    local route_selection=${GFARM_HTTP_HIGH_LOAD_ROUTES:?Set ROUTES via make test-e2e-high-load}
+    local big_size_bytes small_size_bytes available_bytes load_route load_url load_label load_workload
+    local -A route_urls=(
+        [apache-chain]=https://http-gw-apache-chained-https
+        [nginx-chain]=https://http-gw-nginx-chained-https
+        [apache]=https://http-gw-apache-https
+        [nginx]=https://http-gw-https
+        [direct]=http://http-gw:8000
+    )
+    local -A selected=()
+    local -a routes labels=() workloads=(big small)
+    local index=0 result=0 total
+
+    if [[ "${route_selection}" == ALL ]]; then
+        routes=(apache-chain nginx-chain apache nginx direct)
+    elif [[ "${route_selection}" =~ ^[a-z-]+(,[a-z-]+)*$ ]]; then
+        IFS=, read -r -a routes <<<"${route_selection}"
+    else
+        echo "ROUTES must be ALL or a comma-separated list of route names." >&2
+        return 2
+    fi
+    for load_route in "${routes[@]}"; do
+        if [[ ! -v 'route_urls[${load_route}]' || -v 'selected[${load_route}]' ]]; then
+            echo "Unknown or repeated route: ${load_route}. Choose apache-chain, nginx-chain, apache, nginx, direct, or ALL." >&2
+            return 2
+        fi
+        selected["${load_route}"]=true
+    done
+    total=$(( ${#routes[@]} * ${#workloads[@]} ))
+
+    if ! big_size_bytes=$(numfmt --from=iec -- "${big_size}") ||
+        ! small_size_bytes=$(numfmt --from=iec -- "${small_size}") ||
+        [[ ! "${big_size_bytes}" =~ ^[1-9][0-9]*$ ||
+           ! "${small_size_bytes}" =~ ^[1-9][0-9]*$ ||
+           ! "${big_file_count}" =~ ^[1-9][0-9]*$ ||
+           ! "${small_file_count}" =~ ^[1-9][0-9]*$ ||
+           ! "${parallel_jobs}" =~ ^[1-9][0-9]*$ ]]; then
+        echo "BIG_SIZE and SMALL_SIZE must be positive byte sizes. BIG_NUM, SMALL_NUM and SMALL_JOBS must be positive integers." >&2
+        return 2
+    fi
+
+    prepare_cli_suite
+    available_bytes=$(docker_dist_exec df -PB1 -- "${container_workdir}" | awk 'NR == 2 { print $4 }')
+    if [[ ! "${available_bytes}" =~ ^[0-9]+$ ]] ||
+        (( big_size_bytes > available_bytes / 2 || small_size_bytes > available_bytes )); then
+        echo "Insufficient client disk space (available: ${available_bytes:-unknown} bytes). The large phase needs room for two BIG_SIZE files, and the small phase needs room for one SMALL_SIZE file." >&2
+        return 2
+    fi
+    host_high_load_output=$(mktemp)
+    prepare_test_root
+    for load_route in "${routes[@]}"; do
+        load_url=${route_urls["${load_route}"]}
+        load_label="${load_route}/${load_url%%:*}"
+        labels+=("${load_label}")
+        for load_workload in "${workloads[@]}"; do
+            index=$(( index + 1 ))
+            run_test "${index}" "${total}" "${load_route}: ${load_workload} file workload" run_high_load_case
+        done
+    done
+    print_summary || result=$?
+    printf '\n==== Workload timings (seconds) ====\n'
+    printf 'Big:   %s bytes/file, count=%s, serial\n' "${big_size_bytes}" "${big_file_count}"
+    printf 'Small: %s bytes/file, count=%s, jobs=%s\n' "${small_size_bytes}" "${small_file_count}" "${parallel_jobs}"
+    LC_ALL=C awk -v routes="${labels[*]}" '
+        $1 == "[TIMING]" { seconds[$2, $3] += $4 }
+        function time_for(route, phase) {
+            return (route SUBSEP phase in seconds) ? sprintf("%.2f", seconds[route, phase]) : "-"
+        }
+        END {
+            printf "%-20s %10s %10s %10s %10s\n", "Route", "Upload", "Download", "Create", "Delete"
+            count = split(routes, order, " ")
+            for (i = 1; i <= count; i++) {
+                route = order[i]
+                printf "%-20s %10s %10s %10s %10s\n", route,
+                    time_for(route, "upload"), time_for(route, "download"),
+                    time_for(route, "create"), time_for(route, "delete")
+            }
+        }
+    ' "${host_high_load_output}"
+    return "${result}"
 }
 
 run_webui_only() {
@@ -807,6 +965,9 @@ case "${mode}" in
         ;;
     cli-only)
         run_cli_only
+        ;;
+    high-load)
+        run_high_load
         ;;
     webui-only)
         run_webui_only

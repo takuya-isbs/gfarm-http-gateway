@@ -268,6 +268,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `E2E-WEB-*` | Real-Gfarm Web UI file operations (16) | `Src8` | `Run7, Run8` |
 | `E2E-APACHE-*` | Apache HTTP Server HTTPS CLI and Web UI suites (1) | `Src9` | `Run7, Run9` |
 | `E2E-CHAINED-PROXY-*` | Original client IP in audit logs through NGINX and Apache HTTP Server proxy chains (1) | `Src10` | `Run10` |
+| `E2E-HIGH-LOAD-*` | Large transfers and parallel file operations through both proxy chains (2) | `Src11` | `Run11` |
 
 **Src (Implementation)**
 
@@ -281,6 +282,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Src8`: `server/frontend/app/react-app/tests/docker-dist.operations.spec.js`
 - `Src9`: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`
 - `Src10`: `server/e2e-test/test-chained-proxy-docker-dist.sh`
+- `Src11`: `server/e2e-test/test-high-load-docker-dist.sh`
 
 **Run (Callers)**
 
@@ -294,6 +296,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Run8`: `make -C ../docker/dist/http-gateway test-webui`
 - `Run9`: `make -C ../docker/dist/http-gateway test-e2e-apache`
 - `Run10`: `make -C ../docker/dist/http-gateway test-e2e-chained-proxy`
+- `Run11`: `make -C ../docker/dist/http-gateway test-e2e-high-load`
 
 ### Case ID list
 
@@ -838,3 +841,50 @@ Location: `server/e2e-test/test-chained-proxy-docker-dist.sh`
   and NGINX samples from `server/`. The `gfarm-proxy-upstream` network alias
   resolves to the gateway for standalone proxies and to the corresponding
   mid proxy on each private chain network.
+
+#### `E2E-HIGH-LOAD-*`
+
+Location: `server/e2e-test/test-high-load-docker-dist.sh`
+
+- `E2E-HIGH-LOAD-001`: Upload a large file with `jwt-curl-upload`, download it
+  with `jwt-curl` over the same route, and compare the contents.
+- `E2E-HIGH-LOAD-002`: Upload all small files in parallel, then remove them
+  in parallel. Removing the empty workload directory verifies that no files
+  remain.
+
+Start the docker/dist stack for the selected routes and set the same
+`GFARM_HTTP_TEST_PASSWORD` as for `test-e2e`:
+
+```sh
+make -C ../docker/dist/http-gateway test-e2e-high-load
+```
+
+- `ROUTES`: Select a comma-separated list. Routes run in the order listed.
+  - Default: `apache-chain,nginx-chain`.
+  - Route names:
+    - Chained proxies: `apache-chain`, `nginx-chain`.
+    - Standalone proxies: `apache`, `nginx`.
+    - Direct gateway: `direct`.
+  - All five routes: `ROUTES=ALL`.
+
+| Setting | Default | What it controls |
+|---|---|---|
+| `BIG_SIZE` | `2G` (2 GiB) | Size of each large file |
+| `BIG_NUM` | `1` | Large files per route, transferred one at a time |
+| `SMALL_SIZE` | `1` (1 byte) | Size of each small file |
+| `SMALL_NUM` | `300` | Small files created and deleted per route |
+| `SMALL_JOBS` | `nproc` on the Make host | Parallel jobs for each small-file batch |
+| `GFARM_HTTP_TEST_INSECURE` | `true` | Set to `false` to verify TLS certificates |
+
+Sizes accept bytes or binary suffixes such as `4K` and `8M`. For a small run:
+
+```sh
+make -C ../docker/dist/http-gateway test-e2e-high-load \
+  BIG_SIZE=8M BIG_NUM=2 SMALL_SIZE=4K SMALL_NUM=20 SMALL_JOBS=2
+```
+
+- Free space: The client must fit two `BIG_SIZE` files during large transfers
+  and one `SMALL_SIZE` fixture during small-file operations.
+- Report: Compares phase times by route and shows the workload settings.
+- Ctrl-C: Stops test jobs before cleanup and reports paths it could not remove
+  safely.
