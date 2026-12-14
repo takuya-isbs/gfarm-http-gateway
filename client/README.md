@@ -75,6 +75,15 @@ Main entry point:
 gfarm-http [global-options] <command> [command-options] [args]
 ```
 
+### Global options
+
+- `-k`, `--insecure` - Skip TLS certificate verification
+- `-v`, `--verbose` - Enable verbose logging
+- `-m`, `--max-time <duration|seconds>` - Total HTTP request timeout in seconds (integer/decimal, e.g., `10`, `2.5`) or Go duration format (e.g., `30s`, `5m`, `1h`; `0` or `0s` disables the timeout; default: `0`)
+  - Can also be set via `GFARM_HTTP_CLI_MAX_TIME` (command-line `-m` / `--max-time` takes precedence)
+- `-h`, `--help` - Show help
+- `--version` - Show version
+
 ### Supported commands
 
 - `ls [options] <Gfarm-path>`

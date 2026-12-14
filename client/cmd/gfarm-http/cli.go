@@ -4,9 +4,22 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"math"
 	"os"
+	"strconv"
 	"strings"
+	"time"
 )
+
+const timeoutEnvVar = "GFARM_HTTP_CLI_MAX_TIME"
+
+type globalOptions struct {
+	insecure    bool
+	verbose     bool
+	showVersion bool
+	showHelp    bool
+	timeout     time.Duration
+}
 
 type Command struct {
 	Name        string
@@ -124,12 +137,13 @@ func showRootHelp() {
 	fmt.Printf(`Usage: %s [global-options] <command> [command-options] [args]
 
 Global options:
-  -k, --insecure    Insecure TLS (skip verify)
-  -v, --verbose     Verbose logging
-  -h, --help        Show this help
+  -k, --insecure                Insecure TLS (skip verify)
+  -v, --verbose                 Verbose logging
+  -m, --max-time <duration|sec> Total HTTP request timeout (e.g., 10, 2.5, 30s, 5m, 0 to disable; default: 0; env: %s)
+  -h, --help                    Show this help
 
 Commands:
-`, os.Args[0])
+`, os.Args[0], timeoutEnvVar)
 	for _, cmd := range commands {
 		fmt.Printf("  %-8s  %s\n", cmd.Name, cmd.Description)
 	}
@@ -146,35 +160,86 @@ func execCommand(client *Client, command string, args []string) {
 	exitErr(cmd.Handler(client, args))
 }
 
-func parseGlobal() (insecure, verbose bool, rest []string, showVersion bool) {
-	insecure = false
-	verbose = false
-	showVersion = false
+func parseTimeout(value string) (time.Duration, error) {
+	if secs, err := strconv.ParseFloat(value, 64); err == nil {
+		if math.IsNaN(secs) || math.IsInf(secs, 0) || secs < 0 {
+			return 0, fmt.Errorf("invalid timeout %q: must be non-negative", value)
+		}
+		return time.Duration(secs * float64(time.Second)), nil
+	}
+	d, err := time.ParseDuration(value)
+	if err != nil {
+		return 0, fmt.Errorf("invalid timeout %q: %w", value, err)
+	}
+	if d < 0 {
+		return 0, fmt.Errorf("invalid timeout %q: must be non-negative", value)
+	}
+	return d, nil
+}
 
-	args := os.Args[1:]
+func parseGlobalArgs(args []string, getenv func(string) string) (globalOptions, []string, error) {
+	opts := globalOptions{
+		timeout: DefaultTimeout,
+	}
+	if envVal := getenv(timeoutEnvVar); envVal != "" {
+		d, err := parseTimeout(envVal)
+		if err != nil {
+			return opts, nil, fmt.Errorf("%s: %w", timeoutEnvVar, err)
+		}
+		opts.timeout = d
+	}
+
 	for len(args) > 0 {
-		args = expandCombinedShort(args, "kv")
+		args = expandCombinedShort(args, "kvm")
 		a := args[0]
 		if !strings.HasPrefix(a, "-") {
 			break
 		}
-		switch a {
-		case "-k", "--insecure":
-			insecure = true
-		case "-v", "--verbose":
-			verbose = true
-		case "--version":
-			showVersion = true
-		case "-h", "--help":
-			showRootHelp()
-			os.Exit(0)
+		switch {
+		case a == "-k" || a == "--insecure":
+			opts.insecure = true
+		case a == "-v" || a == "--verbose":
+			opts.verbose = true
+		case a == "-m" || a == "--max-time":
+			if len(args) < 2 {
+				return opts, nil, fmt.Errorf("%s requires a duration value", a)
+			}
+			d, err := parseTimeout(args[1])
+			if err != nil {
+				return opts, nil, err
+			}
+			opts.timeout = d
+			args = args[1:]
+		case strings.HasPrefix(a, "--max-time="):
+			d, err := parseTimeout(strings.TrimPrefix(a, "--max-time="))
+			if err != nil {
+				return opts, nil, err
+			}
+			opts.timeout = d
+		case a == "--version":
+			opts.showVersion = true
+		case a == "-h" || a == "--help":
+			opts.showHelp = true
+			return opts, args[1:], nil
 		default:
-			fmt.Fprintf(os.Stderr, "Unknown global option: %s\n", a)
-			os.Exit(1)
+			return opts, nil, fmt.Errorf("unknown global option: %s", a)
 		}
 		args = args[1:]
 	}
-	return insecure, verbose, args, showVersion
+	return opts, args, nil
+}
+
+func parseGlobal() (globalOptions, []string) {
+	opts, rest, err := parseGlobalArgs(os.Args[1:], os.Getenv)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Error: %v\n", err)
+		os.Exit(1)
+	}
+	if opts.showHelp {
+		showRootHelp()
+		os.Exit(0)
+	}
+	return opts, rest
 }
 
 func handleLs(client *Client, args []string) error {

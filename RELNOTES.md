@@ -23,6 +23,9 @@
 
 ## Updated feature
 
+* CLI: add `--max-time` global option and `GFARM_HTTP_CLI_MAX_TIME` environment
+  variable to `gfarm-http` to configure the total HTTP request timeout
+  (default: `0`, disabled, matching `curl`)
 * Auth: support `cryptography >= 51.0.0` by normalizing standard Base64
   characters (`+`, `/`) in `[session].secret` / `GFARM_HTTP_SESSION_SECRET`
   to URL-safe Base64 (`-`, `_`)

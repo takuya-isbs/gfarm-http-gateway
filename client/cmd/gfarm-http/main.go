@@ -7,8 +7,8 @@ import (
 )
 
 func main() {
-	insecure, verbose, rest, showVersion := parseGlobal()
-	if showVersion {
+	opts, rest := parseGlobal()
+	if opts.showVersion {
 		PrintVersion()
 		return
 	}
@@ -22,12 +22,13 @@ func main() {
 	tr := &http.Transport{
 		Proxy: http.ProxyFromEnvironment,
 	}
-	if insecure {
+	if opts.insecure {
 		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true} //nolint:gosec
 	}
 	httpClient := &http.Client{Transport: tr}
 
-	client := NewClient(mustBaseURL(), verbose, insecure, httpClient)
+	client := NewClient(mustBaseURL(), opts.verbose, opts.insecure, httpClient)
+	client.Timeout = opts.timeout
 
 	execCommand(client, command, args)
 }

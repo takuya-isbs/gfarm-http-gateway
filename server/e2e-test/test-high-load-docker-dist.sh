@@ -31,25 +31,20 @@ trap 'rm -rf -- "${fixture_dir}"' EXIT
 case "${workload}" in
     big)
         # ID: E2E-HIGH-LOAD-001
-        client_dir=${client%/*}
-        curl_flags=(--fail --silent --show-error)
-        if [[ "${test_insecure}" == true ]]; then
-            curl_flags+=(--insecure)
-        fi
+        cli_big=("${cli[@]}" --max-time 0)
         source_file="${fixture_dir}/source"
         download_file="${fixture_dir}/download"
         head -c "${big_size_bytes}" /dev/urandom >"${source_file}"
         for ((file_index = 1; file_index <= big_file_count; file_index++)); do
             remote_file="${remote_dir}/big-${file_index}"
-            file_url="${GFARM_HTTP_URL}/file/${remote_file#/}"
             echo "[UPLOAD] ${GFARM_HTTP_URL}: ${big_size_bytes} bytes, file ${file_index}/${big_file_count}"
             TIMEFORMAT="[TIMING] ${GFARM_HTTP_HIGH_LOAD_ROUTE} upload %3R"
-            time "${client_dir}/jwt-curl-upload" "${source_file}" "${file_url}" "${curl_flags[@]}" >/dev/null
+            time "${cli_big[@]}" upload "${source_file}" "${remote_file}" >/dev/null
             echo "[DOWNLOAD] ${GFARM_HTTP_URL}: ${big_size_bytes} bytes, file ${file_index}/${big_file_count}"
             TIMEFORMAT="[TIMING] ${GFARM_HTTP_HIGH_LOAD_ROUTE} download %3R"
-            time "${client_dir}/jwt-curl" "${curl_flags[@]}" --output "${download_file}" "${file_url}" >/dev/null
+            time "${cli_big[@]}" download "${remote_file}" "${download_file}" >/dev/null
             cmp -- "${source_file}" "${download_file}"
-            "${client_dir}/jwt-curl" "${curl_flags[@]}" --request DELETE "${file_url}" >/dev/null
+            "${cli[@]}" rm "${remote_file}" >/dev/null
         done
         ;;
     small)

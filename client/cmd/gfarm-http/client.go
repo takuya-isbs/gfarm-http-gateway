@@ -15,7 +15,7 @@ import (
 const (
 	DefaultDirMode  = 0o755
 	DefaultFileMode = 0o644
-	DefaultTimeout  = 30 * time.Second
+	DefaultTimeout  = 0
 )
 
 type HTTPError struct {
@@ -31,6 +31,7 @@ type Client struct {
 	BaseURL    string
 	Verbose    bool
 	Insecure   bool
+	Timeout    time.Duration
 	HTTPClient *http.Client
 }
 
@@ -39,6 +40,7 @@ func NewClient(baseURL string, verbose, insecure bool, httpClient *http.Client) 
 		BaseURL:    baseURL,
 		Verbose:    verbose,
 		Insecure:   insecure,
+		Timeout:    DefaultTimeout,
 		HTTPClient: httpClient,
 	}
 }
@@ -79,8 +81,12 @@ func (c *Client) logRequest(req *http.Request) {
 }
 
 func (c *Client) makeHTTPRequest(method, requestURL string, data any, headers map[string]string, outputFile string, uploadFile string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), DefaultTimeout)
-	defer cancel()
+	ctx := context.Background()
+	if c.Timeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, c.Timeout)
+		defer cancel()
+	}
 
 	if headers == nil {
 		headers = make(map[string]string)

@@ -1,13 +1,16 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 // ID: CLI-UNIT-001
@@ -127,5 +130,156 @@ func TestEncodePathWithJapaneseSpaceAndNewline(t *testing.T) {
 	want := "tmp/%E6%97%A5%E6%9C%AC%E8%AA%9E%20%E3%83%87%E3%82%A3%E3%83%AC%E3%82%AF%E3%83%88%E3%83%AA/%E6%94%B9%E8%A1%8C%0A%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB.txt"
 	if got != want {
 		t.Fatalf("encodePath(%q) = %q, want %q", input, got, want)
+	}
+}
+
+// ID: CLI-UNIT-006
+func TestUnitParseGlobalTimeout(t *testing.T) {
+	cases := []struct {
+		name        string
+		args        []string
+		env         map[string]string
+		wantTimeout time.Duration
+		wantErr     bool
+	}{
+		{
+			name:        "default timeout",
+			args:        []string{"ls", "/"},
+			wantTimeout: DefaultTimeout,
+		},
+		{
+			name:        "env duration",
+			args:        []string{"ls", "/"},
+			env:         map[string]string{"GFARM_HTTP_CLI_MAX_TIME": "2m"},
+			wantTimeout: 2 * time.Minute,
+		},
+		{
+			name:        "env zero disables timeout",
+			args:        []string{"ls", "/"},
+			env:         map[string]string{"GFARM_HTTP_CLI_MAX_TIME": "0"},
+			wantTimeout: 0,
+		},
+		{
+			name:        "flag overrides env",
+			args:        []string{"-k", "--max-time", "5m", "download", "/a", "/b"},
+			env:         map[string]string{"GFARM_HTTP_CLI_MAX_TIME": "10s"},
+			wantTimeout: 5 * time.Minute,
+		},
+		{
+			name:        "flag equals syntax",
+			args:        []string{"--max-time=1h", "upload", "/a", "/b"},
+			wantTimeout: time.Hour,
+		},
+		{
+			name:        "short flag -m with integer seconds",
+			args:        []string{"-m", "10", "download", "/a", "/b"},
+			wantTimeout: 10 * time.Second,
+		},
+		{
+			name:        "combined short flag -km with decimal seconds",
+			args:        []string{"-km", "2.5", "download", "/a", "/b"},
+			wantTimeout: 2500 * time.Millisecond,
+		},
+		{
+			name:        "flag zero duration disables timeout",
+			args:        []string{"--max-time", "0s", "download", "/a", "/b"},
+			wantTimeout: 0,
+		},
+		{
+			name:    "negative flag rejected",
+			args:    []string{"--max-time", "-1s", "ls", "/"},
+			wantErr: true,
+		},
+		{
+			name:    "invalid flag rejected",
+			args:    []string{"--max-time", "not-a-duration", "ls", "/"},
+			wantErr: true,
+		},
+		{
+			name:    "empty flag rejected",
+			args:    []string{"--max-time", "", "ls", "/"},
+			wantErr: true,
+		},
+		{
+			name:    "missing flag value rejected",
+			args:    []string{"--max-time"},
+			wantErr: true,
+		},
+		{
+			name:    "negative env rejected",
+			args:    []string{"ls", "/"},
+			env:     map[string]string{"GFARM_HTTP_CLI_MAX_TIME": "-5s"},
+			wantErr: true,
+		},
+		{
+			name:    "invalid env rejected",
+			args:    []string{"ls", "/"},
+			env:     map[string]string{"GFARM_HTTP_CLI_MAX_TIME": "invalid"},
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			getenv := func(k string) string {
+				if tc.env == nil {
+					return ""
+				}
+				return tc.env[k]
+			}
+			opts, _, err := parseGlobalArgs(tc.args, getenv)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error, got nil (timeout=%v)", opts.timeout)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if opts.timeout != tc.wantTimeout {
+				t.Fatalf("timeout = %v, want %v", opts.timeout, tc.wantTimeout)
+			}
+		})
+	}
+}
+
+// ID: CLI-UNIT-007
+func TestUnitMakeHTTPRequestTimeoutExceeded(t *testing.T) {
+	t.Setenv("GFARM_SASL_USER", "anonymous")
+	t.Setenv("GFARM_SASL_PASSWORD", "")
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		select {
+		case <-time.After(200 * time.Millisecond):
+			w.WriteHeader(http.StatusOK)
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, false, false, server.Client())
+	client.Timeout = 30 * time.Millisecond
+	err := client.makeHTTPRequest(http.MethodGet, server.URL+"/conf/me", nil, nil, "", "")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected context.DeadlineExceeded, got %v", err)
+	}
+}
+
+// ID: CLI-UNIT-008
+func TestUnitMakeHTTPRequestTimeoutDisabled(t *testing.T) {
+	t.Setenv("GFARM_SASL_USER", "anonymous")
+	t.Setenv("GFARM_SASL_PASSWORD", "")
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		time.Sleep(60 * time.Millisecond)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer server.Close()
+
+	client := NewClient(server.URL, false, false, server.Client())
+	client.Timeout = 0
+	if err := client.makeHTTPRequest(http.MethodGet, server.URL+"/conf/me", nil, nil, "", ""); err != nil {
+		t.Fatalf("expected success with disabled timeout, got %v", err)
 	}
 }
