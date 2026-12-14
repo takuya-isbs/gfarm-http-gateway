@@ -66,7 +66,8 @@ function CurrentDirView({ currentDir, onNavigate }) {
                     <span className="text-muted mx-1">/</span>
                 </li>
                 {parts.map((part, index) => {
-                    const path = "/" + parts.slice(0, index + 1).join("/");
+                    const joined = parts.slice(0, index + 1).join("/");
+                    const path = RE_HAS_SCHEME_PREFIX.test(parts[0]) ? joined : "/" + joined;
                     return (
                         <li
                             key={path}

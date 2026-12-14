@@ -14,6 +14,7 @@ function useGetPath(urlPrefix = "/storage") {
         if (gfarmPath.startsWith(`/${GFARM_PREFIX}:`)) {
             gfarmPath = gfarmPath.replace(/^\/+/, "");
         }
+        gfarmPath = gfarmPath.replace(new RegExp(`^(${GFARM_PREFIX}:)/([^/])`, "i"), "$1//$2");
     }
 
     return { pathHead, gfarmPath };

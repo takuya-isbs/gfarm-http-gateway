@@ -52,7 +52,7 @@ function URLTab({ item, active }) {
                             type="text"
                             className="form-control"
                             readOnly
-                            value={`${window.location.origin}${window.location.pathname}#${ROUTE_STORAGE}${item.path}`}
+                            value={`${window.location.origin}${window.location.pathname}#${ROUTE_STORAGE}/${item.path.replace(/^\/+/, "")}`}
                         />
                         <button
                             className="btn btn-outline-secondary"
@@ -74,7 +74,7 @@ function URLTab({ item, active }) {
                                     type="text"
                                     className="form-control"
                                     readOnly
-                                    value={`${window.location.origin}${window.location.pathname}#${ROUTE_DOWNLOAD}${item.path}`}
+                                    value={`${window.location.origin}${window.location.pathname}#${ROUTE_DOWNLOAD}/${item.path.replace(/^\/+/, "")}`}
                                 />
                                 <button
                                     className="btn btn-outline-secondary"
@@ -103,7 +103,7 @@ function URLTab({ item, active }) {
                                     type="text"
                                     className="form-control"
                                     readOnly
-                                    value={`${window.location.origin}${window.location.pathname}file${item.path}`}
+                                    value={`${window.location.origin}${window.location.pathname}file/${item.path.replace(/^\/+/, "")}`}
                                 />
                                 <button
                                     className="btn btn-outline-secondary"

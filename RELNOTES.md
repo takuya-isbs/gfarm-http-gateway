@@ -23,6 +23,8 @@
 
 ## Updated feature
 
+* Web UI: support Gfarm URL (`gfarm://servername:port/...`) symlinks and
+  paths in breadcrumb navigation and URL display
 * CLI: add `--max-time` global option and `GFARM_HTTP_CLI_MAX_TIME` environment
   variable to `gfarm-http` to configure the total HTTP request timeout
   (default: `0`, disabled, matching `curl`)

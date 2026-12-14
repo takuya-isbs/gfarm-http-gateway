@@ -29,6 +29,16 @@ export const normalizeGfarmUrl = (path) => {
 
 export const getParentPath = (path) => {
     if (!path || path === "/") return "/";
+    if (RE_AUTH_SCHEME.test(path)) {
+        const m = /^([^/]+:\/\/[^/]+)(?:\/(.*))?$/.exec(path);
+        if (m) {
+            const root = m[1];
+            const rest = (m[2] || "").split("/").filter(Boolean);
+            if (rest.length <= 1) return root;
+            rest.pop();
+            return `${root}/${rest.join("/")}`;
+        }
+    }
     const parts = path.split("/").filter(Boolean);
     parts.pop(); // remove last part
     if (parts.length < 1) return "/";

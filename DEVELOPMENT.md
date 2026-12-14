@@ -636,7 +636,7 @@ Location: `server/frontend/app/react-app/tests/detailview.test.js`
 - `WEB-DETAIL-002`: `Displays Link target and symbolic link type in the details panel`
 - `WEB-DETAIL-003`: `Displays an error notification when fetching details fails`
 
-#### `WEB-URL-*` (WEB-URL-001..WEB-URL-005)
+#### `WEB-URL-*` (WEB-URL-001..WEB-URL-006)
 
 Location: `server/frontend/app/react-app/tests/url.test.js`
 
@@ -645,6 +645,7 @@ Location: `server/frontend/app/react-app/tests/url.test.js`
 - `WEB-URL-003`: `Displays the API resource URL for the selected file`
 - `WEB-URL-004`: `Copies WebUI URL when Copy button is clicked`
 - `WEB-URL-005`: `Hides download and API resource URLs for directories`
+- `WEB-URL-006`: `Supports gfarm://host:port/... paths in breadcrumbs and URL tab`
 
 #### `WEB-COPY-*` (WEB-COPY-001..WEB-COPY-005)
 

@@ -115,3 +115,53 @@ test("Hides download and API resource URLs for directories", async ({ page }) =>
     await expect(urltab.locator("#download-path-input")).not.toBeVisible();
     await expect(urltab.locator("#resource-path-input")).not.toBeVisible();
 });
+
+// ID: WEB-URL-006
+test("Supports gfarm://host:port/... paths in breadcrumbs and URL tab", async ({ page }) => {
+    const gfarmRoot = "gfarm://mds.example.org:601";
+    const remoteDir = `${gfarmRoot}/documents`;
+    const targetFile = "report.docx";
+
+    await page.route("**/dir/**", async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname.includes("mds.example.org")) {
+            return route.fulfill({
+                status: 200,
+                contentType: "application/x-ndjson",
+                body:
+                    JSON.stringify({
+                        name: targetFile,
+                        path: `${remoteDir}/${targetFile}`,
+                        is_file: true,
+                        is_dir: false,
+                        is_sym: false,
+                        size: 128,
+                        mtime: 1700000000,
+                        mode: "0644",
+                    }) + "\n",
+            });
+        }
+        return route.fallback();
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/${remoteDir}`);
+
+    const breadcrumb = page.locator('nav[aria-label="breadcrumb"]');
+    await expect(breadcrumb).toContainText(`${gfarmRoot}/`);
+    await breadcrumb.getByRole("button", { name: `${gfarmRoot}/` }).click();
+    await expect(page).toHaveURL(/#\/ui\/gfarm:\/{1,2}mds\.example\.org:601$/);
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/${remoteDir}`);
+    await clickMenuItemFromView(page, targetFile, "url");
+
+    const urltab = page.locator('[data-testid="url-tab"]');
+    await expect(urltab.locator("#webui-path-input")).toHaveValue(
+        `${FRONTEND_URL}/#${ROUTE_STORAGE}/${remoteDir}/${targetFile}`
+    );
+    await expect(urltab.locator("#download-path-input")).toHaveValue(
+        `${FRONTEND_URL}/#${ROUTE_DOWNLOAD}/${remoteDir}/${targetFile}`
+    );
+    await expect(urltab.locator("#resource-path-input")).toHaveValue(
+        `${FRONTEND_URL}/file/${remoteDir}/${targetFile}`
+    );
+});
