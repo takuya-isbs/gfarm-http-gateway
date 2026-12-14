@@ -60,9 +60,17 @@ Prerequisites:
 - Node.js and project setup:
   - If Node.js 26 is already installed, activate it (for example, `nvm use 26`) and run `make -C server setup-latest` followed by `make -C server setup-dev`. This target uses `INSTALL_SYS_PACKAGES=0`; it creates the Python environment, installs runtime and dev/test tools, and runs `npm ci` plus the frontend build, but does not install Node.js.
   - If Node.js 26 and system packages are needed, run `make -C server setup-latest-with-sys-packages` followed by `make -C server setup-dev`. This sets `INSTALL_SYS_PACKAGES=1`, installs Node.js 26 through nvm, and performs the Python and frontend setup. Activate Node.js 26 in your shell with `nvm use 26` before running `make ci`.
-- Install Playwright Chromium with `make -C server setup-playwright`.
+- Playwright browsers:
+  - Install: `make -C server setup-playwright` (Chromium) or `make -C server setup-playwright-all` (all browsers).
+  - OS requirement: `--with-deps` uses `apt-get` (Ubuntu/Debian only).
+  - RHEL/Rocky Linux: run `npx --prefix server/frontend/app/react-app playwright install` without `--with-deps`, or use the Playwright Docker image.
 
-GitHub Actions runs `make ci` (lint, server/client unit tests, Chromium, Firefox, and `mobile-chrome`) and a parallel `unit-test-webkit` job (`make -C server test-unit-webui-webkit` and `test-unit-webui-mobile-safari` with `--workers=1 --retries=5`). Run the same checks locally with `make ci`; Playwright uses CI mode with one worker in both environments. Direct `make test-unit-all` calls preserve the caller's CI setting and include WebKit and `mobile-safari`.
+CI and local test runs:
+
+- GitHub Actions: runs `make ci` (lint, server/client unit tests, Chromium, Firefox, `mobile-chrome`) and `unit-test-webkit` (`make -C server test-unit-webui-webkit`, `test-unit-webui-mobile-safari` with `--workers=1 --retries=5`).
+- Local `make ci`: runs the same checks with one Playwright worker.
+  - Web UI tests require Ubuntu/Debian or the Playwright Docker image.
+- Local `make test-unit-all`: preserves the caller's `CI` setting and includes WebKit and `mobile-safari`.
 
 GitHub Actions also runs a real-Gfarm E2E job in parallel with `make ci`:
 
