@@ -56,6 +56,13 @@ func TestAPICopyUsesPut(t *testing.T) {
 		if r.URL.Path != "/copy" {
 			t.Errorf("unexpected request path %q", r.URL.Path)
 		}
+		var body map[string]string
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		if body["source"] != "/tmp/source" || body["destination"] != "/tmp/destination" {
+			t.Errorf("unexpected copy body %v", body)
+		}
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer server.Close()
@@ -78,6 +85,21 @@ func TestAPISetfaclUsesPut(t *testing.T) {
 		}
 		if r.URL.Path != "/acl/tmp/test-file" {
 			t.Errorf("unexpected request path %q", r.URL.Path)
+		}
+		var body struct {
+			ACL []struct {
+				ACLType  string          `json:"acl_type"`
+				ACLName  string          `json:"acl_name"`
+				ACLPerms map[string]bool `json:"acl_perms"`
+			} `json:"acl"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode request body: %v", err)
+		}
+		if len(body.ACL) != 1 || body.ACL[0].ACLType != "user" || body.ACL[0].ACLName != "user1" {
+			t.Errorf("unexpected acl body %+v", body.ACL)
+		} else if !body.ACL[0].ACLPerms["r"] || !body.ACL[0].ACLPerms["w"] || !body.ACL[0].ACLPerms["x"] {
+			t.Errorf("unexpected acl perms %+v", body.ACL[0].ACLPerms)
 		}
 		w.WriteHeader(http.StatusOK)
 	}))
@@ -291,5 +313,58 @@ func TestUnitMakeHTTPRequestTimeoutDisabled(t *testing.T) {
 	client.Timeout = 0
 	if err := client.makeHTTPRequest(http.MethodGet, server.URL+"/conf/me", nil, nil, "", ""); err != nil {
 		t.Fatalf("expected success with disabled timeout, got %v", err)
+	}
+}
+
+// ID: CLI-UNIT-010
+func TestUnitParseACLText(t *testing.T) {
+	cases := []struct {
+		name      string
+		input     string
+		wantCount int
+		wantErr   bool
+	}{
+		{
+			name:      "skips comments and blank lines",
+			input:     "# comment\n\nuser:alice:rwx\n",
+			wantCount: 1,
+		},
+		{
+			name:      "supports default prefixes",
+			input:     "default:user:alice:r-x\nd:group:grp:r--\n",
+			wantCount: 2,
+		},
+		{
+			name:    "rejects missing colon fields",
+			input:   "user:alice\n",
+			wantErr: true,
+		},
+		{
+			name:    "rejects invalid permission character",
+			input:   "user:alice:rwz\n",
+			wantErr: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := parseAclText(tc.input)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("expected error for %q, got nil", tc.input)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			entries, ok := got["acl"].([]map[string]any)
+			if !ok {
+				t.Fatalf("acl field missing or wrong type: %T", got["acl"])
+			}
+			if len(entries) != tc.wantCount {
+				t.Fatalf("entry count = %d, want %d", len(entries), tc.wantCount)
+			}
+		})
 	}
 }

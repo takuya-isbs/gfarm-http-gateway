@@ -272,7 +272,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-REDIS-*` | Redis client locks and operations (7) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (6) | `Src2` | `Run1, Run5` |
 | `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
-| `CLI-UNIT-*` | Go client HTTP method, timeout, path encoding & header redaction unit tests (8) | `Src3` | `Run2, Run5` |
+| `CLI-UNIT-*` | Go client HTTP method, timeout, path encoding & header redaction unit tests (10) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (32) | `Src5` | `Run3, Run4, Run5` |
@@ -568,7 +568,7 @@ Location: `server/api/test/test_audit.py`
 - `API-AUDIT-007`: `test_gateway_app_registers_audit_middleware_and_stats`
 - `API-AUDIT-008`: `test_audit_middleware_disabled_and_uvicorn_access_logger_toggle`
 
-#### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-008)
+#### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-010)
 
 Location: `client/cmd/gfarm-http/client_test.go`
 
@@ -581,6 +581,7 @@ Location: `client/cmd/gfarm-http/client_test.go`
 - `CLI-UNIT-007`: `TestUnitMakeHTTPRequestTimeoutExceeded`
 - `CLI-UNIT-008`: `TestUnitMakeHTTPRequestTimeoutDisabled`
 - `CLI-UNIT-009`: `TestUnitEncodePathMapsGfarmURLToDotGfarm`
+- `CLI-UNIT-010`: `TestUnitParseACLText`
 
 #### `CLI-SPEC-*` (CLI-SPEC-001..CLI-SPEC-001)
 
