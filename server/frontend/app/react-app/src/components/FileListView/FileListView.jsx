@@ -12,7 +12,7 @@ import { useViewMode } from "@context/ViewModeContext";
 import { useUserInfo } from "@context/UserInfoContext";
 import { useNotifications } from "@context/NotificationContext";
 import "@css/FileListView.css";
-import { BsArrowUp, BsHouse } from "react-icons/bs";
+import { BsArrowClockwise, BsArrowUp, BsHouse } from "react-icons/bs";
 import {
     useFilteredSortedItems,
     useContextMenuState,
@@ -158,6 +158,16 @@ function FileListView({
                         aria-label="Home directory"
                     >
                         <BsHouse style={{ fontSize: "1.1rem" }} />
+                    </button>
+                    <button
+                        className="btn btn-sm btn-outline-secondary"
+                        type="button"
+                        onClick={() => handleItemClick(currentDir, false, true)}
+                        data-testid="reload-button"
+                        title="Reload"
+                        aria-label="Reload"
+                    >
+                        <BsArrowClockwise style={{ fontSize: "1.1rem" }} />
                     </button>
                     <button
                         className="btn btn-sm btn-outline-secondary"

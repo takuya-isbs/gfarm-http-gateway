@@ -59,6 +59,9 @@
 
 ## Updated feature
 
+* Web UI: add a reload button between the home and parent directory buttons to
+  refresh the current directory listing without reloading the browser page
+
 * Security: add default clickjacking protection headers (`X-Frame-Options: DENY`
   and `Content-Security-Policy: frame-ancestors 'none'`) to HTTP responses
 

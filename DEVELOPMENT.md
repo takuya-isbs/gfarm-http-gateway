@@ -668,6 +668,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-NAV-012`: `Caps breadcrumb height with vertical scroll so file list remains visible`
 - `WEB-NAV-013`: `Navigates to parent directory with parent-dir-button and disables it at root`
 - `WEB-NAV-014`: `Navigates to root and warns on home-button click when home_directory is not set`
+- `WEB-NAV-015`: `Reloads the current directory using the reload button between home and parent buttons`
 - `WEB-NAV-015`: `Falls back to root with warning on initial visit and home-button click when home_directory does not exist`
 - `WEB-NAV-016`: `Reloads the current directory using the reload button between home and parent buttons`
 - `WEB-NAV-016`: `Displays warning, error, and badge contrast classes as expected in dark mode`

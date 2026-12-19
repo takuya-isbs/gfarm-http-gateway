@@ -1438,3 +1438,41 @@ test("Offers only single-file downloads and hides gfptar in stateless mode", asy
     await linkCheckbox.check();
     await expect(download).toHaveCount(0);
 });
+
+// ID: WEB-NAV-016
+test("Reloads the current directory using the reload button between home and parent buttons", async ({
+    page,
+}) => {
+    const currentDirectory = "/documents";
+    let dirFetchCount = 0;
+
+    await page.route(`**/dir${currentDirectory}**`, async (route) => {
+        dirFetchCount += 1;
+        await route.fallback();
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    const homeButton = page.getByTestId("home-button");
+    const reloadButton = page.getByTestId("reload-button");
+    const parentButton = page.getByTestId("parent-dir-button");
+
+    await expect(homeButton).toBeVisible();
+    await expect(reloadButton).toBeVisible();
+    await expect(parentButton).toBeVisible();
+
+    const order = await page.evaluate(() => {
+        const ids = ["home-button", "reload-button", "parent-dir-button"];
+        const parent = document.querySelector('[data-testid="home-button"]').parentElement;
+        const children = Array.from(parent.querySelectorAll("[data-testid]")).map((el) =>
+            el.getAttribute("data-testid")
+        );
+        return ids.map((id) => children.indexOf(id));
+    });
+    expect(order[0]).toBeGreaterThanOrEqual(0);
+    expect(order[0]).toBeLessThan(order[1]);
+    expect(order[1]).toBeLessThan(order[2]);
+
+    const countBeforeReload = dirFetchCount;
+    await reloadButton.click();
+    await expect.poll(() => dirFetchCount).toBeGreaterThan(countBeforeReload);
+});
