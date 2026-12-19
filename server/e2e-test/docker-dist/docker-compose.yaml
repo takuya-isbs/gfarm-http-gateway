@@ -60,20 +60,20 @@ x-http-gw-volumes: &http-gw-volumes
 services:
   http-gw:
     healthcheck: *http-gw-healthcheck
-    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VERSION}
+    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VER_MAX}
     pull_policy: never
     build:
       context: ${GFARM_HTTP_GATEWAY_CONTEXT:?Set by docker/dist/http-gateway/Makefile}
       dockerfile: Dockerfile
       args:
-        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_VERSION}
+        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_VER_MAX}
     command: ["--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips=*"]
     environment: *http-gw-environment
     volumes: *http-gw-volumes
     networks:
       gfarm_net:
         aliases:
-          - http-gw-python3-15
+          - http-gw-python-ver-max
       proxy_net:
         aliases:
           - gfarm-proxy-upstream
@@ -82,22 +82,22 @@ services:
       redis:
         condition: service_healthy
 
-  http-gw-python3.11:
+  http-gw-python-ver-min:
     healthcheck: *http-gw-healthcheck
-    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_311_VERSION}
+    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VER_MIN}
     pull_policy: never
     build:
       context: ${GFARM_HTTP_GATEWAY_CONTEXT:?Set by docker/dist/http-gateway/Makefile}
       dockerfile: Dockerfile
       args:
-        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_311_VERSION}
+        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_VER_MIN}
     command: ["--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips=*"]
     environment: *http-gw-environment
     volumes: *http-gw-volumes
     networks:
       gfarm_net:
         aliases:
-          - http-gw-python3-11
+          - http-gw-python-ver-min
       proxy_net:
       redis_net:
     depends_on:
@@ -112,7 +112,7 @@ services:
       context: ${GFARM_HTTP_GATEWAY_CONTEXT:?Set by docker/dist/http-gateway/Makefile}
       dockerfile: e2e-test/docker-dist/Dockerfile.systemd
       args:
-        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_VERSION}
+        PYTHON_VERSION: ${GFARM_HTTP_PYTHON_VER_MAX}
     privileged: true
     tmpfs:
       - /run
@@ -132,7 +132,7 @@ services:
 
   http-gw-stateless:
     healthcheck: *http-gw-healthcheck
-    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VERSION}
+    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VER_MAX}
     pull_policy: never
     command: ["--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips=*"]
     environment:

@@ -76,8 +76,8 @@ variants=(
     # ID: E2E-APACHE-001
     "http-gw-apache-https (Web UI)|https://http-gw-apache-https|true|webui-only"
     "http-gw-apache-https (CLI)|https://http-gw-apache-https|true|cli-only"
-    "http-gw-python3-11 (CLI)|http://http-gw-python3-11:8000|false|cli-only"
-    "http-gw-python3-15 (CLI)|http://http-gw-python3-15:8000|false|cli-only"
+    "http-gw-python-ver-min (CLI)|http://http-gw-python-ver-min:8000|false|cli-only"
+    "http-gw-python-ver-max (CLI)|http://http-gw-python-ver-max:8000|false|cli-only"
     "http-gw-systemd (CLI)|http://http-gw-systemd:8000|false|cli-only"
     "http-gw-stateless (Web UI)|https://http-gw-stateless-https|true|stateless"
 )

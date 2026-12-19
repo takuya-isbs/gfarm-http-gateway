@@ -9,7 +9,6 @@ on:
   pull_request:
 
 env:
-  PYTHON_REQUIREMENTS_BASELINE: "3.11"
   NODE_VERSION: "26"
 
 jobs:
@@ -19,14 +18,26 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    outputs:
+      python-ver-min: ${{ steps.python-versions.outputs.min }}
+      python-ver-max: ${{ steps.python-versions.outputs.max }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Read Python min/max versions
+        id: python-versions
+        run: |
+          set -a
+          . ./server/python-versions.env
+          set +a
+          echo "min=${GFARM_HTTP_PYTHON_VER_MIN%.*}" >> "$GITHUB_OUTPUT"
+          echo "max=${GFARM_HTTP_PYTHON_VER_MAX%.*}" >> "$GITHUB_OUTPUT"
+
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ env.PYTHON_REQUIREMENTS_BASELINE }}
+          python-version: ${{ steps.python-versions.outputs.min }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
@@ -119,7 +130,7 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: ${{ env.PYTHON_REQUIREMENTS_BASELINE }}
+          python-version: ${{ needs.prepare-requirements.outputs.python-ver-min }}
 
       - name: Set up Go
         uses: actions/setup-go@v6
@@ -227,28 +238,28 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ./server/frontend/app/react-app/playwright-report/
 
-  e2e-test-python3_11:
-    name: E2E real-Gfarm (Python 3.11)
+  e2e-test-python-ver-min:
+    name: E2E real-Gfarm (Python min)
     needs:
       - prepare-requirements
       - prepare-package-lock
     uses: ./.github/workflows/docker-dist-e2e.yml
     with:
-      python-version: "3.11"
-      bake-target: http-gw-python3_11
-      compose-up-target: compose-up-python3.11-nobuild
-      http-gw-url: http://http-gw-python3-11:8000
+      python-version: ${{ needs.prepare-requirements.outputs.python-ver-min }}
+      bake-target: http-gw-python-ver-min
+      compose-up-target: compose-up-python-ver-min-nobuild
+      http-gw-url: http://http-gw-python-ver-min:8000
 
-  e2e-test-python3_15:
-    name: E2E real-Gfarm (Python 3.15 via NGINX HTTPS)
+  e2e-test-python-ver-max:
+    name: E2E real-Gfarm (Python max via NGINX HTTPS)
     needs:
       - prepare-requirements
       - prepare-package-lock
     uses: ./.github/workflows/docker-dist-e2e.yml
     with:
-      python-version: "3.15"
-      bake-target: http-gw-python3_15
-      compose-up-target: compose-up-python3.15-nobuild
+      python-version: ${{ needs.prepare-requirements.outputs.python-ver-max }}
+      bake-target: http-gw-python-ver-max
+      compose-up-target: compose-up-python-ver-max-nobuild
       http-gw-url: https://http-gw-https
       insecure-tls: true
       run-stateless-e2e: true
@@ -260,7 +271,7 @@ jobs:
       - prepare-package-lock
     uses: ./.github/workflows/docker-dist-e2e.yml
     with:
-      python-version: "3.15"
+      python-version: ${{ needs.prepare-requirements.outputs.python-ver-max }}
       bake-target: http-gw-systemd
       compose-up-target: compose-up-systemd-nobuild
       http-gw-url: http://http-gw-systemd:8000
@@ -269,14 +280,14 @@ jobs:
     name: Update Python requirements.txt
     # unit-test-webkit is intentionally excluded: it runs Node.js/Playwright
     # WebKit tests only (without Python requirements) and is isolated due to flakiness.
-    # e2e-test-systemd is also excluded because Python 3.15 is already tested by e2e-test-python3_15;
-    # e2e-test-systemd only verifies that the systemd configuration works properly.
+    # e2e-test-systemd is also excluded because the max Python version is already tested by
+    # e2e-test-python-ver-max; e2e-test-systemd only verifies the systemd configuration.
     needs:
       - prepare-requirements
       - prepare-package-lock
       - unit-test
-      - e2e-test-python3_11
-      - e2e-test-python3_15
+      - e2e-test-python-ver-min
+      - e2e-test-python-ver-max
     if: github.event_name == 'push' && github.ref_type == 'branch'
     permissions:
       contents: write
@@ -322,7 +333,7 @@ jobs:
       - prepare-package-lock
       - unit-test
       - unit-test-browsers
-      - e2e-test-python3_15
+      - e2e-test-python-ver-max
     if: github.event_name == 'push' && github.ref_type == 'branch'
     permissions:
       contents: write

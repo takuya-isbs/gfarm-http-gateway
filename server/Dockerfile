@@ -34,12 +34,12 @@ RUN build_log=/tmp/python-build.log; \
     { \
         set -eux; \
         . /tmp/python-versions.env; \
-        python_version="${PYTHON_VERSION:-${GFARM_HTTP_PYTHON_VERSION}}"; \
+        python_version="${PYTHON_VERSION:-${GFARM_HTTP_PYTHON_VER_MAX}}"; \
         python_sha256="${PYTHON_SHA256:-}"; \
         if [ -z "${python_sha256}" ]; then \
             case "${python_version}" in \
-                "${GFARM_HTTP_PYTHON_VERSION}") python_sha256="${GFARM_HTTP_PYTHON_SHA256}" ;; \
-                "${GFARM_HTTP_PYTHON_311_VERSION}") python_sha256="${GFARM_HTTP_PYTHON_311_SHA256}" ;; \
+                "${GFARM_HTTP_PYTHON_VER_MAX}") python_sha256="${GFARM_HTTP_PYTHON_VER_MAX_SHA256}" ;; \
+                "${GFARM_HTTP_PYTHON_VER_MIN}") python_sha256="${GFARM_HTTP_PYTHON_VER_MIN_SHA256}" ;; \
                 *) echo "PYTHON_SHA256 is required for Python ${python_version}" >&2; exit 1 ;; \
             esac; \
         fi; \

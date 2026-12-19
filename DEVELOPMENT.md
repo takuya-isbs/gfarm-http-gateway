@@ -842,8 +842,8 @@ Location: `server/e2e-test/test-http-gateway-docker-dist-matrix.sh`, `server/e2e
 
 - `E2E-HTTPS-001`: Run the E2E CLI and Web UI suites against the HTTPS `nginx` reverse proxy (`test-e2e-https`)
 - `E2E-APACHE-001`: Run the E2E CLI and Web UI suites over HTTPS through Apache HTTP Server (`test-e2e-apache`)
-- `E2E-PYTHON-V311-001`: Run the E2E CLI suite on Python 3.11 (`test-e2e-python3-11`)
-- `E2E-PYTHON-V315-001`: Run the E2E CLI suite on Python 3.15 (`test-e2e-python3-15`)
+- `E2E-PYTHON-VER-MIN-001`: Run the E2E CLI suite on the minimum supported Python version (`test-e2e-python-ver-min`)
+- `E2E-PYTHON-VER-MAX-001`: Run the E2E CLI suite on the maximum supported Python version (`test-e2e-python-ver-max`)
 - `E2E-SYSTEMD-001`: Start `gfarm-http.service` via `systemd` in the `http-gw-systemd` container and run the E2E CLI suite (`test-e2e-systemd`)
 - `E2E-STATELESS-001`: Run Keycloak login and file sharing, verify split session cookies, and check that both archive endpoints return 403 through the stateless HTTPS proxy (`test-e2e-stateless`).
 
