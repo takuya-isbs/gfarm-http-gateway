@@ -1,1 +1,1 @@
-mcr.microsoft.com/playwright:v1.66.0-noble
+mcr.microsoft.com/playwright:v1.66.1-noble
