@@ -3025,3 +3025,10 @@ async def test_decrypt_token_clears_session_on_store_mismatch() -> None:
         assert await gfarm_http_gateway.decrypt_token(req2, "encrypted") is None
         assert "token" not in req2.session
 
+
+# ID: API-FILE-017
+def test_fullpath_restores_dot_gfarm_prefix() -> None:
+    assert routes.fullpath(".gfarm/c1:601/tmp/a") == "gfarm://c1:601/tmp/a"
+    assert routes.fullpath("gfarm:///tmp/a") == "gfarm:///tmp/a"
+    assert routes.fullpath("tmp/a") == "/tmp/a"
+

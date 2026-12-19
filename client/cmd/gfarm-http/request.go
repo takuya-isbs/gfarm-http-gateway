@@ -16,8 +16,13 @@ import (
 )
 
 // Encode each path segment but keep slashes as separators.
+// Map "gfarm://host:port/path" to ".gfarm/host:port/path" so reverse proxies
+// do not collapse "//" into "/".
 func encodePath(p string) string {
 	p = strings.TrimPrefix(p, "/")
+	if strings.HasPrefix(p, "gfarm://") && !strings.HasPrefix(p, "gfarm:///") {
+		p = ".gfarm/" + strings.TrimPrefix(p, "gfarm://")
+	}
 	segs := strings.Split(p, "/")
 	for i, s := range segs {
 		segs[i] = url.PathEscape(s)

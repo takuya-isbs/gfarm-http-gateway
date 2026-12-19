@@ -465,6 +465,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-014`: `test_attr_with_japanese_and_space_path`
 - `API-FILE-015`: `test_move_rejects_control_characters_in_path`
 - `API-FILE-016`: `test_file_download_empty_file_returns_200`
+- `API-FILE-017`: `test_fullpath_restores_dot_gfarm_prefix`
 
 #### `API-ARCH-*` (API-ARCH-001..API-ARCH-010)
 
@@ -539,6 +540,7 @@ Location: `client/cmd/gfarm-http/client_test.go`
 - `CLI-UNIT-006`: `TestUnitParseGlobalTimeout`
 - `CLI-UNIT-007`: `TestUnitMakeHTTPRequestTimeoutExceeded`
 - `CLI-UNIT-008`: `TestUnitMakeHTTPRequestTimeoutDisabled`
+- `CLI-UNIT-009`: `TestUnitEncodePathMapsGfarmURLToDotGfarm`
 
 #### `CLI-SPEC-*` (CLI-SPEC-001..CLI-SPEC-001)
 

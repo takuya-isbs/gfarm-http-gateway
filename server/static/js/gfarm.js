@@ -1,5 +1,11 @@
 function encodePath(path) {
-  let p = "/" + path.replace(/^\/+/, "").replace(/\/+$/, "");
+  let stripped = path.replace(/^\/+/, "").replace(/\/+$/, "");
+  // Map "gfarm://host:port/path" to ".gfarm/host:port/path" so reverse proxies
+  // do not collapse "//" into "/".
+  if (/^gfarm:\/\//i.test(stripped) && !/^gfarm:\/\/\//i.test(stripped)) {
+    stripped = ".gfarm/" + stripped.replace(/^gfarm:\/\//i, "");
+  }
+  let p = "/" + stripped;
   // URL encode without slash
   return p.replace(/[^/]/g, encodeURIComponent);
 }

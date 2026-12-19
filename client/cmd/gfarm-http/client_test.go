@@ -133,6 +133,16 @@ func TestEncodePathWithJapaneseSpaceAndNewline(t *testing.T) {
 	}
 }
 
+// ID: CLI-UNIT-009
+func TestUnitEncodePathMapsGfarmURLToDotGfarm(t *testing.T) {
+	if got, want := encodePath("gfarm://c1:601/tmp/a"), ".gfarm/c1:601/tmp/a"; got != want {
+		t.Fatalf("encodePath(gfarm://) = %q, want %q", got, want)
+	}
+	if got, want := encodePath("gfarm:///tmp/a"), "gfarm:///tmp/a"; got != want {
+		t.Fatalf("encodePath(gfarm:///) = %q, want %q", got, want)
+	}
+}
+
 // ID: CLI-UNIT-006
 func TestUnitParseGlobalTimeout(t *testing.T) {
 	cases := []struct {

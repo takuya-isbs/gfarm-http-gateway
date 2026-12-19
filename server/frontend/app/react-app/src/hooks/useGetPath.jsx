@@ -11,10 +11,14 @@ function useGetPath(urlPrefix = "/storage") {
     if (fullPath.startsWith(urlPrefix)) {
         pathHead = urlPrefix;
         gfarmPath = fullPath.slice(urlPrefix.length) || "/";
-        if (gfarmPath.startsWith(`/${GFARM_PREFIX}:`)) {
-            gfarmPath = gfarmPath.replace(/^\/+/, "");
+        if (gfarmPath.startsWith("/.gfarm/")) {
+            gfarmPath = `${GFARM_PREFIX}://${gfarmPath.slice("/.gfarm/".length)}`;
+        } else {
+            if (gfarmPath.startsWith(`/${GFARM_PREFIX}:`)) {
+                gfarmPath = gfarmPath.replace(/^\/+/, "");
+            }
+            gfarmPath = gfarmPath.replace(new RegExp(`^(${GFARM_PREFIX}:)/([^/])`, "i"), "$1//$2");
         }
-        gfarmPath = gfarmPath.replace(new RegExp(`^(${GFARM_PREFIX}:)/([^/])`, "i"), "$1//$2");
     }
 
     return { pathHead, gfarmPath };

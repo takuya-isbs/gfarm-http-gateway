@@ -328,6 +328,8 @@ def get_content_type(filename: str) -> Any:
 
 def fullpath(path: str) -> Any:
     validate_gfarm_path(path)
+    if path.startswith(".gfarm/"):
+        return f"{gw.GFARM_PREFIX}://{path[len('.gfarm/'):]}"
     if path.startswith(gw.GFARM_PREFIX + ":"):
         return path
     return "/" + path

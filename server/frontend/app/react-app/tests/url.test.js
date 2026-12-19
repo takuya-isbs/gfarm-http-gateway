@@ -144,24 +144,27 @@ test("Supports gfarm://host:port/... paths in breadcrumbs and URL tab", async ({
         return route.fallback();
     });
 
-    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/${remoteDir}`);
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/.gfarm/mds.example.org:601/documents`);
 
     const breadcrumb = page.locator('nav[aria-label="breadcrumb"]');
     await expect(breadcrumb).toContainText(`${gfarmRoot}/`);
     await breadcrumb.getByRole("button", { name: `${gfarmRoot}/` }).click();
-    await expect(page).toHaveURL(/#\/ui\/gfarm:\/{1,2}mds\.example\.org:601$/);
+    await expect(page).toHaveURL(/#\/ui\/\.gfarm\/mds\.example\.org:601$/);
 
+    // Keep accepting legacy gfarm:// URLs in the hash fragment.
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/${remoteDir}`);
+    await expect(breadcrumb).toContainText(`${gfarmRoot}/`);
     await clickMenuItemFromView(page, targetFile, "url");
 
+    const dotGfarmFile = `.gfarm/mds.example.org:601/documents/${targetFile}`;
     const urltab = page.locator('[data-testid="url-tab"]');
     await expect(urltab.locator("#webui-path-input")).toHaveValue(
-        `${FRONTEND_URL}/#${ROUTE_STORAGE}/${remoteDir}/${targetFile}`
+        `${FRONTEND_URL}/#${ROUTE_STORAGE}/${dotGfarmFile}`
     );
     await expect(urltab.locator("#download-path-input")).toHaveValue(
-        `${FRONTEND_URL}/#${ROUTE_DOWNLOAD}/${remoteDir}/${targetFile}`
+        `${FRONTEND_URL}/#${ROUTE_DOWNLOAD}/${dotGfarmFile}`
     );
     await expect(urltab.locator("#resource-path-input")).toHaveValue(
-        `${FRONTEND_URL}/file/${remoteDir}/${targetFile}`
+        `${FRONTEND_URL}/file/${dotGfarmFile}`
     );
 });

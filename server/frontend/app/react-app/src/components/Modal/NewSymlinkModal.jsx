@@ -4,7 +4,14 @@ import { useShowHidden } from "@context/ShowHiddenContext";
 import { useNotifications } from "@context/NotificationContext";
 import useFileList from "@hooks/useFileList";
 import SuggestInput from "@components/SuggestInput";
-import { getParentPath, joinPaths, normalizePath, checkFileName, getFileName } from "@utils/func";
+import {
+    getParentPath,
+    joinPaths,
+    normalizePath,
+    checkFileName,
+    getFileName,
+    RE_HAS_SCHEME_PREFIX,
+} from "@utils/func";
 import { setSymlink } from "@utils/symlink";
 import { ErrorCodes, get_ui_error } from "@utils/error";
 import PropTypes from "prop-types";
@@ -50,7 +57,7 @@ function NewSymlinkModal({ hideModalComponent, currentDir, targetItem, refresh }
     useEffect(() => {
         if (linkName) {
             let fullpath = linkName;
-            if (!linkName.startsWith("/")) {
+            if (!linkName.startsWith("/") && !RE_HAS_SCHEME_PREFIX.test(linkName)) {
                 fullpath = normalizePath(joinPaths(currentDir, linkName));
                 console.debug("linkName", linkName);
                 console.debug("currentDir", currentDir);

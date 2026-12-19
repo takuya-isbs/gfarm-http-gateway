@@ -21,7 +21,7 @@ import { ROUTE_STORAGE } from "@utils/config";
 import displayFile from "@utils/display";
 import { isSingleFileDownload } from "@utils/download";
 import { getSymlink } from "@utils/symlink";
-import { getParentPath, normalizeGfarmUrl } from "@utils/func";
+import { getParentPath, mapGfarmUrlForApiPath, normalizeGfarmUrl } from "@utils/func";
 import { ErrorCodes, get_ui_error } from "@utils/error";
 import LoginPage from "@page/LoginPage";
 import ErrorPage from "@page/ErrorPage";
@@ -74,7 +74,7 @@ function HomePage() {
             if (currentDir === path) {
                 refreshItems();
             } else {
-                navigate(pathHead + path);
+                navigate(`${pathHead}/${mapGfarmUrlForApiPath(path)}`);
             }
         },
         [currentDir, pathHead, navigate, refreshItems]

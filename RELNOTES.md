@@ -23,8 +23,11 @@
 
 ## Updated feature
 
-* Web UI: support Gfarm URL (`gfarm://servername:port/...`) symlinks and
-  paths in breadcrumb navigation and URL display
+* Web UI/API/CLI: support Gfarm URL (`gfarm://servername:port/...`) symlinks
+  and paths using the `.gfarm/<host>:<port>/<path>` format in URLs and API
+  paths (matching `gfarm2fs` so reverse proxies do not collapse `//`), while
+  keeping `gfarm://` in breadcrumbs, stat details, and legacy hash fragment
+  links
 * CLI: add `--max-time` global option and `GFARM_HTTP_CLI_MAX_TIME` environment
   variable to `gfarm-http` to configure the total HTTP request timeout
   (default: `0`, disabled, matching `curl`)

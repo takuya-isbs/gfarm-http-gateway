@@ -5,8 +5,16 @@ import {
     PARALLEL_LIMIT_MAX,
 } from "@utils/config";
 
+export const mapGfarmUrlForApiPath = (path) => {
+    const stripped = path.replace(/^\/+/, "").replace(/\/+$/, "");
+    if (RE_AUTH_SCHEME.test(stripped) && !RE_EMPTY_AUTH_SCHEME.test(stripped)) {
+        return ".gfarm/" + stripped.replace(RE_AUTH_SCHEME, "");
+    }
+    return stripped;
+};
+
 export const encodePath = (path) => {
-    let p = "/" + path.replace(/^\/+/, "").replace(/\/+$/, "");
+    let p = "/" + mapGfarmUrlForApiPath(path);
     // URL encode without slash
     return p.replace(/[^/]/g, encodeURIComponent);
 };
@@ -66,7 +74,17 @@ export const joinPaths = (...parts) => {
 };
 
 export const normalizePath = (path) => {
-    const segments = path.split("/");
+    let root = "";
+    let rest = path;
+    if (RE_AUTH_SCHEME.test(path) && !RE_EMPTY_AUTH_SCHEME.test(path)) {
+        const m = /^([^/]+:\/\/[^/]+)(?:\/(.*))?$/.exec(path);
+        if (m) {
+            root = m[1];
+            rest = m[2] || "";
+        }
+    }
+
+    const segments = rest.split("/");
     const stack = [];
 
     for (const segment of segments) {
@@ -77,7 +95,7 @@ export const normalizePath = (path) => {
         }
     }
 
-    return "/" + stack.join("/");
+    return root + "/" + stack.join("/");
 };
 
 export const getDeepestDirs = (dirSet) => {

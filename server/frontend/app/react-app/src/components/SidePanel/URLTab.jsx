@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ROUTE_STORAGE, ROUTE_DOWNLOAD } from "@utils/config";
 import PropTypes from "prop-types";
+import { mapGfarmUrlForApiPath } from "@utils/func";
 
 function URLTab({ item, active }) {
     const copyLinkRef = useRef(null);
@@ -52,7 +53,7 @@ function URLTab({ item, active }) {
                             type="text"
                             className="form-control"
                             readOnly
-                            value={`${window.location.origin}${window.location.pathname}#${ROUTE_STORAGE}/${item.path.replace(/^\/+/, "")}`}
+                            value={`${window.location.origin}${window.location.pathname}#${ROUTE_STORAGE}/${mapGfarmUrlForApiPath(item.path)}`}
                         />
                         <button
                             className="btn btn-outline-secondary"
@@ -74,7 +75,7 @@ function URLTab({ item, active }) {
                                     type="text"
                                     className="form-control"
                                     readOnly
-                                    value={`${window.location.origin}${window.location.pathname}#${ROUTE_DOWNLOAD}/${item.path.replace(/^\/+/, "")}`}
+                                    value={`${window.location.origin}${window.location.pathname}#${ROUTE_DOWNLOAD}/${mapGfarmUrlForApiPath(item.path)}`}
                                 />
                                 <button
                                     className="btn btn-outline-secondary"
@@ -103,7 +104,7 @@ function URLTab({ item, active }) {
                                     type="text"
                                     className="form-control"
                                     readOnly
-                                    value={`${window.location.origin}${window.location.pathname}file/${item.path.replace(/^\/+/, "")}`}
+                                    value={`${window.location.origin}${window.location.pathname}file/${mapGfarmUrlForApiPath(item.path)}`}
                                 />
                                 <button
                                     className="btn btn-outline-secondary"
