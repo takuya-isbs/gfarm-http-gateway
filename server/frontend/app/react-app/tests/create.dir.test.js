@@ -7,6 +7,7 @@ const {
     isVisible,
     FRONTEND_URL,
     ROUTE_STORAGE,
+    TEST_CSRF_TOKEN,
 } = require("./test_func");
 
 let mockState = null;
@@ -46,7 +47,7 @@ test("Creates a new directory from the New menu", async ({ page }) => {
     await confirmButton.click();
     const response = await creationResponse;
     expect(response.status()).toBe(200);
-    expect(response.request().headers()["x-csrf-token"]).toBe("test-csrf-token");
+    expect(response.request().headers()["x-csrf-token"]).toBe(TEST_CSRF_TOKEN);
     await expect(newdirModal).not.toBeVisible();
     await isVisible(page, testDirName);
 });

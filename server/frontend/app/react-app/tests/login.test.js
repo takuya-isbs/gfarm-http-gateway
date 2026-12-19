@@ -2,7 +2,14 @@ const { test, expect, trackApiRequests } = require("./api-coverage-fixture");
 const fs = require("fs");
 const path = require("path");
 
-const { FRONTEND_URL, API_URL, toNDJSON, mockFileIcons, isVisible } = require("./test_func");
+const {
+    FRONTEND_URL,
+    API_URL,
+    TEST_CSRF_TOKEN,
+    toNDJSON,
+    mockFileIcons,
+    isVisible,
+} = require("./test_func");
 
 const DIR_LIST = path.resolve(__dirname, "data/datalist.json");
 const LOGIN_HTML = path.resolve(__dirname, "../../../../templates/login.html");
@@ -29,7 +36,7 @@ function expandIncludes(template) {
     });
 }
 
-function renderLoginHtml(error = "", csrfToken = "test-csrf-token") {
+function renderLoginHtml(error = "", csrfToken = TEST_CSRF_TOKEN) {
     return expandIncludes(loginHtmlTemplate)
         .replace(/ integrity="[^"]*"/g, "")
         .replace(/\{\{\s*\w+\s*\|\s*default\("([^"]*)"\)\s*\}\}/g, "$1")
@@ -94,7 +101,7 @@ async function setupLoginContext(context, { initialLoggedIn = false, loginError 
                         username: "user1",
                         loginname: "user1",
                         home_directory: "/documents",
-                        csrf_token: "test-csrf-token",
+                        csrf_token: TEST_CSRF_TOKEN,
                     }),
                 });
             } else {
@@ -112,7 +119,7 @@ async function setupLoginContext(context, { initialLoggedIn = false, loginError 
             });
         } else if (pathname === "/logout" && method === "POST") {
             loggedIn = false;
-            expect(request.headers()["x-csrf-token"]).toBe("test-csrf-token");
+            expect(request.headers()["x-csrf-token"]).toBe(TEST_CSRF_TOKEN);
             await route.fulfill({
                 status: 200,
                 contentType: "application/json",
@@ -327,7 +334,6 @@ test("[Desktop] Hides A2HS button", async ({ page, isMobile }) => {
     await expect(installBtn).toBeHidden();
 });
 
-const TEST_CSRF_TOKEN = "test-csrf-token";
 const MOCK_ROOT_HTML = "<!doctype html><html><body>OK</body></html>";
 
 async function setupAuthEndpointRoutes(page) {

@@ -8,6 +8,7 @@ export const FRONTEND_URL = "http://localhost:3000";
 export const API_URL = "http://localhost:8080";
 export const ZIPNAME = "files.zip";
 export const MOCK_NANOS = 123456000;
+export const TEST_CSRF_TOKEN = "test-csrf-token";
 
 // File paths
 export const DIR_LIST = path.resolve(__dirname, "data/filelist.json");
@@ -623,7 +624,7 @@ export function createRouteHandler({
                 username: "user1",
                 loginname: "user1",
                 home_directory: "/documents",
-                csrf_token: "test-csrf-token",
+                csrf_token: TEST_CSRF_TOKEN,
             }),
         });
     };

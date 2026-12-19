@@ -16,6 +16,7 @@ const {
     toNDJSON,
     FRONTEND_URL,
     ROUTE_STORAGE,
+    TEST_CSRF_TOKEN,
     API_URL,
 } = require("./test_func");
 
@@ -1391,7 +1392,7 @@ test("Offers only single-file downloads and hides gfptar in stateless mode", asy
                 username: "testuser",
                 loginname: "testuser",
                 home_directory: "/",
-                csrf_token: "test-csrf-token",
+                csrf_token: TEST_CSRF_TOKEN,
                 stateless_mode: true,
             }),
         });

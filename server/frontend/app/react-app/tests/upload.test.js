@@ -10,6 +10,7 @@ const {
     FRONTEND_URL,
     DUMMYS,
     ROUTE_STORAGE,
+    TEST_CSRF_TOKEN,
     toNDJSON,
 } = require("./test_func");
 
@@ -50,7 +51,7 @@ test("Uploads a single file using the upload dialog", async ({ page }) => {
     await waitForProgressView(page, testFileName);
     expect(calls).toHaveLength(1);
     expect(calls[0].headers["x-file-timestamp"]).toBeTruthy();
-    expect(calls[0].headers["x-csrf-token"]).toBe("test-csrf-token");
+    expect(calls[0].headers["x-csrf-token"]).toBe(TEST_CSRF_TOKEN);
 
     const progressViewHeader = page.locator(".offcanvas-header", { hasText: "Transfers" });
     await progressViewHeader.locator(".btn-close").click();
