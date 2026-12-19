@@ -1675,12 +1675,10 @@ async def test_parse_authorization_scheme_case_insensitive(monkeypatch: Any) -> 
 # ID: API-OIDC-010
 @pytest.mark.asyncio
 async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
-    from fastapi.responses import HTMLResponse
-
     called = AsyncMock(return_value=RedirectResponse(url="/after-auth"))
     monkeypatch.setattr(gfarm_http_gateway, "oidc_auth_common", called)
     monkeypatch.setattr(
-        routes, "FileResponse", lambda _path: HTMLResponse("index-ok")
+        gfarm_http_gateway, "render_index_html", lambda: "index-ok"
     )
 
     tc = TestClient(gfarm_http_gateway.app, base_url="https://testserver")
@@ -3100,6 +3098,176 @@ def test_security_headers_attached_to_unhandled_500_response(
         response.headers.get("Content-Security-Policy")
         == "frame-ancestors 'none'"
     )
+
+
+# ID: API-AUTH-031
+def test_custom_login_template_includes_partials_with_fallback(
+    tmp_path: Any,
+) -> None:
+    custom_dir = tmp_path / "templates"
+    custom_dir.mkdir()
+    (custom_dir / "login.html").write_text(
+        "<!DOCTYPE html><html><body>"
+        '<main class="custom-wrapper">'
+        '{% include "login_form.html" %}'
+        "</main>"
+        '{% include "login_script.html" %}'
+        "</body></html>",
+        encoding="utf-8",
+    )
+    loader = gfarm_http_gateway.create_templates(
+        custom_dir=str(custom_dir),
+        default_dir="templates",
+    )
+    rendered_oidc = loader.env.get_template("login.html").render(
+        error="bad login",
+        csrf_token="tok-123",
+        oidc_providers=[
+            {
+                "id": "idp1",
+                "display_name": "IdP One",
+                "allow_gfarm_username": False,
+                "allowed_gfarm_usernames": [],
+            }
+        ],
+        login_type="oidc",
+    )
+    assert "custom-wrapper" in rendered_oidc
+    assert 'action="./login_oidc"' in rendered_oidc
+    assert '"bad login"' in rendered_oidc
+
+    rendered_pw = loader.env.get_template("login.html").render(
+        error="",
+        csrf_token="tok-pw",
+        oidc_providers=[],
+        login_type="password",
+    )
+    assert "custom-wrapper" in rendered_pw
+    assert 'action="./login_passwd"' in rendered_pw
+    assert 'value="tok-pw"' in rendered_pw
+
+
+# ID: API-CORE-014
+def test_index_and_manifest_reflect_ui_text_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from config import UiConfig
+
+    custom_ui = UiConfig(
+        name="Lab <Storage>",
+        short_name="LabGfarm",
+        description="Research & data portal",
+        login_title="Sign In",
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "UI_CONFIG", custom_ui)
+
+    index_res = client.get("/")
+    assert index_res.status_code == 200
+    assert "<title>Lab &lt;Storage&gt;</title>" in index_res.text
+    assert 'content="Research &amp; data portal"' in index_res.text
+
+    manifest_res = client.get("/assets/manifest.json")
+    assert manifest_res.status_code == 200
+    manifest = manifest_res.json()
+    assert manifest["name"] == "Lab <Storage>"
+    assert manifest["short_name"] == "LabGfarm"
+    assert manifest["description"] == "Research & data portal"
+
+    empty_desc_ui = UiConfig(
+        name="Lab",
+        short_name="Lab",
+        description="",
+        login_title="Login",
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "UI_CONFIG", empty_desc_ui)
+    manifest_empty = client.get("/assets/manifest.json").json()
+    assert "description" not in manifest_empty
+
+
+# ID: API-AUTH-032
+def test_login_page_reflects_ui_text_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from config import UiConfig
+
+    custom_ui = UiConfig(
+        name="Lab Storage",
+        short_name="LabGfarm",
+        description="Research portal",
+        login_title="Sign In",
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "UI_CONFIG", custom_ui)
+
+    res = client.get("/login")
+    assert res.status_code == 200
+    assert "<title>Sign In Lab Storage</title>" in res.text
+    assert '<h2 id="title" class="mb-4 text-center">Sign In</h2>' in res.text
+
+
+# ID: API-CORE-015
+def test_ui_assets_serve_custom_files_urls_and_fallbacks(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Any,
+) -> None:
+    from config import UiConfig
+
+    logo_svg = tmp_path / "custom-logo.svg"
+    logo_svg.write_text(
+        '<svg xmlns="http://www.w3.org/2000/svg"></svg>', encoding="utf-8"
+    )
+    custom_ui = UiConfig(
+        logo_file=str(logo_svg),
+        favicon_url="/brand/custom.ico",
+        apple_touch_icon_url="https://cdn.example.com/touch.png",
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "UI_CONFIG", custom_ui)
+
+    logo_res = client.get("/assets/ui/logo")
+    assert logo_res.status_code == 200
+    assert "image/svg+xml" in logo_res.headers.get("content-type", "")
+    assert "<svg" in logo_res.text
+
+    # login-logo and manifest-icon fall back to logo_file when unset
+    login_logo_res = client.get("/assets/ui/login-logo")
+    assert login_logo_res.status_code == 200
+    assert "<svg" in login_logo_res.text
+
+    manifest_icon_res = client.get("/assets/ui/manifest-icon")
+    assert manifest_icon_res.status_code == 200
+    assert "<svg" in manifest_icon_res.text
+
+    # URL overrides are injected directly into index.html and manifest.json
+    index_res = client.get("/")
+    assert index_res.status_code == 200
+    assert 'href="/brand/custom.ico"' in index_res.text
+    assert 'href="https://cdn.example.com/touch.png"' in index_res.text
+    assert "window.__GFARM_UI__" in index_res.text
+    assert '"logoUrl": "./assets/ui/logo"' in index_res.text
+
+    manifest = client.get("/assets/manifest.json").json()
+    icon_srcs = [icon["src"] for icon in manifest["icons"]]
+    assert "/brand/custom.ico" in icon_srcs
+    assert "ui/manifest-icon" in icon_srcs
+
+
+# ID: API-AUTH-033
+def test_login_page_reflects_custom_ui_images(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from config import UiConfig
+
+    custom_ui = UiConfig(
+        login_logo_url="/brand/login.svg",
+        favicon_url="/brand/favicon.ico",
+        apple_touch_icon_url="/brand/apple.png",
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "UI_CONFIG", custom_ui)
+
+    res = client.get("/login")
+    assert res.status_code == 200
+    assert 'src="/brand/login.svg"' in res.text
+    assert 'href="/brand/favicon.ico"' in res.text
+    assert 'href="/brand/apple.png"' in res.text
 
 
 # ID: API-AUTH-030

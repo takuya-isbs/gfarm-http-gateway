@@ -78,6 +78,23 @@ _TOML_SECTION_MAPS: dict[str, dict[str, str]] = {
         "encrypt": "GFARM_HTTP_SESSION_ENCRYPT",
         "secure": "GFARM_HTTP_SESSION_SECURE",
     },
+    "ui": {
+        "name": "GFARM_HTTP_UI_NAME",
+        "short_name": "GFARM_HTTP_UI_SHORT_NAME",
+        "description": "GFARM_HTTP_UI_DESCRIPTION",
+        "login_title": "GFARM_HTTP_UI_LOGIN_TITLE",
+        "logo_file": "GFARM_HTTP_UI_LOGO_FILE",
+        "logo_url": "GFARM_HTTP_UI_LOGO_URL",
+        "login_logo_file": "GFARM_HTTP_UI_LOGIN_LOGO_FILE",
+        "login_logo_url": "GFARM_HTTP_UI_LOGIN_LOGO_URL",
+        "favicon_file": "GFARM_HTTP_UI_FAVICON_FILE",
+        "favicon_url": "GFARM_HTTP_UI_FAVICON_URL",
+        "apple_touch_icon_file": "GFARM_HTTP_UI_APPLE_TOUCH_ICON_FILE",
+        "apple_touch_icon_url": "GFARM_HTTP_UI_APPLE_TOUCH_ICON_URL",
+        "manifest_icon_file": "GFARM_HTTP_UI_MANIFEST_ICON_FILE",
+        "manifest_icon_url": "GFARM_HTTP_UI_MANIFEST_ICON_URL",
+        "templates_dir": "GFARM_HTTP_UI_TEMPLATES_DIR",
+    },
     "auth": {
         "sasl_mechanism_for_password": "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
         "allow_anonymous": "GFARM_HTTP_ALLOW_ANONYMOUS",
@@ -165,6 +182,25 @@ class SessionConfig:
 
 
 @dataclass(frozen=True)
+class UiConfig:
+    name: str = "Gfarm-Http-Gateway"
+    short_name: str = "Gfarm web"
+    description: str = "Gfarm HTTP Gateway"
+    login_title: str = "Login"
+    logo_file: str = ""
+    logo_url: str = ""
+    login_logo_file: str = ""
+    login_logo_url: str = ""
+    favicon_file: str = ""
+    favicon_url: str = ""
+    apple_touch_icon_file: str = ""
+    apple_touch_icon_url: str = ""
+    manifest_icon_file: str = ""
+    manifest_icon_url: str = ""
+    templates_dir: str = ""
+
+
+@dataclass(frozen=True)
 class AuthConfig:
     sasl_mechanism_for_password: str
     allow_anonymous: bool
@@ -239,6 +275,7 @@ class AppConfig:
     oidc_max_attempts: int
     oidc_retry_interval: float
     session: SessionConfig
+    ui: UiConfig
     auth: AuthConfig
     oidc_providers: list[OidcProviderConfig]
     redis: RedisConfig
@@ -561,6 +598,23 @@ def _build_app_config(
     session_secret = str(data["GFARM_HTTP_SESSION_SECRET"])
     session_encrypt = str2bool(data["GFARM_HTTP_SESSION_ENCRYPT"])
     session_secure = str2bool(data.get("GFARM_HTTP_SESSION_SECURE", True))
+    ui_cfg = UiConfig(
+        name=str(data.get("GFARM_HTTP_UI_NAME", "Gfarm-Http-Gateway")),
+        short_name=str(data.get("GFARM_HTTP_UI_SHORT_NAME", "Gfarm web")),
+        description=str(data.get("GFARM_HTTP_UI_DESCRIPTION", "Gfarm HTTP Gateway")),
+        login_title=str(data.get("GFARM_HTTP_UI_LOGIN_TITLE", "Login")),
+        logo_file=str(data.get("GFARM_HTTP_UI_LOGO_FILE", "")),
+        logo_url=str(data.get("GFARM_HTTP_UI_LOGO_URL", "")),
+        login_logo_file=str(data.get("GFARM_HTTP_UI_LOGIN_LOGO_FILE", "")),
+        login_logo_url=str(data.get("GFARM_HTTP_UI_LOGIN_LOGO_URL", "")),
+        favicon_file=str(data.get("GFARM_HTTP_UI_FAVICON_FILE", "")),
+        favicon_url=str(data.get("GFARM_HTTP_UI_FAVICON_URL", "")),
+        apple_touch_icon_file=str(data.get("GFARM_HTTP_UI_APPLE_TOUCH_ICON_FILE", "")),
+        apple_touch_icon_url=str(data.get("GFARM_HTTP_UI_APPLE_TOUCH_ICON_URL", "")),
+        manifest_icon_file=str(data.get("GFARM_HTTP_UI_MANIFEST_ICON_FILE", "")),
+        manifest_icon_url=str(data.get("GFARM_HTTP_UI_MANIFEST_ICON_URL", "")),
+        templates_dir=str(data.get("GFARM_HTTP_UI_TEMPLATES_DIR", "")),
+    )
     session_compress_type = str(data["GFARM_HTTP_SESSION_COMPRESS_TYPE"])
     session_max_age = _parse_int_or_fallback(
         data["GFARM_HTTP_SESSION_MAX_AGE"],
@@ -684,6 +738,7 @@ def _build_app_config(
             encrypt=session_encrypt,
             secure=session_secure,
         ),
+        ui=ui_cfg,
         auth=auth,
         oidc_providers=oidc_providers,
         redis=redis,

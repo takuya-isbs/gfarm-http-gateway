@@ -16,16 +16,25 @@ const BOOTSTRAP_JS = path.resolve(
     "../node_modules/bootstrap/dist/js/bootstrap.bundle.min.js"
 );
 
+const TEMPLATES_DIR = path.dirname(LOGIN_HTML);
 const loginHtmlTemplate = fs.readFileSync(LOGIN_HTML, "utf-8");
 const pwaJsContent = fs.readFileSync(PWA_JS, "utf-8");
 const bootstrapCssContent = fs.readFileSync(BOOTSTRAP_CSS, "utf-8");
 const bootstrapJsContent = fs.readFileSync(BOOTSTRAP_JS, "utf-8");
 const expectedFilename = "tmp";
 
+function expandIncludes(template) {
+    return template.replace(/{%\s*include\s+"([^"]+)"\s*%}/g, (_match, name) => {
+        return fs.readFileSync(path.join(TEMPLATES_DIR, name), "utf-8");
+    });
+}
+
 function renderLoginHtml(error = "", csrfToken = "test-csrf-token") {
-    return loginHtmlTemplate
+    return expandIncludes(loginHtmlTemplate)
         .replace(/ integrity="[^"]*"/g, "")
-        .replace("{{ (error or \"\") | tojson }}", JSON.stringify(error))
+        .replace(/\{\{\s*\w+\s*\|\s*default\("([^"]*)"\)\s*\}\}/g, "$1")
+        .replace(/\{\{\s*\w+\s*\|\s*default\('([^']*)'\)\s*\}\}/g, "$1")
+        .replace('{{ (error or "") | tojson }}', JSON.stringify(error))
         .replace("{{ csrf_token }}", csrfToken);
 }
 
@@ -127,6 +136,12 @@ async function setupLoginContext(context, { initialLoggedIn = false, loginError 
                 status: 200,
                 contentType: "application/json",
                 body: "{}",
+            });
+        } else if (pathname.startsWith("/assets/ui/") && method === "GET") {
+            await route.fulfill({
+                status: 200,
+                contentType: "image/svg+xml",
+                body: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
             });
         } else {
             const msg = `Unhandled mock API request: ${method} ${request.url()}`;

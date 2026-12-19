@@ -37,6 +37,16 @@
 * API/Auth: add `[session].secure` (`GFARM_HTTP_SESSION_SECURE`, default `true`)
   to set the `Secure` attribute on session cookies by default (breaking change
   for plain HTTP deployments; set `false` for local HTTP development/testing)
+* Web UI/Auth: add `[ui]` configuration (`GFARM_HTTP_UI_*`) for customizing
+  application `name`, `short_name`, `description`, `login_title`,
+  `templates_dir`, and per-location images (`logo`, `login_logo`, `favicon`,
+  `apple_touch_icon`, `manifest_icon` via `*_file` or `*_url`) at runtime
+  without rebuilding the frontend
+* Web UI/Auth: split `templates/login.html` into built-in partials
+  (`login_form.html`, `login_script.html`) and load custom overrides from
+  `[ui].templates_dir` (`entrypoint.sh` defaults to `/config/templates` in
+  Docker when unset) with fallback to built-in `templates/` so custom login
+  pages only need to edit `login.html`
 * API/Auth: add `stateless_mode` (`GFARM_HTTP_STATELESS_MODE`, default `false`)
   to run without Redis by storing refresh tokens in encrypted session cookies
   (requires `[session].encrypt = true`; disables `POST /zip` and `POST /gfptar`)

@@ -40,10 +40,10 @@ if [ -f /config/file_icons.json ]; then
     cp /config/file_icons.json /app/gfarm-http-gateway/frontend/app/react-app/dist/assets/file_icons.json
 fi
 
-# Custom Login Page
-if [ -f /config/templates/login.html ]; then
-  echo "[INFO] /config/templates/login.html found — Copying to templates"
-    cp /config/templates/login.html /app/gfarm-http-gateway/templates/login.html
+# Custom Login Page (Docker default; respects explicit GFARM_HTTP_UI_TEMPLATES_DIR)
+if [ -z "${GFARM_HTTP_UI_TEMPLATES_DIR:-}" ] && [ -d /config/templates ]; then
+    echo "[INFO] /config/templates found — setting GFARM_HTTP_UI_TEMPLATES_DIR=/config/templates"
+    export GFARM_HTTP_UI_TEMPLATES_DIR=/config/templates
 fi
 
 # Trust custom CA

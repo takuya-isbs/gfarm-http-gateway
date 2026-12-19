@@ -262,9 +262,9 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 | Category | Scope | Src | Run |
 |---|---|---|---|
-| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema, security headers (13) | `Src1` | `Run1, Run5` |
-| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (30) | `Src1, Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (30) | `Src1, Src2` | `Run1, Run5` |
+| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema, security headers, UI metadata/assets (15) | `Src1` | `Run1, Run5` |
+| `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (32) | `Src1, Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (33) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (12) | `Src1` | `Run1, Run5` |
@@ -317,7 +317,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 ### Case ID list
 
-#### `API-CORE-*` (API-CORE-001..API-CORE-013)
+#### `API-CORE-*` (API-CORE-001..API-CORE-015)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -334,6 +334,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-011`: `test_normalize_fernet_key_converts_standard_base64`
 - `API-CORE-012`: `test_security_headers_prevent_clickjacking`
 - `API-CORE-013`: `test_security_headers_attached_to_unhandled_500_response`
+- `API-CORE-014`: `test_index_and_manifest_reflect_ui_text_config`
+- `API-CORE-015`: `test_ui_assets_serve_custom_files_urls_and_fallbacks`
 
 #### `API-CONF-*` (API-CONF-001..API-CONF-024)
 
@@ -369,6 +371,8 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-031`: `test_decrypt_token_clears_session_on_store_mismatch`
 - `API-CONF-032`: `test_legacy_conf_expands_token_issuers_placeholders`
 - `API-CONF-033`: `test_session_secure_default_toml_and_env_override`
+- `API-CONF-034`: `test_ui_text_defaults_toml_and_env_override`
+- `API-CONF-035`: `test_ui_image_defaults_toml_and_env_override`
 
 #### `API-AUTH-*` (API-AUTH-001..API-AUTH-012)
 
@@ -394,6 +398,9 @@ Location: `server/api/test/test_chunked_session.py`
 - `API-AUTH-028`: `test_login_page_escapes_error_message_with_tojson`
 - `API-AUTH-029`: `test_debug_page_returns_404_when_debug_disabled`
 - `API-AUTH-030`: `test_session_cookie_sets_secure_attribute_when_enabled`
+- `API-AUTH-031`: `test_custom_login_template_includes_partials_with_fallback`
+- `API-AUTH-032`: `test_login_page_reflects_ui_text_config`
+- `API-AUTH-033`: `test_login_page_reflects_custom_ui_images`
 
 #### `API-OIDC-*` (API-OIDC-001..API-OIDC-014)
 

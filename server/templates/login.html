@@ -4,7 +4,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login gfarm-http-gateway</title>
+  <title>{{ login_title | default("Login") }} {{ app_name | default("gfarm-http-gateway") }}</title>
+  <link rel="icon" href="{{ favicon_url | default('./assets/ui/favicon') }}" />
+  <link rel="apple-touch-icon" href="{{ apple_touch_icon_url | default('./assets/ui/apple-touch-icon') }}" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="manifest" href="./assets/manifest.json" />
 </head>
@@ -13,157 +15,23 @@
   <div class="container d-flex flex-column align-items-center justify-content-center min-vh-100">
     <!-- Login Card -->
     <div class="card shadow-sm p-4 mb-3" style="max-width: 400px; width: 100%;">
-      <h2 id="title" class="mb-4 text-center">Login</h2>
-      <div id="error" class="alert alert-danger d-none" role="alert"></div>
-
-      {% if login_type != 'password' %}
-      <form action="./login_oidc" method="GET">
-        {% if oidc_providers is defined and oidc_providers | length > 1 %}
-        <div class="mb-3">
-          <label for="oidc-provider" class="form-label">OpenID provider</label>
-          <select class="form-select" id="oidc-provider" name="provider">
-            {% for p in oidc_providers %}
-            <option value="{{ p.id }}">{{ p.display_name }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        {% endif %}
-        {% set first_p = oidc_providers[0] if (oidc_providers is defined and oidc_providers | length > 0) else none %}
-        {% set any_username = (oidc_providers is defined and (oidc_providers | selectattr("allow_gfarm_username") | list | length > 0)) %}
-        {% if any_username %}
-        <details id="gfarm-username-box" class="mb-3{{ '' if (first_p and first_p.allow_gfarm_username) else ' d-none' }}">
-          <summary class="text-primary" style="cursor: pointer;">
-            Gfarm username (optional)
-          </summary>
-          <div class="pt-2">
-            <div id="gfarm-username-input-wrap" class="{{ '' if (first_p and first_p.allow_gfarm_username and not first_p.allowed_gfarm_usernames) else 'd-none' }}">
-              <input type="text" class="form-control" id="gfarm-username"
-                name="username" autocomplete="off"
-                {{ '' if (first_p and first_p.allow_gfarm_username and not first_p.allowed_gfarm_usernames) else 'disabled' }} />
-            </div>
-            <div id="gfarm-username-select-wrap" class="{{ '' if (first_p and first_p.allow_gfarm_username and first_p.allowed_gfarm_usernames) else 'd-none' }}">
-              <select class="form-select" id="gfarm-username-select" name="username"
-                {{ '' if (first_p and first_p.allow_gfarm_username and first_p.allowed_gfarm_usernames) else 'disabled' }}>
-                <option value="">(Use username from token)</option>
-                {% if first_p and first_p.allowed_gfarm_usernames %}
-                {% for u in first_p.allowed_gfarm_usernames %}
-                <option value="{{ u }}">{{ u }}</option>
-                {% endfor %}
-                {% endif %}
-              </select>
-            </div>
-            <div class="form-text">
-              Specify the Gfarm account to use, including a group representative
-              configured with <code>xoauth2_group_user</code>. Leave blank to use
-              the username from the OpenID Connect token.
-            </div>
-          </div>
-        </details>
-        {% endif %}
-        {% if any_username %}
-        <script id="oidc-provider-username-config" type="application/json">
-          {
-            {% for p in oidc_providers %}
-            {{ p.id | tojson }}: {
-              "allow": {{ 'true' if p.allow_gfarm_username else 'false' }},
-              "allowed": {{ (p.allowed_gfarm_usernames or []) | tojson }}
-            }{{ ',' if not loop.last else '' }}
-            {% endfor %}
-          }
-        </script>
-        {% endif %}
-        <button id="oidc-btn" class="btn btn-info mb-3 w-100" type="submit">
-          Login
-        </button>
-      </form>
-      {% else %}
-      <form id="login-form" action="./login_passwd" method="POST">
-        <div class="mb-3">
-          <label for="username" class="form-label">Username</label>
-          <input type="text" class="form-control" id="username" name="username" required />
-        </div>
-        <div class="mb-3">
-          <label for="password" class="form-label">Password</label>
-          <input type="password" class="form-control" id="password" name="password" />
-        </div>
-        <input type="hidden" id="csrf_token" name="csrf_token" value="{{ csrf_token }}">
-        <button type="submit" class="btn btn-primary w-100">Login</button>
-      </form>
-      {% endif %}
+      <div class="text-center mb-3">
+        <img src="{{ login_logo_url | default('./assets/ui/login-logo') }}" alt="{{ app_name | default('gfarm-http-gateway') }}" style="max-height: 48px;" />
+      </div>
+      <h2 id="title" class="mb-4 text-center">{{ login_title | default("Login") }}</h2>
+      {% include "login_form.html" %}
     </div>
 
     <!-- Install Button, outside the card -->
     <button id="installBtn" class="btn btn-success" style="display: none;">
       Add to Home Screen
     </button>
+  </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"
     integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous">
   </script>
-  <script>
-    const errorBox = document.getElementById("error");
-    const decoded = {{ (error or "") | tojson }};
-
-    if (decoded) {
-      errorBox.textContent = decoded;
-      errorBox.classList.remove("d-none");
-    }
-
-    const providerSelect = document.getElementById("oidc-provider");
-    const usernameBox = document.getElementById("gfarm-username-box");
-    const inputWrap = document.getElementById("gfarm-username-input-wrap");
-    const inputEl = document.getElementById("gfarm-username");
-    const selectWrap = document.getElementById("gfarm-username-select-wrap");
-    const selectEl = document.getElementById("gfarm-username-select");
-    let providerUsernameConfigs = {};
-    const configEl = document.getElementById("oidc-provider-username-config");
-    if (configEl) {
-      try {
-        providerUsernameConfigs = JSON.parse(configEl.textContent || "{}");
-      } catch (_e) {
-        providerUsernameConfigs = {};
-      }
-    }
-
-    function updateUsernameUi() {
-      if (!providerSelect || !usernameBox) return;
-      const cfg = providerUsernameConfigs[providerSelect.value];
-      if (!cfg) return;
-      const allow = !!cfg.allow;
-      const allowed = Array.isArray(cfg.allowed) ? cfg.allowed : [];
-      if (!allow) {
-        usernameBox.classList.add("d-none");
-        if (inputEl) inputEl.disabled = true;
-        if (selectEl) selectEl.disabled = true;
-        return;
-      }
-      usernameBox.classList.remove("d-none");
-      if (allowed.length > 0 && selectWrap && selectEl && inputWrap && inputEl) {
-        selectEl.innerHTML = '<option value="">(Use username from token)</option>';
-        for (const u of allowed) {
-          const item = document.createElement("option");
-          item.value = u;
-          item.textContent = u;
-          selectEl.appendChild(item);
-        }
-        selectWrap.classList.remove("d-none");
-        selectEl.disabled = false;
-        inputWrap.classList.add("d-none");
-        inputEl.disabled = true;
-      } else if (inputWrap && inputEl && selectWrap && selectEl) {
-        inputWrap.classList.remove("d-none");
-        inputEl.disabled = false;
-        selectWrap.classList.add("d-none");
-        selectEl.disabled = true;
-      }
-    }
-
-    if (providerSelect) {
-      providerSelect.addEventListener("change", updateUsernameUi);
-      updateUsernameUi();
-    }
-  </script>
-  <script src="./static/js/pwa.js"></script>
+  {% include "login_script.html" %}
 </body>
 
 </html>

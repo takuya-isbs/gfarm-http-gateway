@@ -940,3 +940,94 @@ def test_session_secure_default_toml_and_env_override(tmp_path: Path) -> None:
         ).session.secure
         is False
     )
+
+
+# ID: API-CONF-034
+def test_ui_text_defaults_toml_and_env_override(tmp_path: Path) -> None:
+    default_toml = tmp_path / "default.toml"
+    default_toml.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+    cfg = gw_config.load_config(str(default_toml), env={})
+    assert cfg.ui.name == "Gfarm-Http-Gateway"
+    assert cfg.ui.short_name == "Gfarm web"
+    assert cfg.ui.description == "Gfarm HTTP Gateway"
+    assert cfg.ui.login_title == "Login"
+
+    custom_toml = tmp_path / "custom.toml"
+    custom_toml.write_text(
+        MINIMAL_TOML_CONF
+        + "\n[ui]\n"
+        + 'name = "My Gfarm Portal"\n'
+        + 'short_name = "MyGfarm"\n'
+        + 'description = "Portal for My Team"\n'
+        + 'login_title = "Sign In"\n',
+        encoding="utf-8",
+    )
+    cfg_custom = gw_config.load_config(str(custom_toml), env={})
+    assert cfg_custom.ui.name == "My Gfarm Portal"
+    assert cfg_custom.ui.short_name == "MyGfarm"
+    assert cfg_custom.ui.description == "Portal for My Team"
+    assert cfg_custom.ui.login_title == "Sign In"
+
+    cfg_env = gw_config.load_config(
+        str(custom_toml),
+        env={
+            "GFARM_HTTP_UI_NAME": "Env Portal",
+            "GFARM_HTTP_UI_SHORT_NAME": "EnvGfarm",
+            "GFARM_HTTP_UI_DESCRIPTION": "",
+            "GFARM_HTTP_UI_LOGIN_TITLE": "Enter",
+        },
+    )
+    assert cfg_env.ui.name == "Env Portal"
+    assert cfg_env.ui.short_name == "EnvGfarm"
+    assert cfg_env.ui.description == ""
+    assert cfg_env.ui.login_title == "Enter"
+
+
+# ID: API-CONF-035
+def test_ui_image_defaults_toml_and_env_override(tmp_path: Path) -> None:
+    default_toml = tmp_path / "default.toml"
+    default_toml.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+    cfg = gw_config.load_config(str(default_toml), env={})
+    assert cfg.ui.logo_file == ""
+    assert cfg.ui.logo_url == ""
+    assert cfg.ui.login_logo_file == ""
+    assert cfg.ui.login_logo_url == ""
+    assert cfg.ui.favicon_file == ""
+    assert cfg.ui.favicon_url == ""
+    assert cfg.ui.apple_touch_icon_file == ""
+    assert cfg.ui.apple_touch_icon_url == ""
+    assert cfg.ui.manifest_icon_file == ""
+    assert cfg.ui.manifest_icon_url == ""
+    assert cfg.ui.templates_dir == ""
+
+    custom_toml = tmp_path / "custom.toml"
+    custom_toml.write_text(
+        MINIMAL_TOML_CONF
+        + "\n[ui]\n"
+        + 'logo_file = "/config/logo.svg"\n'
+        + 'login_logo_url = "/brand/login.png"\n'
+        + 'favicon_file = "/config/favicon.ico"\n'
+        + 'apple_touch_icon_url = "https://cdn.example.com/apple.png"\n'
+        + 'manifest_icon_file = "/config/pwa.png"\n'
+        + 'templates_dir = "/srv/gfarm-templates"\n',
+        encoding="utf-8",
+    )
+    cfg_custom = gw_config.load_config(str(custom_toml), env={})
+    assert cfg_custom.ui.logo_file == "/config/logo.svg"
+    assert cfg_custom.ui.login_logo_url == "/brand/login.png"
+    assert cfg_custom.ui.favicon_file == "/config/favicon.ico"
+    assert cfg_custom.ui.apple_touch_icon_url == "https://cdn.example.com/apple.png"
+    assert cfg_custom.ui.manifest_icon_file == "/config/pwa.png"
+    assert cfg_custom.ui.templates_dir == "/srv/gfarm-templates"
+
+    cfg_env = gw_config.load_config(
+        str(custom_toml),
+        env={
+            "GFARM_HTTP_UI_LOGO_URL": "/static-brand/logo.svg",
+            "GFARM_HTTP_UI_LOGIN_LOGO_FILE": "/config/login-override.svg",
+            "GFARM_HTTP_UI_TEMPLATES_DIR": "/opt/custom-templates",
+        },
+    )
+    assert cfg_env.ui.logo_url == "/static-brand/logo.svg"
+    assert cfg_env.ui.login_logo_file == "/config/login-override.svg"
+    assert cfg_env.ui.templates_dir == "/opt/custom-templates"

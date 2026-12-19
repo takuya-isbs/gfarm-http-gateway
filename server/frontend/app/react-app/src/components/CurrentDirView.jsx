@@ -56,7 +56,11 @@ function CurrentDirView({ currentDir, onNavigate }) {
                         }}
                     >
                         <img
-                            src="./assets/Gfarm_logo_tate_color.svg"
+                            src={
+                                (typeof window !== "undefined" &&
+                                    window.__GFARM_UI__?.logoUrl) ||
+                                "./assets/ui/logo"
+                            }
                             alt="Logo"
                             width="30"
                             height="30"

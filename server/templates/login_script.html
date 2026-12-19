@@ -1,0 +1,64 @@
+  <script>
+    const errorBox = document.getElementById("error");
+    const decoded = {{ (error or "") | tojson }};
+
+    if (decoded) {
+      errorBox.textContent = decoded;
+      errorBox.classList.remove("d-none");
+    }
+
+    const providerSelect = document.getElementById("oidc-provider");
+    const usernameBox = document.getElementById("gfarm-username-box");
+    const inputWrap = document.getElementById("gfarm-username-input-wrap");
+    const inputEl = document.getElementById("gfarm-username");
+    const selectWrap = document.getElementById("gfarm-username-select-wrap");
+    const selectEl = document.getElementById("gfarm-username-select");
+    let providerUsernameConfigs = {};
+    const configEl = document.getElementById("oidc-provider-username-config");
+    if (configEl) {
+      try {
+        providerUsernameConfigs = JSON.parse(configEl.textContent || "{}");
+      } catch (_e) {
+        providerUsernameConfigs = {};
+      }
+    }
+
+    function updateUsernameUi() {
+      if (!providerSelect || !usernameBox) return;
+      const cfg = providerUsernameConfigs[providerSelect.value];
+      if (!cfg) return;
+      const allow = !!cfg.allow;
+      const allowed = Array.isArray(cfg.allowed) ? cfg.allowed : [];
+      if (!allow) {
+        usernameBox.classList.add("d-none");
+        if (inputEl) inputEl.disabled = true;
+        if (selectEl) selectEl.disabled = true;
+        return;
+      }
+      usernameBox.classList.remove("d-none");
+      if (allowed.length > 0 && selectWrap && selectEl && inputWrap && inputEl) {
+        selectEl.innerHTML = '<option value="">(Use username from token)</option>';
+        for (const u of allowed) {
+          const item = document.createElement("option");
+          item.value = u;
+          item.textContent = u;
+          selectEl.appendChild(item);
+        }
+        selectWrap.classList.remove("d-none");
+        selectEl.disabled = false;
+        inputWrap.classList.add("d-none");
+        inputEl.disabled = true;
+      } else if (inputWrap && inputEl && selectWrap && selectEl) {
+        inputWrap.classList.remove("d-none");
+        inputEl.disabled = false;
+        selectWrap.classList.add("d-none");
+        selectEl.disabled = true;
+      }
+    }
+
+    if (providerSelect) {
+      providerSelect.addEventListener("change", updateUsernameUi);
+      updateUsernameUi();
+    }
+  </script>
+  <script src="./static/js/pwa.js"></script>

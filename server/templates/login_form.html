@@ -1,0 +1,76 @@
+      <div id="error" class="alert alert-danger d-none" role="alert"></div>
+
+      {% if login_type != 'password' %}
+      <form action="./login_oidc" method="GET">
+        {% if oidc_providers is defined and oidc_providers | length > 1 %}
+        <div class="mb-3">
+          <label for="oidc-provider" class="form-label">OpenID provider</label>
+          <select class="form-select" id="oidc-provider" name="provider">
+            {% for p in oidc_providers %}
+            <option value="{{ p.id }}">{{ p.display_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        {% endif %}
+        {% set first_p = oidc_providers[0] if (oidc_providers is defined and oidc_providers | length > 0) else none %}
+        {% set any_username = (oidc_providers is defined and (oidc_providers | selectattr("allow_gfarm_username") | list | length > 0)) %}
+        {% if any_username %}
+        <details id="gfarm-username-box" class="mb-3{{ '' if (first_p and first_p.allow_gfarm_username) else ' d-none' }}">
+          <summary class="text-primary" style="cursor: pointer;">
+            Gfarm username (optional)
+          </summary>
+          <div class="pt-2">
+            <div id="gfarm-username-input-wrap" class="{{ '' if (first_p and first_p.allow_gfarm_username and not first_p.allowed_gfarm_usernames) else 'd-none' }}">
+              <input type="text" class="form-control" id="gfarm-username"
+                name="username" autocomplete="off"
+                {{ '' if (first_p and first_p.allow_gfarm_username and not first_p.allowed_gfarm_usernames) else 'disabled' }} />
+            </div>
+            <div id="gfarm-username-select-wrap" class="{{ '' if (first_p and first_p.allow_gfarm_username and first_p.allowed_gfarm_usernames) else 'd-none' }}">
+              <select class="form-select" id="gfarm-username-select" name="username"
+                {{ '' if (first_p and first_p.allow_gfarm_username and first_p.allowed_gfarm_usernames) else 'disabled' }}>
+                <option value="">(Use username from token)</option>
+                {% if first_p and first_p.allowed_gfarm_usernames %}
+                {% for u in first_p.allowed_gfarm_usernames %}
+                <option value="{{ u }}">{{ u }}</option>
+                {% endfor %}
+                {% endif %}
+              </select>
+            </div>
+            <div class="form-text">
+              Specify the Gfarm account to use, including a group representative
+              configured with <code>xoauth2_group_user</code>. Leave blank to use
+              the username from the OpenID Connect token.
+            </div>
+          </div>
+        </details>
+        {% endif %}
+        {% if any_username %}
+        <script id="oidc-provider-username-config" type="application/json">
+          {
+            {% for p in oidc_providers %}
+            {{ p.id | tojson }}: {
+              "allow": {{ 'true' if p.allow_gfarm_username else 'false' }},
+              "allowed": {{ (p.allowed_gfarm_usernames or []) | tojson }}
+            }{{ ',' if not loop.last else '' }}
+            {% endfor %}
+          }
+        </script>
+        {% endif %}
+        <button id="oidc-btn" class="btn btn-info mb-3 w-100" type="submit">
+          Login
+        </button>
+      </form>
+      {% else %}
+      <form id="login-form" action="./login_passwd" method="POST">
+        <div class="mb-3">
+          <label for="username" class="form-label">Username</label>
+          <input type="text" class="form-control" id="username" name="username" required />
+        </div>
+        <div class="mb-3">
+          <label for="password" class="form-label">Password</label>
+          <input type="password" class="form-control" id="password" name="password" />
+        </div>
+        <input type="hidden" id="csrf_token" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="btn btn-primary w-100">Login</button>
+      </form>
+      {% endif %}

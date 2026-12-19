@@ -2,9 +2,11 @@ import asyncio
 import base64
 import bz2
 import gzip
+import html
 import inspect
 import json
 import logging
+import mimetypes
 import os
 import re
 import secrets
@@ -30,6 +32,8 @@ from cryptography.fernet import Fernet
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import (
+    FileResponse,
+    JSONResponse,
     RedirectResponse,
 )
 from fastapi.staticfiles import StaticFiles
@@ -40,6 +44,7 @@ from gfarm_commands import (
     get_username,
     gfuser_info,
 )
+from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 # https://github.com/mpdavis/python-jose/blob/master/jose/jwt.py
 from jose import jwt
@@ -49,6 +54,7 @@ from redis_client import RedisClient
 from config import (
     ConfigError,
     OidcProviderConfig,
+    UiConfig,
     load_config,
 )
 
@@ -78,6 +84,7 @@ SESSION_SECRET = app_config.session.secret
 # NOTE: In default, session in cookie is not encrypted
 SESSION_ENCRYPT = app_config.session.encrypt
 SESSION_SECURE = app_config.session.secure
+UI_CONFIG: UiConfig = app_config.ui
 # gzip or bz2
 # NOTE: For token, the compression ratio of gzip is higher than bz2
 SESSION_COMPRESS_TYPE = app_config.session.compress_type
@@ -507,7 +514,24 @@ if SESSION_ENCRYPT:
 else:
     fer = None
 
-templates = Jinja2Templates(directory="templates")
+
+def create_templates(
+    custom_dir: str | None = None,
+    default_dir: str = "templates",
+) -> Jinja2Templates:
+    """Create Jinja2Templates with optional override dir and default fallback."""
+    search_paths: list[str] = []
+    if custom_dir and os.path.isdir(custom_dir):
+        search_paths.append(custom_dir)
+    search_paths.append(default_dir)
+    env = Environment(
+        loader=FileSystemLoader(search_paths),
+        autoescape=select_autoescape(["html", "xml"]),
+    )
+    return Jinja2Templates(env=env)
+
+
+templates = create_templates(custom_dir=UI_CONFIG.templates_dir or None)
 
 
 def template_response(request: Any, name: Any, context: Any) -> Any:
@@ -522,6 +546,187 @@ def template_response(request: Any, name: Any, context: Any) -> Any:
         # deprecated in Starlette 0.29.0 and removed in Starlette 1.0.
         context = {"request": request, **context}
         return templates.TemplateResponse(name, context)
+
+
+INDEX_HTML_PATH = "frontend/app/react-app/dist/index.html"
+MANIFEST_JSON_PATH = "frontend/app/react-app/dist/assets/manifest.json"
+DEFAULT_UI_ASSETS_DIR = "frontend/app/react-app/dist/assets"
+_TITLE_TAG_RE = re.compile(r"<title>.*?</title>", re.DOTALL | re.IGNORECASE)
+_META_DESC_RE = re.compile(
+    r'<meta\b[^>]*\bname\s*=\s*["\']description["\'][^>]*>',
+    re.DOTALL | re.IGNORECASE,
+)
+_LINK_ICON_RE = re.compile(
+    r'<link\b[^>]*\brel\s*=\s*["\']icon["\'][^>]*>',
+    re.DOTALL | re.IGNORECASE,
+)
+_LINK_APPLE_ICON_RE = re.compile(
+    r'<link\b[^>]*\brel\s*=\s*["\']apple-touch-icon["\'][^>]*>',
+    re.DOTALL | re.IGNORECASE,
+)
+_UI_ASSET_SPECS: dict[str, tuple[str, str, str | None, str]] = {
+    "logo": (
+        "logo_file",
+        "logo_url",
+        None,
+        os.path.join(DEFAULT_UI_ASSETS_DIR, "Gfarm_logo_tate_color.svg"),
+    ),
+    "login-logo": (
+        "login_logo_file",
+        "login_logo_url",
+        "logo",
+        os.path.join(DEFAULT_UI_ASSETS_DIR, "Gfarm_logo_tate_color.svg"),
+    ),
+    "favicon": (
+        "favicon_file",
+        "favicon_url",
+        None,
+        os.path.join(DEFAULT_UI_ASSETS_DIR, "favicon.ico"),
+    ),
+    "apple-touch-icon": (
+        "apple_touch_icon_file",
+        "apple_touch_icon_url",
+        None,
+        os.path.join(DEFAULT_UI_ASSETS_DIR, "logo192.png"),
+    ),
+    "manifest-icon": (
+        "manifest_icon_file",
+        "manifest_icon_url",
+        "logo",
+        os.path.join(DEFAULT_UI_ASSETS_DIR, "Gfarm_logo_tate_color.svg"),
+    ),
+}
+_IMAGE_MIME_TYPES: dict[str, str] = {
+    ".svg": "image/svg+xml",
+    ".ico": "image/x-icon",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".webp": "image/webp",
+}
+
+
+def _guess_image_media_type(path_or_url: str) -> str:
+    ext = os.path.splitext(path_or_url.split("?", 1)[0])[1].lower()
+    if ext in _IMAGE_MIME_TYPES:
+        return _IMAGE_MIME_TYPES[ext]
+    guessed, _enc = mimetypes.guess_type(path_or_url)
+    return guessed or "application/octet-stream"
+
+
+def _resolve_ui_asset_url_and_file(surface: str) -> tuple[str, str]:
+    file_attr, url_attr, fallback, default_path = _UI_ASSET_SPECS[surface]
+    url_val = str(getattr(UI_CONFIG, url_attr, "") or "")
+    file_val = str(getattr(UI_CONFIG, file_attr, "") or "")
+    if url_val or file_val:
+        return url_val, file_val
+    if fallback is not None:
+        return _resolve_ui_asset_url_and_file(fallback)
+    return "", default_path
+
+
+def resolve_ui_asset_url(
+    surface: str, *, manifest_relative: bool = False
+) -> str:
+    """Return the configured URL or gateway route for a UI asset surface."""
+    url_val, _file_val = _resolve_ui_asset_url_and_file(surface)
+    if url_val:
+        return url_val
+    if manifest_relative:
+        return f"ui/{surface}"
+    return f"./assets/ui/{surface}"
+
+
+def render_index_html() -> str:
+    """Return dist/index.html with UI metadata and asset URLs injected."""
+    with open(INDEX_HTML_PATH, encoding="utf-8") as f:
+        content = f.read()
+    escaped_name = html.escape(UI_CONFIG.name, quote=False)
+    content = _TITLE_TAG_RE.sub(
+        lambda _m: f"<title>{escaped_name}</title>", content, count=1
+    )
+    escaped_desc = html.escape(UI_CONFIG.description, quote=True)
+    meta_tag = f'<meta name="description" content="{escaped_desc}" />'
+    if _META_DESC_RE.search(content):
+        content = _META_DESC_RE.sub(lambda _m: meta_tag, content, count=1)
+    favicon_href = html.escape(resolve_ui_asset_url("favicon"), quote=True)
+    content = _LINK_ICON_RE.sub(
+        lambda _m: f'<link rel="icon" href="{favicon_href}" />',
+        content,
+        count=1,
+    )
+    apple_href = html.escape(
+        resolve_ui_asset_url("apple-touch-icon"), quote=True
+    )
+    content = _LINK_APPLE_ICON_RE.sub(
+        lambda _m: f'<link rel="apple-touch-icon" href="{apple_href}" />',
+        content,
+        count=1,
+    )
+    ui_script_json = json.dumps(
+        {"logoUrl": resolve_ui_asset_url("logo")}
+    ).replace("<", "\\u003c")
+    ui_script = f"<script>window.__GFARM_UI__ = {ui_script_json};</script>"
+    if "</head>" in content:
+        content = content.replace("</head>", f"    {ui_script}\n  </head>", 1)
+    return content
+
+
+def build_manifest() -> dict[str, Any]:
+    """Return web app manifest dict reflecting current UI_CONFIG."""
+    with open(MANIFEST_JSON_PATH, encoding="utf-8") as f:
+        manifest: dict[str, Any] = json.load(f)
+    manifest["name"] = UI_CONFIG.name
+    manifest["short_name"] = UI_CONFIG.short_name
+    if UI_CONFIG.description:
+        manifest["description"] = UI_CONFIG.description
+    else:
+        manifest.pop("description", None)
+    favicon_url, favicon_file = _resolve_ui_asset_url_and_file("favicon")
+    manifest_icon_url, manifest_icon_file = _resolve_ui_asset_url_and_file(
+        "manifest-icon"
+    )
+    manifest["icons"] = [
+        {
+            "src": resolve_ui_asset_url("favicon", manifest_relative=True),
+            "sizes": "64x64 32x32 24x24 16x16",
+            "type": _guess_image_media_type(favicon_url or favicon_file),
+        },
+        {
+            "src": resolve_ui_asset_url(
+                "manifest-icon", manifest_relative=True
+            ),
+            "sizes": "any",
+            "type": _guess_image_media_type(
+                manifest_icon_url or manifest_icon_file
+            ),
+            "purpose": "any",
+        },
+    ]
+    return manifest
+
+
+@app.get("/assets/manifest.json", include_in_schema=False)
+async def web_manifest() -> JSONResponse:
+    return JSONResponse(
+        content=build_manifest(),
+        media_type="application/manifest+json",
+    )
+
+
+@app.get("/assets/ui/{surface}", include_in_schema=False)
+async def ui_asset(surface: str) -> Any:
+    if surface not in _UI_ASSET_SPECS:
+        raise HTTPException(status_code=404, detail="Not Found")
+    url_val, file_val = _resolve_ui_asset_url_and_file(surface)
+    if url_val:
+        return RedirectResponse(url=url_val)
+    if not file_val or not os.path.isfile(file_val):
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(
+        file_val,
+        media_type=_guess_image_media_type(file_val),
+    )
 
 
 app.mount("/static", StaticFiles(directory="static"), name="static")

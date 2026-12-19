@@ -11,6 +11,23 @@ oidc_retry_interval = 0.5
 [session]
 secure = true
 
+[ui]
+name = "Gfarm-Http-Gateway"
+short_name = "Gfarm web"
+description = "Gfarm HTTP Gateway"
+login_title = "Login"
+logo_file = ""
+logo_url = ""
+login_logo_file = ""
+login_logo_url = ""
+favicon_file = ""
+favicon_url = ""
+apple_touch_icon_file = ""
+apple_touch_icon_url = ""
+manifest_icon_file = ""
+manifest_icon_url = ""
+templates_dir = ""
+
 [auth]
 login_type = "oidc"
 anonymous_username = "Guest"

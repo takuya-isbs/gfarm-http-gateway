@@ -23,7 +23,6 @@ import gfarm_commands as gf
 import gfarm_http_gateway as gw
 from fastapi import APIRouter, Form, Header, HTTPException, Query, Request, status
 from fastapi.responses import (
-    FileResponse,
     HTMLResponse,
     JSONResponse,
     PlainTextResponse,
@@ -47,7 +46,7 @@ async def index(request: Request,
 
     request.session.pop("error", None)
 
-    return FileResponse("frontend/app/react-app/dist/index.html")
+    return HTMLResponse(content=gw.render_index_html())
 
 
 @router.get("/debug", response_class=HTMLResponse)
@@ -166,11 +165,25 @@ async def login_page(request: Request,
     error = request.session.get("error", "")
     request.session.pop("error", None)
     request.session["next_url"] = redirect
-    return gw.template_response(request, "login.html",
-                             {"error": error,
-                              "csrf_token": csrf_token,
-                              "oidc_providers": gw.OIDC_PROVIDERS,
-                              "login_type": gw.LOGIN_TYPE})
+    return gw.template_response(
+        request,
+        "login.html",
+        {
+            "error": error,
+            "csrf_token": csrf_token,
+            "oidc_providers": gw.OIDC_PROVIDERS,
+            "login_type": gw.LOGIN_TYPE,
+            "app_name": gw.UI_CONFIG.name,
+            "app_short_name": gw.UI_CONFIG.short_name,
+            "app_description": gw.UI_CONFIG.description,
+            "login_title": gw.UI_CONFIG.login_title,
+            "login_logo_url": gw.resolve_ui_asset_url("login-logo"),
+            "favicon_url": gw.resolve_ui_asset_url("favicon"),
+            "apple_touch_icon_url": gw.resolve_ui_asset_url(
+                "apple-touch-icon"
+            ),
+        },
+    )
 
 
 @router.get("/login_oidc")

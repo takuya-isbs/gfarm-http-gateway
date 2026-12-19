@@ -823,14 +823,57 @@ gfarm-http-gateway reads `file_icons.json` to decide which icon to display for e
 }
 ```
 
+## UI Customization (`[ui]`)
+
+Configure UI text, template directory, and images under `[ui]` in
+`gfarm-http-gateway.toml` or via `GFARM_HTTP_UI_*` environment variables.
+Changes apply at runtime without rebuilding the frontend.
+
+| TOML key | Environment variable | Default | Route | Purpose |
+| --- | --- | --- | --- | --- |
+| `name` | `GFARM_HTTP_UI_NAME` | `"Gfarm-Http-Gateway"` | — | Tab title and manifest `name` |
+| `short_name` | `GFARM_HTTP_UI_SHORT_NAME` | `"Gfarm web"` | — | Manifest `short_name` |
+| `description` | `GFARM_HTTP_UI_DESCRIPTION` | `"Gfarm HTTP Gateway"` | — | Meta and manifest `description` |
+| `login_title` | `GFARM_HTTP_UI_LOGIN_TITLE` | `"Login"` | — | Login heading and title prefix |
+| `logo_file` / `logo_url` | `GFARM_HTTP_UI_LOGO_FILE` / `GFARM_HTTP_UI_LOGO_URL` | bundled SVG | `/assets/ui/logo` | Breadcrumb logo and fallback |
+| `login_logo_file` / `login_logo_url` | `GFARM_HTTP_UI_LOGIN_LOGO_FILE` / `GFARM_HTTP_UI_LOGIN_LOGO_URL` | `logo_*` | `/assets/ui/login-logo` | Login screen logo |
+| `favicon_file` / `favicon_url` | `GFARM_HTTP_UI_FAVICON_FILE` / `GFARM_HTTP_UI_FAVICON_URL` | `favicon.ico` | `/assets/ui/favicon` | Browser tab favicon |
+| `apple_touch_icon_file` / `apple_touch_icon_url` | `GFARM_HTTP_UI_APPLE_TOUCH_ICON_FILE` / `GFARM_HTTP_UI_APPLE_TOUCH_ICON_URL` | `logo192.png` | `/assets/ui/apple-touch-icon` | iOS home screen icon |
+| `manifest_icon_file` / `manifest_icon_url` | `GFARM_HTTP_UI_MANIFEST_ICON_FILE` / `GFARM_HTTP_UI_MANIFEST_ICON_URL` | `logo_*` | `/assets/ui/manifest-icon` | PWA manifest icon |
+| `templates_dir` | `GFARM_HTTP_UI_TEMPLATES_DIR` | `""` | — | Custom Jinja2 template dir |
+
+Image customization rules:
+- `*_file`: Serves a local file from the gateway at the `Route` above.
+  - Default: Serves the bundled asset at the same route when unset.
+  - Reverse proxy: May serve a static file directly at that route.
+- `*_url`: Emits an external or proxy URL directly in HTML and `manifest.json`.
+  - Precedence: Overrides `*_file` when set.
+
 ## Custom Login Page
 
-The login page is provided as a Jinja2 template (`templates/login.html`).  
-You can replace this file to customize the login screen.
+The login page uses Jinja2 template `templates/login.html`.
+Built-in partials hold the form (`login_form.html`) and script (`login_script.html`).
+Base customizations on `server/templates/login.html`.
 
-- **How to set this file**:  
-  - **Docker**: mount your custom template into the container at `/config/templates/login.html`
-  - **Manual installation**: edit or replace `templates/login.html`
+- Configuration:
+  - Config file / env: Set `[ui].templates_dir` (`GFARM_HTTP_UI_TEMPLATES_DIR`).
+  - Non-Docker / external dir: Place `login.html` in `templates_dir`.
+  - Docker default: Mount your file into the container at `/config/templates/login.html`.
+    - `entrypoint.sh` sets `GFARM_HTTP_UI_TEMPLATES_DIR=/config/templates` when unset.
+  - Fallback: Unspecified partials load from built-in `templates/`.
+  - Manual installation: Edit `templates/login.html` or set `templates_dir`.
+- Overriding partial templates:
+  - Scope: `login_form.html` and `login_script.html` in `templates_dir` override built-ins.
+  - Recommendation: Avoid overriding them for normal layout changes.
+  - Maintenance: They contain CSRF, `tojson` escaping, OIDC switching, and username logic.
+- Template variables from `[ui]`:
+  - `app_name`: Application name.
+  - `app_short_name`: Short name for PWA manifest.
+  - `app_description`: Application description.
+  - `login_title`: Login heading text.
+  - `login_logo_url`: Resolved login logo URL.
+  - `favicon_url`: Resolved favicon URL.
+  - `apple_touch_icon_url`: Resolved Apple touch icon URL.
 
 ### OIDC Login Button
 
