@@ -69,7 +69,7 @@ compose-up-stateless-nobuild: HTTP_GW_SERVICES = nginx-stateless
 compose-up-apache-nobuild: HTTP_GW_SERVICES = http-gw apache
 compose-up-chained-nobuild: HTTP_GW_SERVICES = http-gw nginx-mid nginx-front apache-mid apache-front
 
-compose-up-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-legacy-conf-nobuild compose-up-systemd-nobuild compose-up-apache-nobuild compose-up-chained-nobuild: HTTP_GW_RECREATE = --force-recreate
+compose-up-nobuild compose-up-matrix-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-legacy-conf-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild: HTTP_GW_RECREATE = --force-recreate
 
 compose-up-nobuild compose-up-matrix-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-legacy-conf-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild:
 	$(COMPOSE) up --no-build $(HTTP_GW_COMPOSE_WAIT_FLAGS) $(HTTP_GW_RECREATE) $(HTTP_GW_SERVICES)
