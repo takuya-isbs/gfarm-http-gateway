@@ -20,6 +20,8 @@
   must be renamed to `debug.html`.
 * Enable `[logging].access_log = true` (`GFARM_HTTP_ACCESS_LOG=true`) if you
   still need `uvicorn.access` logs (disabled by default).
+* Enable `debug = true` (`GFARM_HTTP_DEBUG=true`) if you need the `/debug`
+  page (now returns `404` when `debug` is `false`).
 
 ## New configuration directive
 
@@ -70,7 +72,8 @@
   via `X-CSRF-Token` / `csrf_token` / `/logout` `state` (`403 Forbidden` on
   mismatch) for session-cookie requests while exempting `Authorization` header
   requests
-* API: expose supported API options on `/debug/`
+* API: expose supported API options on `/debug/` (only when `debug = true` /
+  `GFARM_HTTP_DEBUG=true`; otherwise returns `404 Not Found`)
 * API: reject NUL (`\x00`), CR (`\r`), and LF (`\n`) characters in API
   file/directory paths (`400 Bad Request`)
 * API: return NDJSON (`{"name": ...}`) from `GET /dir` when `long_format=false`

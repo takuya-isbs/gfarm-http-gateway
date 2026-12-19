@@ -54,6 +54,8 @@ async def index(request: Request,
 async def debug_page(request: Request,
                      error: str = "",
                      code: str | None = None) -> Any:
+    if not gw.GFARM_HTTP_DEBUG:
+        raise HTTPException(status_code=404, detail="Not Found")
     login_ok, access_token, sasl_username, error = await gw.login_check(request)
 
     if error != "":

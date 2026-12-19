@@ -690,6 +690,11 @@ def test_debug_page_api_actions(monkeypatch: Any) -> None:
     )
     monkeypatch.setattr(
         gfarm_http_gateway,
+        "GFARM_HTTP_DEBUG",
+        True,
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
         "oidc_logout_url",
         AsyncMock(return_value=""),
     )
@@ -3031,4 +3036,13 @@ def test_fullpath_restores_dot_gfarm_prefix() -> None:
     assert routes.fullpath(".gfarm/c1:601/tmp/a") == "gfarm://c1:601/tmp/a"
     assert routes.fullpath("gfarm:///tmp/a") == "gfarm:///tmp/a"
     assert routes.fullpath("tmp/a") == "/tmp/a"
+
+
+# ID: API-DEBUG-001
+def test_debug_page_returns_404_when_debug_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(gfarm_http_gateway, "GFARM_HTTP_DEBUG", False)
+    response = client.get("/debug")
+    assert response.status_code == 404
 

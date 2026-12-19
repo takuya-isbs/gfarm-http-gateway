@@ -40,6 +40,12 @@ Use this setup to run the checkout directly on c2 with debug logging and automat
   The script defaults `GFARM_HTTP_CONFIG_FILE` and `GFARM_HTTP_GFARM_CONFIG_FILE` to `server/gfarm-http-gateway-for-docker-dist.toml` and `server/gfarm2.conf-for-docker-dist` when unset or empty, and the server validates that both files exist.
   To start the server using environment variables only (without a config file), set `GFARM_HTTP_CONFIG_FILE=/dev/null`.
 - To use c3, repeat the dependency and Redis setup there before starting the server.
+- Debug page (`/debug`):
+  - Access: enabled only when `debug = true` (`GFARM_HTTP_DEBUG=true`); otherwise returns `404 Not Found`.
+  - Side effects of `debug = true`:
+    - Log level: `logging.DEBUG` with tracebacks.
+    - Dumps: `app_config`, OIDC metadata, and command `env`.
+  - `--log-level debug`: enables debug logs only and does not expose `/debug`.
 
 ## Development tests
 
