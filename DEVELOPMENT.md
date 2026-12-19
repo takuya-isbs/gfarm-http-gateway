@@ -595,7 +595,7 @@ Location: `server/frontend/app/react-app/tests/login.test.js`
 
 - `WEB-AUTH-001`: `Displays the login title on the login page without error banner`
 - `WEB-AUTH-002`: `Displays error banner on login page when login error is present`
-- `WEB-AUTH-003`: `Displays the login button for OIDC`
+- `WEB-AUTH-003` (retired): merged into `WEB-AUTH-004` / `WEB-AUTH-005` (button visibility already verified during login flow)
 - `WEB-AUTH-004`: `Submits a selected Gfarm group user for OIDC login`
 - `WEB-AUTH-005`: `Logs in via OIDC and show the file list`
 - `WEB-AUTH-006`: `Logs out and redirect to the login screen`
@@ -758,7 +758,7 @@ Location: `server/frontend/app/react-app/tests/upload.test.js`
 - `WEB-UL-005`: `Skips upload and keep existing file`
 - `WEB-UL-006`: `Uploads file with new name to avoid conflict`
 - `WEB-UL-007`: `Handles name conflict by canceling the upload`
-- `WEB-UL-008`: `Uploads an empty file and complete the task`
+- `WEB-UL-008` (retired): merged into `WEB-UL-013` (stronger empty-file upload assertions including 100% progress bar and completion text)
 - `WEB-UL-009`: `Uploads a file via drag-and-drop and confirm in the modal`
 - `WEB-UL-010`: `Displays an error and show task status when upload fails`
 - `WEB-UL-011`: `Rejects upload when target directory lacks write permission`
@@ -776,7 +776,7 @@ Location: `server/frontend/app/react-app/tests/download.test.js`
 - `WEB-DL-005`: `Downloads an empty file with 0 bytes`
 - `WEB-DL-006`: `Displays an error when trying to download a nonexistent file`
 - `WEB-DL-007`: `Downloads a file with Japanese and space in its name via ZIP`
-- `WEB-DL-008`: `Fetches the target file when visiting the #download route`
+- `WEB-DL-008` (retired): merged into `WEB-URL-002` (verifies the same `#download` route including response body content)
 
 #### `WEB-GFPTAR-*` (WEB-GFPTAR-001..WEB-GFPTAR-010)
 

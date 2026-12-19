@@ -264,27 +264,6 @@ test("Handles name conflict by canceling the upload", async ({ page }) => {
     expect(calls).toHaveLength(0);
 });
 
-// ID: WEB-UL-008
-test("Uploads an empty file and complete the task", async ({ page }) => {
-    const currentDirectory = "/";
-    const testFileName = "empty.txt";
-
-    const calls = await mockEndpoint(page, "PUT", `/file/${testFileName}`, {
-        statusCode: 200,
-        body: "",
-    });
-
-    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
-
-    await clickMenuItemFromNewMenu(page, "upload-file");
-
-    const fileInput = page.locator('input[type="file"][multiple]:not([webkitdirectory])');
-    await fileInput.setInputFiles([`${DUMMYS}/${testFileName}`]);
-
-    await waitForProgressView(page, testFileName);
-    expect(calls).toHaveLength(1);
-});
-
 // ID: WEB-UL-009
 test("Uploads a file via drag-and-drop and confirm in the modal", async ({ page }) => {
     const testFileName = "test-file.txt";

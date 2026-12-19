@@ -199,14 +199,6 @@ test("Displays error banner on login page when login error is present", async ({
     }
 });
 
-// ID: WEB-AUTH-003
-test("Displays the login button for OIDC", async ({ page }) => {
-    await page.goto(FRONTEND_URL);
-    await expect(page).toHaveURL(/\/login$/);
-
-    await expect(page.locator("#oidc-btn")).toBeVisible();
-});
-
 // ID: WEB-AUTH-004
 test("Submits a selected Gfarm group user for OIDC login", async ({ page }) => {
     await page.goto(FRONTEND_URL);
