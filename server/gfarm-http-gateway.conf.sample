@@ -381,6 +381,12 @@ GFARM_HTTP_SESSION_COMPRESS_TYPE=gzip
 #          no  ... for developer
 GFARM_HTTP_SESSION_ENCRYPT=yes
 
+# GFARM_HTTP_SESSION_SECURE
+#   Set the Secure attribute on session cookies (HTTPS only)
+#   value: yes ... default
+#          no  ... for plain HTTP development/testing
+#GFARM_HTTP_SESSION_SECURE=yes
+
 # GFARM_HTTP_ASYNC_GFEXPORT
 #   Run gfexport asynchronously
 #   value: yes ... default

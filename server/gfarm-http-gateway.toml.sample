@@ -76,6 +76,11 @@ compress_type = "gzip"
 # (env: GFARM_HTTP_SESSION_ENCRYPT)
 encrypt = true
 
+# [optional] Set the Secure attribute on session cookies (HTTPS only).
+# Keep this enabled in production. Set false only for plain HTTP development/testing.
+# (env: GFARM_HTTP_SESSION_SECURE, default: true)
+#secure = true
+
 # ========================================
 # Authentication
 # ========================================

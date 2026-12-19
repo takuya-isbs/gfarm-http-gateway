@@ -1169,7 +1169,9 @@ async def test_user_info_distinguishes_auth_and_connection_error(
     expected_error: str,
     hidden_detail: str,
 ) -> None:
-    local_client = TestClient(gfarm_http_gateway.app)
+    local_client = TestClient(
+        gfarm_http_gateway.app, base_url="https://testserver"
+    )
     response = local_client.get(
         "/user_info", headers=req_headers_oidc_auth
     )
@@ -1361,7 +1363,7 @@ def test_login_oidc_selects_provider_and_rejects_unknown(monkeypatch: Any) -> No
         gfarm_http_gateway, "oauth_clients", {p1.id: c1_mock, p2.id: c2_mock}
     )
 
-    tc = TestClient(gfarm_http_gateway.app)
+    tc = TestClient(gfarm_http_gateway.app, base_url="https://testserver")
     bad = tc.get("/login_oidc?provider=unknown", follow_redirects=False)
     assert bad.status_code == 400
 
@@ -1432,7 +1434,7 @@ async def test_auth_callback_uses_session_provider(
         gfarm_http_gateway, "get_next_url", AsyncMock(return_value="/")
     )
 
-    tc = TestClient(gfarm_http_gateway.app)
+    tc = TestClient(gfarm_http_gateway.app, base_url="https://testserver")
     tc.get("/login_oidc?provider=second", follow_redirects=False)
     auth_resp = tc.get("/auth?code=abc", follow_redirects=False)
     assert auth_resp.status_code == 307
@@ -1681,7 +1683,7 @@ async def test_index_oidc_callback_requires_only_code(monkeypatch: Any) -> None:
         routes, "FileResponse", lambda _path: HTMLResponse("index-ok")
     )
 
-    tc = TestClient(gfarm_http_gateway.app)
+    tc = TestClient(gfarm_http_gateway.app, base_url="https://testserver")
 
     resp_with_code = tc.get("/?code=abc&state=xyz", follow_redirects=False)
     assert resp_with_code.status_code == 307
@@ -3095,4 +3097,13 @@ def test_security_headers_attached_to_unhandled_500_response(
         response.headers.get("Content-Security-Policy")
         == "frame-ancestors 'none'"
     )
+
+
+# ID: API-AUTH-030
+def test_session_cookie_sets_secure_attribute_when_enabled() -> None:
+    response = client.get("/login")
+    assert response.status_code == 200
+    set_cookie = response.headers.get("set-cookie", "")
+    assert "session=" in set_cookie
+    assert "; Secure" in set_cookie or "; secure" in set_cookie
 

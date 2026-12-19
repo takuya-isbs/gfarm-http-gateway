@@ -76,6 +76,7 @@ _TOML_SECTION_MAPS: dict[str, dict[str, str]] = {
         "max_age": "GFARM_HTTP_SESSION_MAX_AGE",
         "compress_type": "GFARM_HTTP_SESSION_COMPRESS_TYPE",
         "encrypt": "GFARM_HTTP_SESSION_ENCRYPT",
+        "secure": "GFARM_HTTP_SESSION_SECURE",
     },
     "auth": {
         "sasl_mechanism_for_password": "GFARM_HTTP_SASL_MECHANISM_FOR_PASSWORD",
@@ -160,6 +161,7 @@ class SessionConfig:
     max_age: int
     compress_type: str
     encrypt: bool
+    secure: bool = True
 
 
 @dataclass(frozen=True)
@@ -558,6 +560,7 @@ def _build_app_config(
 
     session_secret = str(data["GFARM_HTTP_SESSION_SECRET"])
     session_encrypt = str2bool(data["GFARM_HTTP_SESSION_ENCRYPT"])
+    session_secure = str2bool(data.get("GFARM_HTTP_SESSION_SECURE", True))
     session_compress_type = str(data["GFARM_HTTP_SESSION_COMPRESS_TYPE"])
     session_max_age = _parse_int_or_fallback(
         data["GFARM_HTTP_SESSION_MAX_AGE"],
@@ -679,6 +682,7 @@ def _build_app_config(
             max_age=session_max_age,
             compress_type=session_compress_type,
             encrypt=session_encrypt,
+            secure=session_secure,
         ),
         auth=auth,
         oidc_providers=oidc_providers,

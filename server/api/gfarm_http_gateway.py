@@ -77,6 +77,7 @@ ORIGINS = app_config.origins
 SESSION_SECRET = app_config.session.secret
 # NOTE: In default, session in cookie is not encrypted
 SESSION_ENCRYPT = app_config.session.encrypt
+SESSION_SECURE = app_config.session.secure
 # gzip or bz2
 # NOTE: For token, the compression ratio of gzip is higher than bz2
 SESSION_COMPRESS_TYPE = app_config.session.compress_type
@@ -207,6 +208,8 @@ GFARM_PREFIX = "gfarm"
 def conf_check_not_recommended() -> None:
     if not SESSION_ENCRYPT:
         logger.warning("NOT RECOMMENDED: GFARM_HTTP_SESSION_ENCRYPT=no")
+    if not SESSION_SECURE:
+        logger.warning("NOT RECOMMENDED: GFARM_HTTP_SESSION_SECURE=no")
     if not VERIFY_CERT:
         logger.warning("NOT RECOMMENDED: GFARM_HTTP_VERIFY_CERT=no")
         # shut up warning:
@@ -539,7 +542,8 @@ app.add_middleware(
 # https://www.starlette.io/middleware/#sessionmiddleware
 app.add_middleware(ChunkedSessionMiddleware, secret_key=SESSION_SECRET,
                    same_site="lax",
-                   max_age=SESSION_MAX_AGE)
+                   max_age=SESSION_MAX_AGE,
+                   https_only=SESSION_SECURE)
 
 
 class SecurityHeadersMiddleware:

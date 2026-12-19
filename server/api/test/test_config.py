@@ -911,3 +911,32 @@ def test_legacy_conf_expands_token_issuers_placeholders(tmp_path: Path) -> None:
     assert cfg.oidc_providers[0].issuers == [
         "https://keycloak:8443/auth/realms/HPCI"
     ]
+
+
+# ID: API-CONF-033
+def test_session_secure_default_toml_and_env_override(tmp_path: Path) -> None:
+    default_toml = tmp_path / "default.toml"
+    default_toml.write_text(MINIMAL_TOML_CONF, encoding="utf-8")
+    assert gw_config.load_config(str(default_toml), env={}).session.secure is True
+
+    insecure_toml = tmp_path / "insecure.toml"
+    insecure_toml.write_text(
+        MINIMAL_TOML_CONF.replace("[session]\n", "[session]\nsecure = false\n", 1),
+        encoding="utf-8",
+    )
+    assert gw_config.load_config(str(insecure_toml), env={}).session.secure is False
+
+    assert (
+        gw_config.load_config(
+            str(insecure_toml),
+            env={"GFARM_HTTP_SESSION_SECURE": "yes"},
+        ).session.secure
+        is True
+    )
+    assert (
+        gw_config.load_config(
+            str(default_toml),
+            env={"GFARM_HTTP_SESSION_SECURE": "false"},
+        ).session.secure
+        is False
+    )

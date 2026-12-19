@@ -25,6 +25,8 @@ secret = "qU70WDyIpXdSOT9_7l0hICy0597EPRs_aPb5Mj5Xniw="
 max_age = 86400
 compress_type = "gzip"
 encrypt = true
+# Allow plain HTTP access for local docker/dist development and tests.
+secure = false
 
 # ========================================
 # Authentication

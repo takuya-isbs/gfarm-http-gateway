@@ -8,6 +8,9 @@
 oidc_max_attempts = 3
 oidc_retry_interval = 0.5
 
+[session]
+secure = true
+
 [auth]
 login_type = "oidc"
 anonymous_username = "Guest"

@@ -264,7 +264,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema, security headers (13) | `Src1` | `Run1, Run5` |
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (30) | `Src1, Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (29) | `Src1, Src2` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (30) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (11) | `Src1` | `Run1, Run5` |
@@ -368,6 +368,7 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-030`: `test_lifespan_exits_when_redis_ping_fails`
 - `API-CONF-031`: `test_decrypt_token_clears_session_on_store_mismatch`
 - `API-CONF-032`: `test_legacy_conf_expands_token_issuers_placeholders`
+- `API-CONF-033`: `test_session_secure_default_toml_and_env_override`
 
 #### `API-AUTH-*` (API-AUTH-001..API-AUTH-012)
 
@@ -392,6 +393,7 @@ Location: `server/api/test/test_chunked_session.py`
 - `API-AUTH-027`: `test_chunked_session_accepts_multiple_cookie_headers`
 - `API-AUTH-028`: `test_login_page_escapes_error_message_with_tojson`
 - `API-AUTH-029`: `test_debug_page_returns_404_when_debug_disabled`
+- `API-AUTH-030`: `test_session_cookie_sets_secure_attribute_when_enabled`
 
 #### `API-OIDC-*` (API-OIDC-001..API-OIDC-014)
 
