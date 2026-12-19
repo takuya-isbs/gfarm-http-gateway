@@ -2278,12 +2278,19 @@ parsed_acl = {
 
 # ID: API-ACL-001
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_exec", [(expect_gfgetfacl)], indirect=True)
-async def test_get_acl(mock_claims: Any, mock_exec: Any) -> None:
-    response = client.get("/acl/dir/testfile.txt",
-                          headers=req_headers_oidc_auth)
+async def test_get_acl(mock_claims: Any) -> None:
+    with patch(
+        "asyncio.create_subprocess_exec",
+        new=AsyncMock(
+            side_effect=[
+                _make_stream_proc(gfstat_file_stdout.encode()),
+                _make_stream_proc(expect_gfgetfacl_stdout.encode()),
+            ]
+        ),
+    ) as mock_exec:
+        response = client.get("/acl/dir/testfile.txt", headers=req_headers_oidc_auth)
     assert response.status_code == 200
-    args, kwargs = mock_exec.call_args
+    args, _kwargs = mock_exec.call_args
     assert args == ('gfgetfacl', '/dir/testfile.txt')
     assert response.json() == parsed_acl
 
@@ -3371,6 +3378,27 @@ async def test_set_acl_rejects_symlink(mock_claims: Any, mock_exec: Any) -> None
     response = client.put(
         "/acl/dir/link",
         json=parsed_acl,
+        headers=req_headers_oidc_auth,
+    )
+    assert response.status_code == 400
+    assert mock_exec.call_count == 1
+    args, _kwargs = mock_exec.call_args
+    assert args == ("gfstat", "-l", "/dir/link")
+    detail = response.json()["detail"]
+    assert "symbolic link" in detail["message"].lower()
+
+
+# ID: API-ACL-009
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mock_exec",
+    [(gfstat_symlink_stdout.encode(), b"", 0)],
+    indirect=True,
+)
+async def test_get_acl_rejects_symlink(mock_claims: Any, mock_exec: Any) -> None:
+    """Reject GET /acl/{path} ACL reads on symbolic links with 400."""
+    response = client.get(
+        "/acl/dir/link",
         headers=req_headers_oidc_auth,
     )
     assert response.status_code == 400

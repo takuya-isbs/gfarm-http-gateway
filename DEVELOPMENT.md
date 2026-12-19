@@ -268,7 +268,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (12) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (23) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (14) | `Src1` | `Run1, Run5` |
-| `API-ACL-*` | ACL, users, and groups endpoints (8) | `Src1` | `Run1, Run5` |
+| `API-ACL-*` | ACL, users, and groups endpoints (9) | `Src1` | `Run1, Run5` |
 | `API-REDIS-*` | Redis client locks and operations (7) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (6) | `Src2` | `Run1, Run5` |
 | `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
@@ -519,7 +519,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ARCH-014`: `test_gfptar_builds_expected_arguments`
 - `API-ARCH-015`: `test_zip_export_stops_when_client_disconnects`
 
-#### `API-ACL-*` (API-ACL-001..API-ACL-008)
+#### `API-ACL-*` (API-ACL-001..API-ACL-009)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -531,6 +531,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ACL-006`: `test_get_group_with_long_format`
 - `API-ACL-007`: `test_set_acl_rejects_symlink`
 - `API-ACL-008`: `test_get_groupuser_cases`
+- `API-ACL-009`: `test_get_acl_rejects_symlink`
 
 #### `API-REDIS-*` (API-REDIS-001..API-REDIS-007)
 

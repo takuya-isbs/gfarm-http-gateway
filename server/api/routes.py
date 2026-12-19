@@ -1446,7 +1446,7 @@ async def _reject_if_symlink(env: Any, gfarm_path: str, opname: str) -> None:
         raise gfarm_http_error(
             opname,
             status.HTTP_400_BAD_REQUEST,
-            f"Cannot modify symbolic link: {gfarm_path}",
+            f"Cannot access or modify symbolic link: {gfarm_path}",
             "",
             elist,
         )
@@ -1489,6 +1489,7 @@ async def get_acl(gfarm_path: str,
     apiname = "/acl"
     gfarm_path = fullpath(gfarm_path)
     env = await gw.set_env(request, authorization)
+    await _reject_if_symlink(env, gfarm_path, opname)
     user = gf.get_user_from_env(env)
     ipaddr = gf.get_client_ip_from_env(env)
     gf.log_operation(env, request.method, apiname, opname, "")
