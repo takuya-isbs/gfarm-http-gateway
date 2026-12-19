@@ -265,7 +265,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema, security headers, UI metadata/assets (15) | `Src1` | `Run1, Run5` |
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (32) | `Src1, Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (33) | `Src1, Src2` | `Run1, Run5` |
-| `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
+| `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (12) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (18) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (12) | `Src1` | `Run1, Run5` |
 | `API-ACL-*` | ACL, users, and groups endpoints (7) | `Src1` | `Run1, Run5` |
@@ -453,7 +453,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 
 - `API-HTTP-001`: `test_http_request_transient_status_retry`
 
-#### `API-LIST-*` (API-LIST-001..API-LIST-010)
+#### `API-LIST-*` (API-LIST-001..API-LIST-012)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -467,6 +467,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-008`: `test_dir_list_ign_err`
 - `API-LIST-009`: `test_gfls_generator_merges_newline_in_filename`
 - `API-LIST-010`: `test_dir_list_long_format_false_respects_output_format`
+- `API-LIST-011`: `test_gfls_generator_defaults_to_non_recursive`
+- `API-LIST-012`: `test_can_access_checks_target_without_recursion`
 
 #### `API-FILE-*` (API-FILE-001..API-FILE-018)
 

@@ -966,7 +966,7 @@ async def zip_export(request: Request,
                     parent = os.path.dirname(filepath)
                     env_p = await gw.set_env(request, authorization)
                     async for entry in gf.gfls_generator(
-                            env_p, filepath, is_file):
+                            env_p, filepath, is_file, recursive=True):
                         if await request.is_disconnected():
                             stop_evt.set()
                         if stop_evt.is_set():

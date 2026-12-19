@@ -3369,3 +3369,64 @@ async def test_set_acl_rejects_symlink(mock_claims: Any, mock_exec: Any) -> None
     detail = response.json()["detail"]
     assert "symbolic link" in detail["message"].lower()
 
+
+def _make_gfls_proc(stdout: bytes, stderr: bytes = b"", returncode: int = 0) -> Mock:
+    """Create a mock subprocess returning gfls-like stdout/stderr lines."""
+    proc = Mock()
+    proc.returncode = returncode
+    lines = stdout.splitlines(keepends=True)
+
+    async def _stdout_iter() -> Any:
+        for line in lines:
+            yield line
+
+    proc.stdout = _stdout_iter()
+    proc.stderr = Mock()
+    stderr_lines = ([stderr] if stderr else []) + [b""]
+    proc.stderr.readline = AsyncMock(side_effect=stderr_lines)
+    proc.wait = AsyncMock(return_value=returncode)
+    return proc
+
+
+# ID: API-LIST-011
+@pytest.mark.asyncio
+async def test_gfls_generator_defaults_to_non_recursive() -> None:
+    """Verify gfls_generator does not pass -R unless recursive=True."""
+    with patch.object(
+        gfarm_commands,
+        "gfls",
+        new=AsyncMock(return_value=_make_gfls_proc(b"")),
+    ) as mock_gfls:
+        _ = [e async for e in gfarm_commands.gfls_generator({}, "/tmp", is_file=False)]
+    assert mock_gfls.call_count == 1
+    assert mock_gfls.call_args.args[3] is False
+
+
+# ID: API-LIST-012
+@pytest.mark.asyncio
+async def test_can_access_checks_target_without_recursion() -> None:
+    """Verify can_access invokes gfls_generator with recursive=False."""
+    with (
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=True, size=10, mtime=0
+                )
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfls",
+            new=AsyncMock(
+                return_value=_make_gfls_proc(
+                    b"r-- -rw-r--r-- 1 u g 10 Dec 6 07:13:00 2026 file.txt\n"
+                )
+            ),
+        ) as mock_gfls,
+    ):
+        assert await gfarm_commands.can_access({}, "/tmp/file.txt", "r") is True
+    assert mock_gfls.call_count == 1
+    assert mock_gfls.call_args.args[3] is False
+

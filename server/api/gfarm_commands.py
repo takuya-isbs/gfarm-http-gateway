@@ -572,7 +572,7 @@ async def gfls_generator(
         path: Any,
         is_file: Any,
         show_hidden: bool = True,
-        recursive: bool = True,
+        recursive: bool = False,
         long_format: bool = True,
         time_format: Literal['full', 'short'] = 'full',
         effperm: bool = False,
@@ -902,7 +902,9 @@ async def can_access(env: Any, path: Any, check_perm: Any="w") -> Any:
         info = await get_file_info(env, path)
     except Exception:
         return False
-    async for entry in gfls_generator(env, path, info.is_file, effperm=True):
+    async for entry in gfls_generator(
+        env, path, info.is_file, recursive=False, effperm=True
+    ):
         if (isinstance(entry, Gfls_Entry) and entry.perms is not None
                 and check_perm in entry.perms):
             return True
@@ -969,8 +971,9 @@ async def get_lsinfo(
     except Exception:
         info = FileInfo(exists=False, is_file=False, size=0, mtime=0)
 
-    async for entry in gfls_generator(env, path, info.is_file,
-                                      show_hidden=True):
+    async for entry in gfls_generator(
+        env, path, info.is_file, show_hidden=True, recursive=False
+    ):
         if not isinstance(entry, Gfls_Entry):
             continue
         entry.name = os.path.basename(path)
