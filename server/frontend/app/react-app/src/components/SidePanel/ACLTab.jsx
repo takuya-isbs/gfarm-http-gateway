@@ -42,16 +42,25 @@ function areAclEntriesEqual(a, b) {
     });
 }
 
-function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange }) {
+function ACLTab({
+    item,
+    active,
+    aclData,
+    isSymlink: isSymlinkProp,
+    refreshAcl,
+    refreshAttr,
+    onDirtyChange,
+}) {
     const title = "ACL";
     const { addNotification } = useNotifications();
+    const isSymlink = Boolean(isSymlinkProp ?? item?.is_sym);
     const [entries, setEntries] = useState([]);
     const [userList, setUserList] = useState([]);
     const [groupList, setGroupList] = useState([]);
 
     useEffect(() => {
         let cancelled = false;
-        if (active) {
+        if (active && !isSymlink) {
             async function fetchSuggestions() {
                 const users = await getUsers();
                 const groups = await getGroups();
@@ -74,19 +83,21 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
         return () => {
             cancelled = true;
         };
-    }, [active]);
+    }, [active, isSymlink]);
 
     useEffect(() => {
         if (aclData) setEntries(cloneAclEntries(aclData));
     }, [aclData, active]);
 
-    const isDirty = active && Boolean(aclData) && !areAclEntriesEqual(entries, aclData);
+    const isDirty =
+        !isSymlink && active && Boolean(aclData) && !areAclEntriesEqual(entries, aclData);
 
     useEffect(() => {
         onDirtyChange?.(isDirty);
     }, [isDirty, onDirtyChange]);
 
     const updateEntry = async () => {
+        if (isSymlink) return;
         for (const entry of entries) {
             if (entry.base) continue;
             if (entry.is_default) continue;
@@ -161,6 +172,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                                         className="btn btn-sm btn-close"
                                         aria-label="Close"
                                         onClick={() => removeEntry(i)}
+                                        disabled={isSymlink}
                                     ></button>
                                 </div>
                             )}
@@ -188,6 +200,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                                                 onChange={(e) =>
                                                     handleChange(i, "acl_type", e.target.value)
                                                 }
+                                                disabled={isSymlink}
                                             >
                                                 <option value="user">User</option>
                                                 <option value="group">Group</option>
@@ -216,7 +229,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                                                 suggestions={
                                                     entry.acl_type === "user" ? userList : groupList
                                                 }
-                                                disabled={entry.acl_type === "other"}
+                                                disabled={isSymlink || entry.acl_type === "other"}
                                             />
                                         </div>
                                     )}
@@ -235,6 +248,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                                                 handleChange(i, perm, e.target.checked)
                                             }
                                             id={`perm-${i}-${perm}`}
+                                            disabled={isSymlink}
                                         />
                                         <label
                                             className="form-check-label"
@@ -258,6 +272,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                                                 handleChange(i, "is_default", e.target.checked)
                                             }
                                             id={`default-${i}`}
+                                            disabled={isSymlink}
                                         />
                                         <label
                                             className="form-check-label"
@@ -273,6 +288,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                             className="btn btn-secondary btn-sm"
                             onClick={addEntry}
                             data-testid="add-acl-button"
+                            disabled={isSymlink}
                         >
                             + Add Entry
                         </button>
@@ -283,6 +299,7 @@ function ACLTab({ item, active, aclData, refreshAcl, refreshAttr, onDirtyChange 
                         className="btn btn-primary btn-sm "
                         onClick={updateEntry}
                         data-testid="update-acl-button"
+                        disabled={isSymlink}
                     >
                         Update
                     </button>
@@ -296,6 +313,7 @@ ACLTab.propTypes = {
     item: PropTypes.object,
     active: PropTypes.bool,
     aclData: PropTypes.array,
+    isSymlink: PropTypes.bool,
     refreshAcl: PropTypes.func,
     refreshAttr: PropTypes.func,
     onDirtyChange: PropTypes.func,

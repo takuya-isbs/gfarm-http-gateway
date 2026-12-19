@@ -7,7 +7,12 @@ function useGetAcl(item) {
     const [loading, setLoading] = useState(true);
 
     const fetchAcl = useCallback(async () => {
-        if (!item?.path) return;
+        if (!item?.path) {
+            setAclData([]);
+            setAclError(null);
+            setLoading(false);
+            return;
+        }
         try {
             setLoading(true);
             const res = await get_acl(item.path);

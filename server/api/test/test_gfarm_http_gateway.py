@@ -453,6 +453,14 @@ def make_mock_proc(mock: Any, stdout: bytes, stderr: bytes, returncode: int) -> 
         return stdout, stderr
     mock_proc.communicate = AsyncMock(side_effect=communicate)
 
+    # Simulate .stdout.read() and .stderr.readline() for pre-checks such as gfstat -l.
+    mock_proc.stdout = Mock()
+    mock_proc.stdout.read = AsyncMock(return_value=stdout)
+    mock_proc.stderr = Mock()
+    mock_proc.stderr.readline = AsyncMock(
+        side_effect=[stderr, b""] if stderr else [b""]
+    )
+
     # Simulate .wait()
     wait_future: asyncio.Future[Any] = asyncio.Future()
     wait_future.set_result(returncode)
@@ -3303,4 +3311,61 @@ async def test_zip_export_escapes_content_disposition_filename(
     cd = response.headers.get("content-disposition", "")
     assert 'filename="a\\"b\\\\c_' in cd
     assert "filename*=UTF-8''a%22b%5Cc_" in cd
+
+
+gfstat_symlink_stdout = """
+File: "/dir/link" -> "/dir/target"
+Size: 11            Filetype: symbolic link
+Mode: (0777)        Uid: ( user1)  Gid: (gfarmadm)
+Inode: 10           Gen: 1
+                    (000000000000000a0000000000000000)
+Links: 1            Ncopy: 0
+Access: 2025-02-10 18:27:33.191688265 +0000
+Modify: 2025-02-10 18:27:31.071120060 +0000
+Change: 2025-02-10 18:15:09.400000000 +0900
+"""
+
+
+# ID: API-FILE-018
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mock_exec",
+    [(gfstat_symlink_stdout.encode(), b"", 0)],
+    indirect=True,
+)
+async def test_change_attr_rejects_symlink(mock_claims: Any, mock_exec: Any) -> None:
+    """Reject PUT /attr/{path} mode updates on symbolic links with 400."""
+    response = client.put(
+        "/attr/dir/link",
+        json={"Mode": "644"},
+        headers=req_headers_oidc_auth,
+    )
+    assert response.status_code == 400
+    assert mock_exec.call_count == 1
+    args, _kwargs = mock_exec.call_args
+    assert args == ("gfstat", "-l", "/dir/link")
+    detail = response.json()["detail"]
+    assert "symbolic link" in detail["message"].lower()
+
+
+# ID: API-ACL-007
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mock_exec",
+    [(gfstat_symlink_stdout.encode(), b"", 0)],
+    indirect=True,
+)
+async def test_set_acl_rejects_symlink(mock_claims: Any, mock_exec: Any) -> None:
+    """Reject PUT /acl/{path} ACL updates on symbolic links with 400."""
+    response = client.put(
+        "/acl/dir/link",
+        json=parsed_acl,
+        headers=req_headers_oidc_auth,
+    )
+    assert response.status_code == 400
+    assert mock_exec.call_count == 1
+    args, _kwargs = mock_exec.call_args
+    assert args == ("gfstat", "-l", "/dir/link")
+    detail = response.json()["detail"]
+    assert "symbolic link" in detail["message"].lower()
 

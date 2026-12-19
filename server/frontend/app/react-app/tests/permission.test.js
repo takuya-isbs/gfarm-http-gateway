@@ -4,6 +4,7 @@ const {
     setupApiMocks,
     mockEndpoint,
     findNodeByPath,
+    findChildrenByPath,
     clickMenuItemFromView,
     symbolicToOctal,
     FRONTEND_URL,
@@ -264,4 +265,64 @@ test("Closes SidePanel without confirmation even with unsaved permission changes
     await sidepanel.locator(".btn-close").click();
     await expect(page.getByTestId("unsaved-changes-modal")).not.toBeVisible();
     await expect(sidepanel).toHaveClass(/hide/);
+});
+
+// ID: WEB-PERM-008
+test("Disables mode and ACL editing for symbolic links without requesting GET /acl", async ({
+    page,
+}) => {
+    const currentDirectory = "/documents";
+    const symlinkName = "link-to-report";
+    const symlinkPath = `${currentDirectory}/${symlinkName}`;
+    let aclRequests = 0;
+
+    const dirChildren = findChildrenByPath(mockState.fileStructure, currentDirectory);
+    dirChildren.push({
+        mode_str: "lrwxrwxrwx",
+        is_file: false,
+        is_dir: false,
+        is_sym: true,
+        linkname: `${currentDirectory}/report.docx`,
+        nlink: 1,
+        uname: "user1",
+        gname: "users",
+        size: 22,
+        mtime: 1717243200,
+        mtime_str: "Jun  1 12:00:00 2025",
+        name: symlinkName,
+        path: symlinkPath,
+    });
+
+    await page.route(`**/acl${symlinkPath}*`, async (route) => {
+        aclRequests += 1;
+        await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify({ acl: [] }),
+        });
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, symlinkName, "permissions");
+
+    const sidepanel = page.getByTestId("sidepanel");
+    const permstab = page.getByTestId("perms-tab");
+    await expect(permstab).toBeVisible();
+    await expect(permstab.locator("#perms-octal-input")).toBeDisabled();
+    await expect(permstab.getByTestId("update-perms-button")).toBeDisabled();
+
+    for (const who of ["owner", "group", "other"]) {
+        for (const perm of ["r", "w", "x"]) {
+            const checkbox = permstab.locator(`#perm-${who}-${perm}`);
+            await expect(checkbox).toBeChecked();
+            await expect(checkbox).toBeDisabled();
+        }
+    }
+
+    await sidepanel.getByRole("button", { name: "ACL" }).click();
+    const acltab = page.getByTestId("acl-tab");
+    await expect(acltab).toBeVisible();
+    await expect(acltab.getByTestId("add-acl-button")).toBeDisabled();
+    await expect(acltab.getByTestId("update-acl-button")).toBeDisabled();
+    expect(aclRequests).toBe(0);
 });

@@ -1429,6 +1429,29 @@ async def get_attr(gfarm_path: str,
             raise gfarm_http_error(opname, code, message, stdout, elist) from err
 
 
+async def _reject_if_symlink(env: Any, gfarm_path: str, opname: str) -> None:
+    """Reject mode/ACL modification requests targeting a symbolic link."""
+    proc = await gf.gfstat(env, gfarm_path, metadata=False, check_symlink=True)
+    elist: list[str] = []
+    stderr_task = asyncio.create_task(gf.log_stderr("gfstat", proc, elist))
+    data = await proc.stdout.read()
+    stdout = data.decode()
+    await stderr_task
+    return_code = await proc.wait()
+    if return_code != 0:
+        err = gf.classify_gfarm_error(elist)
+        raise raise_gfarm_http_error(opname, err, elist=elist)
+    st = gf.parse_gfstat(stdout)
+    if st.Filetype == "symbolic link":
+        raise gfarm_http_error(
+            opname,
+            status.HTTP_400_BAD_REQUEST,
+            f"Cannot modify symbolic link: {gfarm_path}",
+            "",
+            elist,
+        )
+
+
 @router.put("/attr/{gfarm_path:path}")
 async def change_attr(gfarm_path: str,
                       stat: gf.UpdateStat,
@@ -1443,6 +1466,7 @@ async def change_attr(gfarm_path: str,
     apiname = "/attr"
     if stat.Mode:
         opname = "gfchmod"
+        await _reject_if_symlink(env, gfarm_path, opname)
         gf.log_operation(env, request.method, apiname, opname,
                       (stat.Mode, gfarm_path))
         proc = await gf.gfchmod(env, gfarm_path, stat.Mode)
@@ -1499,6 +1523,7 @@ async def set_acl(gfarm_path: str,
     gw.check_csrf(request, x_csrf_token)
     gfarm_path = fullpath(gfarm_path)
     env = await gw.set_env(request, authorization)
+    await _reject_if_symlink(env, gfarm_path, opname)
     user = gf.get_user_from_env(env)
     ipaddr = gf.get_client_ip_from_env(env)
     logger.debug(f"{ipaddr}:0 user={user}, cmd={opname}, path={gfarm_path}")

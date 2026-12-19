@@ -28,9 +28,18 @@ function permissionsToOctal(p) {
     return `${special}${owner}${group}${other}`.replace(/^0+/, "") || "0";
 }
 
-function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirtyChange }) {
+function PermsTab({
+    item,
+    active,
+    detailContent,
+    isSymlink: isSymlinkProp,
+    refreshAttr,
+    refreshAcl,
+    onDirtyChange,
+}) {
     const title = "Perms";
     const { addNotification } = useNotifications();
+    const isSymlink = Boolean(isSymlinkProp ?? (item?.is_sym || detailContent?.LinkPath));
     const [octal, setOctal] = useState("644");
     const [permissions, setPermissions] = useState({
         owner: { r: true, w: true, x: false },
@@ -57,7 +66,7 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirt
         }
     }, [detailContent, active]);
 
-    const isDirty = active && savedOctal !== null && octal !== savedOctal;
+    const isDirty = !isSymlink && active && savedOctal !== null && octal !== savedOctal;
 
     useEffect(() => {
         onDirtyChange?.(isDirty);
@@ -91,6 +100,7 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirt
     };
 
     const handleApply = async () => {
+        if (isSymlink) return;
         const error = await changeMode(item.path, octal);
         if (error) addNotification(title, error, "error");
         refreshAttr();
@@ -112,6 +122,7 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirt
                     onChange={(e) => handleOctalChange(e.target.value)}
                     className="form-control form-control-sm"
                     placeholder="e.g. 755"
+                    disabled={isSymlink}
                 />
             </div>
 
@@ -141,9 +152,10 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirt
                                         <input
                                             type="checkbox"
                                             className="form-check-input"
-                                            checked={permissions[name][perm]}
+                                            checked={isSymlink ? true : permissions[name][perm]}
                                             onChange={() => toggle(name, perm)}
                                             id={`perm-${name}-${perm}`}
+                                            disabled={isSymlink}
                                         />
                                     </td>
                                 ))}
@@ -178,6 +190,7 @@ function PermsTab({ item, active, detailContent, refreshAttr, refreshAcl, onDirt
                     className="btn btn-sm btn-primary"
                     onClick={handleApply}
                     data-testid="update-perms-button"
+                    disabled={isSymlink}
                 >
                     Update
                 </button>
@@ -192,6 +205,7 @@ PermsTab.propTypes = {
     item: PropTypes.object,
     active: PropTypes.bool,
     detailContent: PropTypes.object,
+    isSymlink: PropTypes.bool,
     refreshAttr: PropTypes.func,
     refreshAcl: PropTypes.func,
     onDirtyChange: PropTypes.func,

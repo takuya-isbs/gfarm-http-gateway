@@ -266,9 +266,9 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (32) | `Src1, Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (33) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
-| `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
+| `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (18) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (12) | `Src1` | `Run1, Run5` |
-| `API-ACL-*` | ACL, users, and groups endpoints (6) | `Src1` | `Run1, Run5` |
+| `API-ACL-*` | ACL, users, and groups endpoints (7) | `Src1` | `Run1, Run5` |
 | `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
 | `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
@@ -278,7 +278,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (32) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-FILE-*` | Create dir/symlink, delete, move, rename, copy (24) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-XFER-*`, `WEB-FLV-012` | Upload, download, and `gfptar` archive operations (28) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-PERM-*` | File and directory permissions (7) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-PERM-*` | File and directory permissions (8) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-ACL-*` | ACL management (8) | `Src5` | `Run3, Run4, Run5` |
 | `E2E-CLI-*` | Real-Gfarm CLI operations via `gfarm-http` (21) | `Src6` | `Run6, Run7` |
 | `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (3) | `Src7` | `Run7, Run8` |
@@ -468,7 +468,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-009`: `test_gfls_generator_merges_newline_in_filename`
 - `API-LIST-010`: `test_dir_list_long_format_false_respects_output_format`
 
-#### `API-FILE-*` (API-FILE-001..API-FILE-016)
+#### `API-FILE-*` (API-FILE-001..API-FILE-018)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -489,6 +489,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-015`: `test_move_rejects_control_characters_in_path`
 - `API-FILE-016`: `test_file_download_empty_file_returns_200`
 - `API-FILE-017`: `test_fullpath_restores_dot_gfarm_prefix`
+- `API-FILE-018`: `test_change_attr_rejects_symlink`
 
 #### `API-ARCH-*` (API-ARCH-001..API-ARCH-013)
 
@@ -507,7 +508,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ARCH-012`: `test_stateless_mode_disables_zip_and_gfptar`
 - `API-ARCH-013`: `test_zip_export_escapes_content_disposition_filename`
 
-#### `API-ACL-*` (API-ACL-001..API-ACL-006)
+#### `API-ACL-*` (API-ACL-001..API-ACL-007)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -517,6 +518,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ACL-004`: `test_get_users_with_long_format`
 - `API-ACL-005`: `test_get_groups`
 - `API-ACL-006`: `test_get_group_with_long_format`
+- `API-ACL-007`: `test_set_acl_rejects_symlink`
 
 #### `API-REDIS-*` (API-REDIS-001..API-REDIS-006)
 
@@ -775,7 +777,7 @@ Location: `server/frontend/app/react-app/tests/gfptar.test.js`
 - `WEB-GFPTAR-009`: `Cancels an ongoing gfptar operation`
 - `WEB-GFPTAR-010`: `Shows error status when gfptar stream emits an error string`
 
-#### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-007)
+#### `WEB-PERM-*` (WEB-PERM-001..WEB-PERM-008)
 
 Location: `server/frontend/app/react-app/tests/permission.test.js`
 
@@ -786,6 +788,7 @@ Location: `server/frontend/app/react-app/tests/permission.test.js`
 - `WEB-PERM-005`: `Toggles individual permission checkboxes and reflect the octal value`
 - `WEB-PERM-006`: `Confirms before switching tabs with unsaved permission changes`
 - `WEB-PERM-007`: `Closes SidePanel without confirmation even with unsaved permission changes`
+- `WEB-PERM-008`: `Disables mode and ACL editing for symbolic links without requesting GET /acl`
 
 #### `WEB-ACL-*` (WEB-ACL-001..WEB-ACL-008)
 

@@ -62,7 +62,10 @@ function SidePanel({ show, item, onHide, showTab = "detail" }) {
         true,
         true
     );
-    const { aclData, aclError, refreshAcl, aclLoading } = useGetAcl(show ? item : null);
+    const isSymlink = Boolean(item?.is_sym || detailContent?.LinkPath);
+    const { aclData, aclError, refreshAcl, aclLoading } = useGetAcl(
+        show && item && !item.is_sym ? item : null
+    );
     const { addNotification } = useNotifications();
     const tabs = [
         { key: "detail", label: "Detail" },
@@ -154,6 +157,7 @@ function SidePanel({ show, item, onHide, showTab = "detail" }) {
                                 item={item}
                                 active={Boolean(show) && activeTab === "perms"}
                                 detailContent={detailContent}
+                                isSymlink={isSymlink}
                                 refreshAttr={refreshAttr}
                                 refreshAcl={refreshAcl}
                                 onDirtyChange={setPermsDirty}
@@ -163,6 +167,7 @@ function SidePanel({ show, item, onHide, showTab = "detail" }) {
                                 active={Boolean(show) && activeTab === "acl"}
                                 aclData={aclData}
                                 aclError={aclError}
+                                isSymlink={isSymlink}
                                 refreshAcl={refreshAcl}
                                 refreshAttr={refreshAttr}
                                 onDirtyChange={setAclDirty}

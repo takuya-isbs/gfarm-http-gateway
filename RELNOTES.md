@@ -140,6 +140,12 @@
 
 ## Bug fix
 
+* API/Web UI: reject mode and ACL updates (`PUT /attr/{path}` and
+  `PUT /acl/{path}`) targeting symbolic links with `400 Bad Request` so link
+  targets are not modified unintentionally; in the Web UI, disable editing in
+  the `Perms` (keeping RWX checked and grayed out) and `ACL` tabs for symbolic
+  links and skip requesting `GET /acl/{path}` for known symbolic links
+
 * API: escape `"` and `\` and emit RFC 5987 `filename*` in
   `Content-Disposition` headers for `GET /file` and `POST /zip` downloads
 
