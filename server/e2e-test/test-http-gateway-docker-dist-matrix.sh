@@ -78,6 +78,7 @@ variants=(
     "http-gw-apache-https (CLI)|https://http-gw-apache-https|true|cli-only"
     "http-gw-python-ver-min (CLI)|http://http-gw-python-ver-min:8000|false|cli-only"
     "http-gw-python-ver-max (CLI)|http://http-gw-python-ver-max:8000|false|cli-only"
+    "http-gw-legacy-conf (CLI)|http://http-gw-legacy-conf:8000|false|cli-only"
     "http-gw-systemd (CLI)|http://http-gw-systemd:8000|false|cli-only"
     "http-gw-stateless (Web UI)|https://http-gw-stateless-https|true|stateless"
 )

@@ -741,7 +741,15 @@ def load_config(
         non_empty_keys=CONF_NON_EMPTY_KEYS,
     )
     if not is_toml:
-        format_conf(merged_dict, CONF_REQUIRED_KEYS)
+        format_keys = [
+            *CONF_REQUIRED_KEYS,
+            *(
+                k
+                for k in ("GFARM_HTTP_TOKEN_ISSUERS", "GFARM_HTTP_OIDC_ISSUERS")
+                if k in merged_dict
+            ),
+        ]
+        format_conf(merged_dict, format_keys)
     app_config = _build_app_config(
         merged_dict, env_map, default_oidc_template, logger_obj=logger_obj
     )

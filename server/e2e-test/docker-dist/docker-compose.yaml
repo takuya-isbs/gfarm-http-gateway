@@ -104,6 +104,35 @@ services:
       redis:
         condition: service_healthy
 
+  # Verify backward compatibility with the v0.2 legacy .conf format (including
+  # placeholder expansion in GFARM_HTTP_TOKEN_ISSUERS).
+  http-gw-legacy-conf:
+    healthcheck: *http-gw-healthcheck
+    image: gfarm-http-gateway-docker-dist:python${GFARM_HTTP_PYTHON_VER_MAX}
+    pull_policy: never
+    command: ["--host", "0.0.0.0", "--port", "8000", "--forwarded-allow-ips=*"]
+    environment:
+      GFARM_HTTP_GFARM_CONFIG_FILE: /config/gfarm2.conf
+      GFARM_HTTP_REDIS_HOST: redis
+      GFARM_HTTP_REDIS_PASSWORD: ${GFARM_HTTP_REDIS_PASSWORD:?Set in docker/dist/http-gateway/.env}
+    volumes:
+      - ${GFARM_HTTP_GATEWAY_E2E_CONFIG_DIR:?Set by docker/dist/http-gateway/Makefile}/gfarm-http-gateway-v0.2-legacy.conf:/config/gfarm-http-gateway.conf:ro
+      - ${GFARM_HTTP_GATEWAY_CONFIG_DIR:?Set by docker/dist/http-gateway/Makefile}/gfarm2.conf-for-docker-dist:/config/gfarm2.conf:ro
+      - type: bind
+        source: ${DOCKER_DIST_CERT_DIR:?Set by docker/dist/http-gateway/Makefile}
+        target: /config/certs
+        read_only: true
+        bind:
+          create_host_path: false
+    networks:
+      gfarm_net:
+        aliases:
+          - http-gw-legacy-conf
+      redis_net:
+    depends_on:
+      redis:
+        condition: service_healthy
+
   http-gw-systemd:
     healthcheck: *http-gw-healthcheck
     image: gfarm-http-gateway-docker-dist:systemd

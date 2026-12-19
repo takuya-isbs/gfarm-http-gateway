@@ -13,7 +13,7 @@ DOCKER_DIST_NESTED_MAKE := $(MAKE)
 HTTP_GW_COMPOSE_READY_TIMEOUT_SECONDS = 120
 HTTP_GW_COMPOSE_WAIT_FLAGS = --wait --wait-timeout $(HTTP_GW_COMPOSE_READY_TIMEOUT_SECONDS)
 
-.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-apache test-e2e-chained-proxy test-e2e-high-load test-e2e-python-ver-min test-e2e-python-ver-max test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache clean-old-playwright-images clean-baked-images
+.PHONY: help-integration-test bake-images compose-config compose-up compose-up-nobuild compose-up-matrix-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-legacy-conf-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild pull update-keycloak-config test-e2e test-e2e-matrix test-e2e-https test-e2e-apache test-e2e-chained-proxy test-e2e-high-load test-e2e-python-ver-min test-e2e-python-ver-max test-e2e-legacy-conf test-e2e-systemd test-e2e-stateless list-webui-cases test-webui clean-test-cache clean-old-playwright-images clean-baked-images
 
 GFARM_HTTP_GATEWAY_SAMPLE_DIR := $(abspath $(GFARM_HTTP_GATEWAY_DIR)/server)
 export GFARM_HTTP_GATEWAY_SAMPLE_DIR
@@ -40,6 +40,7 @@ help-integration-test:
 	@echo "make test-e2e-high-load BIG_SIZE=$(BIG_SIZE) BIG_NUM=$(BIG_NUM) SMALL_SIZE=$(SMALL_SIZE) SMALL_NUM=$(SMALL_NUM) SMALL_JOBS=$(SMALL_JOBS) ROUTES=$(ROUTES) - test selected routes (ROUTES=ALL runs all five)"
 	@echo "make test-e2e-python-ver-min - run the CLI suite against the minimum Python gateway ($(GFARM_HTTP_PYTHON_VER_MIN))"
 	@echo "make test-e2e-python-ver-max - run the CLI suite against the maximum Python gateway ($(GFARM_HTTP_PYTHON_VER_MAX))"
+	@echo "make test-e2e-legacy-conf - run the CLI suite against the v0.2 legacy .conf gateway"
 	@echo "make test-e2e-systemd - run the CLI suite against the systemd-managed gateway"
 	@echo "make test-e2e-stateless - start stateless HTTPS and run its Web UI test"
 	@echo "The matrix and its individual variants share test-e2e-matrix.log and ask before overwriting it."
@@ -62,14 +63,15 @@ compose-config:
 
 compose-up-python-ver-min-nobuild: HTTP_GW_SERVICES = http-gw-python-ver-min
 compose-up-python-ver-max-nobuild: HTTP_GW_SERVICES = http-gw nginx
+compose-up-legacy-conf-nobuild: HTTP_GW_SERVICES = http-gw-legacy-conf
 compose-up-systemd-nobuild: HTTP_GW_SERVICES = http-gw-systemd
 compose-up-stateless-nobuild: HTTP_GW_SERVICES = nginx-stateless
 compose-up-apache-nobuild: HTTP_GW_SERVICES = http-gw apache
 compose-up-chained-nobuild: HTTP_GW_SERVICES = http-gw nginx-mid nginx-front apache-mid apache-front
 
-compose-up-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-systemd-nobuild compose-up-apache-nobuild compose-up-chained-nobuild: HTTP_GW_RECREATE = --force-recreate
+compose-up-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-legacy-conf-nobuild compose-up-systemd-nobuild compose-up-apache-nobuild compose-up-chained-nobuild: HTTP_GW_RECREATE = --force-recreate
 
-compose-up-nobuild compose-up-matrix-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild:
+compose-up-nobuild compose-up-matrix-nobuild compose-up-python-ver-min-nobuild compose-up-python-ver-max-nobuild compose-up-legacy-conf-nobuild compose-up-systemd-nobuild compose-up-stateless-nobuild compose-up-apache-nobuild compose-up-chained-nobuild:
 	$(COMPOSE) up --no-build $(HTTP_GW_COMPOSE_WAIT_FLAGS) $(HTTP_GW_RECREATE) $(HTTP_GW_SERVICES)
 
 pull:
@@ -118,6 +120,10 @@ test-e2e-python-ver-min:
 # Test IDs: E2E-PYTHON-VER-MAX-001
 test-e2e-python-ver-max:
 	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-python-ver-max"
+
+# Test IDs: E2E-LEGACY-CONF-001
+test-e2e-legacy-conf:
+	"$(GFARM_HTTP_GATEWAY_DIR)/server/e2e-test/test-http-gateway-docker-dist-matrix.sh" --variant "http-gw-legacy-conf"
 
 # Test IDs: E2E-SYSTEMD-001
 test-e2e-systemd:

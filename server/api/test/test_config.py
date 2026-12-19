@@ -878,3 +878,36 @@ def test_logging_access_and_audit_log_flags(tmp_path: Path) -> None:
     )
     assert cfg_env.logging.access_log is False
     assert cfg_env.logging.audit_log is True
+
+
+# ID: API-CONF-031
+def test_legacy_conf_expands_token_issuers_placeholders(tmp_path: Path) -> None:
+    sample_text = (SERVER_DIR / "gfarm-http-gateway.conf.sample").read_text(
+        encoding="utf-8"
+    )
+    conf_path = tmp_path / "legacy.conf"
+    conf_path.write_text(
+        sample_text
+        + "\n"
+        + (
+            f'GFARM_HTTP_GFARM_CONFIG_FILE="{DUMMY_GFARM_CONF}"\n'
+            'GFARM_HTTP_TMPDIR="/tmp/gfarm-http-test"\n'
+            'GFARM_HTTP_ORIGINS="http://localhost:8000"\n'
+            'GFARM_HTTP_SESSION_SECRET="test-secret"\n'
+            'GFARM_HTTP_OIDC_CLIENT_ID="hpci-pub"\n'
+            'GFARM_HTTP_KEYCLOAK_SERVER="https://keycloak:8443"\n'
+            'GFARM_HTTP_KEYCLOAK_REALM="HPCI"\n'
+            'GFARM_HTTP_KEYCLOAK_RELATIVE_PATH="/auth"\n'
+            'GFARM_HTTP_OIDC_BASE_URL='
+            '"{GFARM_HTTP_KEYCLOAK_SERVER}{GFARM_HTTP_KEYCLOAK_RELATIVE_PATH}'
+            '/realms/{GFARM_HTTP_KEYCLOAK_REALM}"\n'
+            'GFARM_HTTP_OIDC_META_URL='
+            '"{GFARM_HTTP_OIDC_BASE_URL}/.well-known/openid-configuration"\n'
+            'GFARM_HTTP_TOKEN_ISSUERS="{GFARM_HTTP_OIDC_BASE_URL}"\n'
+        ),
+        encoding="utf-8",
+    )
+    cfg = gw_config.load_config(str(conf_path), env={})
+    assert cfg.oidc_providers[0].issuers == [
+        "https://keycloak:8443/auth/realms/HPCI"
+    ]

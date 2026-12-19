@@ -3,6 +3,7 @@ pub_client_urls+:
   - http://http-gw:8000/*
   - http://http-gw-python-ver-min:8000/*
   - http://http-gw-python-ver-max:8000/*
+  - http://http-gw-legacy-conf:8000/*
   - http://http-gw-systemd:8000/*
   - http://http-gw-stateless:8000/*
   - https://http-gw-stateless-https/*
