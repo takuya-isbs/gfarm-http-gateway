@@ -2,6 +2,25 @@
 
 [Unreleased]
 
+## Upgrade notes (from v0.2.0)
+
+* Ensure the gateway configuration file and `GFARM_HTTP_GFARM_CONFIG_FILE`
+  exist and `GFARM_HTTP_GFARM_CONFIG_FILE` is non-empty (empty or missing
+  files now fail startup).
+* Ensure `GFARM_HTTP_TMPDIR` contains a delimited `tmp`/`temp` path token, is
+  owned by the running user, and uses mode `0700` (validated at startup).
+* Set `[auth].login_type = "password"` (`GFARM_HTTP_LOGIN_TYPE=password`) if
+  using password login, as OIDC and password login are now mutually exclusive
+  (default: `"oidc"`).
+* If you use a custom `/config/templates/login.html`, consider recreating it
+  based on the new `server/templates/login.html` (re-applying any
+  customizations) to support `login_type` toggling, multiple OIDC providers,
+  and Gfarm username selection.
+* Custom overrides of the image's `server/templates/index.html` (debug page)
+  must be renamed to `debug.html`.
+* Enable `[logging].access_log = true` (`GFARM_HTTP_ACCESS_LOG=true`) if you
+  still need `uvicorn.access` logs (disabled by default).
+
 ## New configuration directive
 
 * API/Auth: add TOML configuration support (`gfarm-http-gateway.toml` as default, keeping
