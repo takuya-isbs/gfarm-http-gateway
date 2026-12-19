@@ -603,12 +603,12 @@ Location: `server/frontend/app/react-app/tests/login.test.js`
 - `WEB-AUTH-007`: `[Android] Triggers install prompt when A2HS button is clicked`
 - `WEB-AUTH-008`: `[iOS] Shows instructions modal when A2HS button is clicked`
 - `WEB-AUTH-009`: `[Desktop] Hides A2HS button`
-- `WEB-AUTH-010`: `Fetches CSRF token and submit password login`
-- `WEB-AUTH-011`: `Fetches auth state`
-- `WEB-AUTH-012`: `Fetches access token`
-- `WEB-AUTH-013`: `Logs out via logout endpoint`
-- `WEB-AUTH-014`: `Serves root endpoint`
-- `WEB-AUTH-015`: `Serves debug endpoint`
+- `WEB-AUTH-010` (retired): removed mock-only `page.evaluate(fetch)` check; covered by API tests (`API-CSRF-003` etc.)
+- `WEB-AUTH-011` (retired): removed mock-only `page.evaluate(fetch)` check; server OIDC callback endpoint
+- `WEB-AUTH-012` (retired): removed mock-only `page.evaluate(fetch)` check; server access token endpoint
+- `WEB-AUTH-013` (retired): removed mock-only `page.evaluate(fetch)` check; covered by API tests (`API-CSRF-003` etc.)
+- `WEB-AUTH-014` (retired): removed mock-only `page.goto` check against fixed 200 mock
+- `WEB-AUTH-015` (retired): removed mock-only `page.evaluate(fetch)` check; debug page endpoint
 - `WEB-AUTH-016`: `Retries transient HTTP statuses in apiFetch and skips non-transient statuses`
 - `WEB-AUTH-017`: `Attaches X-CSRF-Token only for state-changing methods in apiFetch`
 
