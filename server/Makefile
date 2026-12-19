@@ -100,13 +100,20 @@ update-package-lock:
 	if [ -n "$$pw_ver" ]; then \
 		sed -i -E "s|(mcr\.microsoft\.com/playwright:v)[0-9]+(\.[0-9]+)*|\1$$pw_ver|" e2e-test/playwright-docker-image.txt; \
 	fi
-	# Record the active Node.js version (without downloading it) when the major matches.
-	# In CI, actions/setup-node resolves the latest version for the configured major first.
-	@node_ver=$$(node -p "process.versions.node"); \
-	current_major=$$(cut -d. -f1 node-version.txt 2>/dev/null || true); \
-	if [ -n "$$node_ver" ] && [ -n "$$current_major" ] && [ "$${node_ver%%.*}" = "$$current_major" ]; then \
-		printf '%s\n' "$$node_ver" > node-version.txt; \
-	fi
+	# Record the active Node.js version (without downloading it) when the major matches
+	# and it is newer than node-version.txt (to avoid downgrades from stale caches).
+	# In CI, actions/setup-node (check-latest: true) resolves the latest version first.
+	@node -e '\
+	  const fs = require("fs"); \
+	  const file = "node-version.txt"; \
+	  const active = process.versions.node; \
+	  const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : ""; \
+	  const parse = (v) => v.split(".").map(Number); \
+	  const a = parse(active), c = parse(current); \
+	  if (a.length === 3 && c.length === 3 && a[0] === c[0] && \
+	      (a[1] > c[1] || (a[1] === c[1] && a[2] > c[2]))) { \
+	    fs.writeFileSync(file, active + "\n"); \
+	  }'
 
 clear-venv:
 	rm -rf ./venv
