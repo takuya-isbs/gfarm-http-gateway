@@ -2299,6 +2299,11 @@ async def test_set_acl(mock_claims: Any, mock_setfacl: Any) -> None:
     args, kwargs = mock_setfacl.call_args
     assert args == ('gfsetfacl', '-b', '-M', '-', '/dir/testfile.txt')
     assert response.text == no_stdout
+    stdin_bytes = mock_setfacl.return_value.communicate.call_args.kwargs["input"]
+    stdin_text = stdin_bytes.decode()
+    assert "user::rwx" in stdin_text
+    assert "group::r-x" in stdin_text
+    assert "other::r-x" in stdin_text
 
 
 # ID: API-ACL-003
@@ -2589,6 +2594,29 @@ def test_csrf_enforced_on_login_passwd_and_logout_endpoints() -> None:
     bad_logout = client.post("/logout", follow_redirects=False)
     assert bad_logout.status_code == 403
     assert "csrf" in bad_logout.text.lower()
+
+
+# ID: API-CSRF-005
+@pytest.mark.parametrize(
+    ("method", "url", "json_body"),
+    [
+        ("PUT", "/dir/testdir", None),
+        ("DELETE", "/dir/testdir", None),
+        ("DELETE", "/file/test.txt", None),
+        ("POST", "/move", {"source": "/a", "destination": "/b"}),
+        ("PUT", "/copy", {"source": "/a", "destination": "/b"}),
+        ("POST", "/symlink", {"source": "/a", "destination": "/b"}),
+        ("PUT", "/attr/test.txt", {"Mode": "644"}),
+        ("PUT", "/acl/test.txt", parsed_acl),
+    ],
+)
+def test_state_changing_endpoints_require_csrf_without_auth_header(
+    method: str, url: str, json_body: dict[str, Any] | None
+) -> None:
+    """Reject cookie/anonymous state-changing requests missing X-CSRF-Token."""
+    response = client.request(method, url, json=json_body)
+    assert response.status_code == 403
+    assert "csrf" in response.text.lower()
 
 
 # ID: API-TMPDIR-001

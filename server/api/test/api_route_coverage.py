@@ -189,10 +189,14 @@ def _path_parameter_values(route: str, request_path: str) -> dict[str, list[str]
     for index, route_part in enumerate(route_parts):
         if route_part.startswith("{") and route_part.endswith("}"):
             name = route_part[1:-1].split(":", 1)[0]
-            parts = request_parts[index:]
-            values[name] = ["/".join(parts)] if parts else []
             if index == len(route_parts) - 1:
+                parts = request_parts[index:]
+                values[name] = ["/".join(parts)] if parts else []
                 break
+            if index < len(request_parts):
+                values[name] = [request_parts[index]]
+            else:
+                values[name] = []
     return values
 
 
@@ -229,17 +233,25 @@ def _overall_rate(client_report: dict[str, Any]) -> float:
     return float(covered / total) if total else 1.0
 
 
+def _baseline_regressions(
+    report: dict[str, Any], baseline: dict[str, Any]
+) -> list[tuple[str, str, float, float]]:
+    """Collect (client, section, current_rate, baseline_rate) regressions."""
+    regressions: list[tuple[str, str, float, float]] = []
+    for client in CLIENTS:
+        for section in ("operations", "parameters", "values"):
+            current_rate = _rate(report[client][section])
+            baseline_rate = _rate(baseline[client][section])
+            if current_rate < baseline_rate:
+                regressions.append((client, section, current_rate, baseline_rate))
+    return regressions
+
+
 def coverage_below_baseline(
     report: dict[str, Any], baseline: dict[str, Any]
 ) -> bool:
     """Return whether any client coverage rate fell below its baseline."""
-    for client in CLIENTS:
-        for section in ("operations", "parameters", "values"):
-            current = report[client][section]
-            previous = baseline[client][section]
-            if _rate(current) < _rate(previous):
-                return True
-    return False
+    return bool(_baseline_regressions(report, baseline))
 
 
 def _rate(section: dict[str, Any]) -> float:
@@ -266,19 +278,14 @@ def _print_report(report: dict[str, Any], baseline: dict[str, Any]) -> int:
             for item in client_report["missing"][section]:
                 print(f"    missing: {item}")
     combined_rate = _overall_rate(report["combined"])
-    below_baseline = False
-    for client in CLIENTS:
-        for section in ("operations", "parameters", "values"):
-            current_rate = _rate(report[client][section])
-            baseline_rate = _rate(baseline[client][section])
-            if current_rate < baseline_rate:
-                below_baseline = True
-                print(
-                    f"coverage below baseline: {client} {section} "
-                    f"{current_rate:.1%} < {baseline_rate:.1%}",
-                    file=sys.stderr,
-                )
-    if below_baseline:
+    regressions = _baseline_regressions(report, baseline)
+    for client, section, current_rate, baseline_rate in regressions:
+        print(
+            f"coverage below baseline: {client} {section} "
+            f"{current_rate:.1%} < {baseline_rate:.1%}",
+            file=sys.stderr,
+        )
+    if regressions:
         print(
             f"OpenAPI combined coverage: {combined_rate:.1%}",
             file=sys.stderr,

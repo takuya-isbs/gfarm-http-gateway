@@ -267,10 +267,10 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (33) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (12) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (23) | `Src1` | `Run1, Run5` |
-| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (12) | `Src1` | `Run1, Run5` |
+| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (14) | `Src1` | `Run1, Run5` |
 | `API-ACL-*` | ACL, users, and groups endpoints (8) | `Src1` | `Run1, Run5` |
-| `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
-| `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
+| `API-REDIS-*` | Redis client locks and operations (7) | `Src2` | `Run1, Run5` |
+| `API-COV-*` | OpenAPI route coverage analyzer (6) | `Src2` | `Run1, Run5` |
 | `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
 | `CLI-UNIT-*` | Go client HTTP method, timeout, path encoding & header redaction unit tests (8) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
@@ -401,6 +401,7 @@ Location: `server/api/test/test_chunked_session.py`
 - `API-AUTH-031`: `test_custom_login_template_includes_partials_with_fallback`
 - `API-AUTH-032`: `test_login_page_reflects_ui_text_config`
 - `API-AUTH-033`: `test_login_page_reflects_custom_ui_images`
+- `API-AUTH-034`: `test_chunked_session_handles_three_chunks_and_clear`
 
 #### `API-OIDC-*` (API-OIDC-001..API-OIDC-014)
 
@@ -421,7 +422,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-OIDC-013`: `test_oidc_username_selection_disabled_rejects_username`
 - `API-OIDC-014`: `test_oidc_username_selection_allowed_list_enforces_whitelist`
 
-#### `API-CSRF-*` (API-CSRF-001..API-CSRF-004)
+#### `API-CSRF-*` (API-CSRF-001..API-CSRF-005)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -429,6 +430,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CSRF-002`: `test_csrf_skipped_for_authorization_header_requests`
 - `API-CSRF-003`: `test_csrf_enforced_on_login_passwd_and_logout_endpoints`
 - `API-CSRF-004`: `test_readonly_get_routes_do_not_call_check_csrf`
+- `API-CSRF-005`: `test_state_changing_endpoints_require_csrf_without_auth_header`
 
 #### `API-TMPDIR-*` (API-TMPDIR-001..API-TMPDIR-006)
 
@@ -542,7 +544,7 @@ Location: `server/api/test/test_redis_client.py`
 - `API-REDIS-006`: `test_ping_logs_error_and_reraises_on_connection_failure`
 - `API-REDIS-007`: `test_redis_client_propagates_errors`
 
-#### `API-COV-*` (API-COV-001..API-COV-005)
+#### `API-COV-*` (API-COV-001..API-COV-006)
 
 Location: `server/api/test/test_api_route_coverage.py`
 
@@ -551,6 +553,7 @@ Location: `server/api/test/test_api_route_coverage.py`
 - `API-COV-003`: `test_analyze_coverage_counts_operations_parameters_and_values_per_client`
 - `API-COV-004`: `test_coverage_below_baseline_detects_new_operation_and_flag`
 - `API-COV-005`: `test_analyze_coverage_counts_enum_path_parameter_values`
+- `API-COV-006`: `test_analyze_coverage_extracts_non_trailing_path_parameter`
 
 #### `API-AUDIT-*` (API-AUDIT-001..API-AUDIT-008)
 
@@ -665,6 +668,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-NAV-013`: `Navigates to parent directory with parent-dir-button and disables it at root`
 - `WEB-NAV-014`: `Navigates to root and warns on home-button click when home_directory is not set`
 - `WEB-NAV-015`: `Falls back to root with warning on initial visit and home-button click when home_directory does not exist`
+- `WEB-NAV-016`: `Reloads the current directory using the reload button between home and parent buttons`
 - `WEB-NAV-016`: `Displays warning, error, and badge contrast classes as expected in dark mode`
 
 #### `WEB-DETAIL-*` (WEB-DETAIL-001..WEB-DETAIL-003)

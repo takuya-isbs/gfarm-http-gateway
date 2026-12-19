@@ -97,3 +97,44 @@ def test_chunked_session_accepts_multiple_cookie_headers() -> None:
         "value": session_value,
         "other": "preserved",
     }
+
+
+# ID: API-AUTH-034
+def test_chunked_session_handles_three_chunks_and_clear() -> None:
+    app = FastAPI()
+    app.add_middleware(ChunkedSessionMiddleware, secret_key="test-secret")
+    large_value = "z" * 10000
+
+    @app.post("/set")
+    def set_large(request: Request) -> JSONResponse:
+        request.session["big"] = large_value
+        return JSONResponse({"ok": True})
+
+    @app.get("/get")
+    def get_large(request: Request) -> JSONResponse:
+        return JSONResponse({"len": len(request.session.get("big", ""))})
+
+    @app.post("/clear")
+    def clear_session(request: Request) -> JSONResponse:
+        request.session.clear()
+        return JSONResponse({"ok": True})
+
+    client = TestClient(app)
+    res_set = client.post("/set")
+    assert res_set.status_code == 200
+    chunk_names = {
+        hdr.split("=", 1)[0]
+        for hdr in res_set.headers.get_list("set-cookie")
+        if hdr.startswith("session.")
+    }
+    assert {"session.0", "session.1", "session.2"}.issubset(chunk_names)
+    assert client.get("/get").json()["len"] == 10000
+
+    res_clear = client.post("/clear")
+    assert res_clear.status_code == 200
+    cleared = res_clear.headers.get_list("set-cookie")
+    for idx in range(3):
+        assert any(
+            c.startswith(f"session.{idx}=; ") and "Max-Age=0" in c for c in cleared
+        )
+    assert client.get("/get").json()["len"] == 0

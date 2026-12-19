@@ -134,3 +134,32 @@ def test_analyze_coverage_counts_enum_path_parameter_values() -> None:
     assert report["cli"]["missing"]["values"] == [
         "GET /mode/{mode} mode=safe"
     ]
+
+
+# ID: API-COV-006
+def test_analyze_coverage_extracts_non_trailing_path_parameter() -> None:
+    openapi = {
+        "paths": {
+            "/mode/{mode}/items/{item}": {
+                "get": {
+                    "parameters": [
+                        {"name": "mode", "in": "path",
+                         "schema": {"type": "string", "enum": ["fast", "safe"]}},
+                        {"name": "item", "in": "path",
+                         "schema": {"type": "string"}},
+                    ],
+                },
+            },
+        },
+    }
+    requests = [
+        {"client": "cli", "method": "GET", "path": "/mode/fast/items/doc1"},
+    ]
+
+    report = analyze_coverage(openapi, requests)
+
+    assert report["cli"]["parameters"] == {"covered": 2, "total": 2}
+    assert report["cli"]["values"] == {"covered": 1, "total": 2}
+    assert report["cli"]["missing"]["values"] == [
+        "GET /mode/{mode}/items/{item} mode=safe"
+    ]
