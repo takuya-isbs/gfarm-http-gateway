@@ -3038,7 +3038,7 @@ def test_fullpath_restores_dot_gfarm_prefix() -> None:
     assert routes.fullpath("tmp/a") == "/tmp/a"
 
 
-# ID: API-DEBUG-001
+# ID: API-AUTH-029
 def test_debug_page_returns_404_when_debug_disabled(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

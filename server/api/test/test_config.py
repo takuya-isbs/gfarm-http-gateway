@@ -880,7 +880,7 @@ def test_logging_access_and_audit_log_flags(tmp_path: Path) -> None:
     assert cfg_env.logging.audit_log is True
 
 
-# ID: API-CONF-031
+# ID: API-CONF-032
 def test_legacy_conf_expands_token_issuers_placeholders(tmp_path: Path) -> None:
     sample_text = (SERVER_DIR / "gfarm-http-gateway.conf.sample").read_text(
         encoding="utf-8"
