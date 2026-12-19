@@ -276,43 +276,33 @@ test_zip_download() {
     PASS
 }
 
+assert_mode() {
+    target_path="$1"
+    expected_mode="$2"
+    label="$3"
+    stat_output=$(run_gfarm_http stat "$target_path")
+    actual_mode=$(echo "$stat_output" | jq -r '.Mode // empty' 2>/dev/null || echo "")
+    if [ -z "$actual_mode" ]; then
+        actual_mode=$(echo "$stat_output" | grep -i "^Mode:" | awk '{print $2}' || echo "")
+    fi
+    if [ -z "$actual_mode" ] || [ "$expected_mode" != "$actual_mode" ]; then
+        echo "Expected ${label} mode ${expected_mode}, got ${actual_mode:-empty}" >&2
+        return 1
+    fi
+}
+
 # ID: E2E-CLI-011
 test_chmod_stat() {
     set -eu
     testname
     mode1="0751"
     run_gfarm_http chmod "$mode1" "$testfile" > /dev/null
-    
-    # Get file mode using stat with JSON output
-    stat_output=$(run_gfarm_http stat "$testfile")
-    mode2=$(echo "$stat_output" | jq -r '.Mode // empty' 2>/dev/null || echo "")
-    
-    # If JSON parsing fails, try to extract mode from plain text output
-    if [ -z "$mode2" ]; then
-        # For plain text output, try to find Mode line
-        mode2=$(echo "$stat_output" | grep -i "^Mode:" | awk '{print $2}' || echo "")
-    fi
-
-    if [ -z "$mode2" ] || [ "$mode1" != "$mode2" ]; then
-        echo "Expected file mode $mode1, got ${mode2:-empty}" >&2
-        return 1
-    fi
+    assert_mode "$testfile" "$mode1" "file"
 
     # Test directory chmod as well
     mode3="1700"
     run_gfarm_http chmod "$mode3" "$testdir" > /dev/null
-
-    stat_output=$(run_gfarm_http stat "$testdir")
-    mode4=$(echo "$stat_output" | jq -r '.Mode // empty' 2>/dev/null || echo "")
-
-    if [ -z "$mode4" ]; then
-        mode4=$(echo "$stat_output" | grep -i "^Mode:" | awk '{print $2}' || echo "")
-    fi
-
-    if [ -z "$mode4" ] || [ "$mode3" != "$mode4" ]; then
-        echo "Expected directory mode $mode3, got ${mode4:-empty}" >&2
-        return 1
-    fi
+    assert_mode "$testdir" "$mode3" "directory"
     PASS
 }
 
@@ -346,9 +336,13 @@ test_mv() {
     
     # Move the file
     run_gfarm_http mv "$testfile" "$testfile2" > /dev/null
-    
-    # Verify the file exists at new location
+
+    # Verify the file exists at new location and is gone from old location
     run_gfarm_http stat "$testfile2" > /dev/null
+    if run_gfarm_http stat "$testfile" > /dev/null 2>&1; then
+        echo "Source file still exists after mv: $testfile" >&2
+        return 1
+    fi
     
     # Move it back for cleanup
     run_gfarm_http mv "$testfile2" "$testfile" > /dev/null
@@ -377,14 +371,34 @@ test_ln() {
     set -eu
     testname
     testfile2="${testdir}/testfile2.txt"
-    
-    # Move the file
+    acl_file=$(mktemp)
+    cleanup_ln() {
+        rm -f "$acl_file"
+    }
+    trap cleanup_ln EXIT
+    printf 'user:gfarmadm:r--\n' > "$acl_file"
+
+    # Create a symbolic link
     run_gfarm_http ln -s "$testfile" "$testfile2" > /dev/null
-    
-    # Verify the file exists at new location
+
+    # Verify the symlink exists
     run_gfarm_http stat "$testfile2" > /dev/null
-    
+
+    # HG-201: mode and ACL modifications on symlinks must be rejected
+    if run_gfarm_http chmod "0600" "$testfile2" > /dev/null 2>&1; then
+        echo "Expected chmod on symlink to fail: $testfile2" >&2
+        run_gfarm_http rm "$testfile2" > /dev/null || true
+        return 1
+    fi
+    if run_gfarm_http setfacl -M "$acl_file" "$testfile2" > /dev/null 2>&1; then
+        echo "Expected setfacl on symlink to fail: $testfile2" >&2
+        run_gfarm_http rm "$testfile2" > /dev/null || true
+        return 1
+    fi
+
     # Cleanup
+    cleanup_ln
+    trap - EXIT
     run_gfarm_http rm "$testfile2" > /dev/null
     PASS
 }
