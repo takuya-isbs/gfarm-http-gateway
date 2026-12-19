@@ -384,7 +384,7 @@ test_ln() {
     # Verify the symlink exists
     run_gfarm_http stat "$testfile2" > /dev/null
 
-    # HG-201: mode and ACL modifications on symlinks must be rejected
+    # Mode and ACL modifications on symlinks must be rejected
     if run_gfarm_http chmod "0600" "$testfile2" > /dev/null 2>&1; then
         echo "Expected chmod on symlink to fail: $testfile2" >&2
         run_gfarm_http rm "$testfile2" > /dev/null || true
