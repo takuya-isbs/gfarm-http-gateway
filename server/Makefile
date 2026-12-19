@@ -103,17 +103,15 @@ update-package-lock:
 	# Record the active Node.js version (without downloading it) when the major matches
 	# and it is newer than node-version.txt (to avoid downgrades from stale caches).
 	# In CI, actions/setup-node (check-latest: true) resolves the latest version first.
-	@node -e '\
-	  const fs = require("fs"); \
-	  const file = "node-version.txt"; \
-	  const active = process.versions.node; \
-	  const current = fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : ""; \
-	  const parse = (v) => v.split(".").map(Number); \
-	  const a = parse(active), c = parse(current); \
-	  if (a.length === 3 && c.length === 3 && a[0] === c[0] && \
-	      (a[1] > c[1] || (a[1] === c[1] && a[2] > c[2]))) { \
-	    fs.writeFileSync(file, active + "\n"); \
-	  }'
+	@printf '%s\n' \
+	  'const fs = require("fs");' \
+	  'const file = "node-version.txt";' \
+	  'const parse = (v) => v.split(".").map(Number);' \
+	  'const a = parse(process.versions.node);' \
+	  'const c = fs.existsSync(file) ? parse(fs.readFileSync(file, "utf8").trim()) : [];' \
+	  'const newer = a[0] === c[0] && (a[1] > c[1] || (a[1] === c[1] && a[2] > c[2]));' \
+	  'if (a.length === 3 && c.length === 3 && newer) fs.writeFileSync(file, a.join(".") + "\n");' \
+	  | node
 
 clear-venv:
 	rm -rf ./venv
