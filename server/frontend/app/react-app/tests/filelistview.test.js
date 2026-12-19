@@ -825,7 +825,7 @@ test("Selects all items via header checkbox and keyboard shortcuts", async ({ pa
 });
 
 // ID: WEB-NAV-008
-test("Automaticallies redirect to the home directory when accessing the root URL", async ({
+test("Automatically redirects to the home directory when accessing the root URL", async ({
     page,
 }) => {
     const targetPath = "/documents";
@@ -1250,8 +1250,13 @@ test("Does not duplicate file rows when overlapping directory fetches occur", as
         uname: "user1",
         gname: "group1",
     };
+    let fetchCount = 0;
 
     await page.route("**/dir/dup_race_dir**", async (route) => {
+        fetchCount += 1;
+        if (fetchCount === 1) {
+            await new Promise((resolve) => setTimeout(resolve, 150));
+        }
         await route.fulfill({
             status: 200,
             contentType: "application/x-ndjson",
@@ -1260,6 +1265,9 @@ test("Does not duplicate file rows when overlapping directory fetches occur", as
     });
 
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/dup_race_dir`);
+    await expect.poll(() => fetchCount).toBeGreaterThanOrEqual(1);
+    await page.locator("ol.breadcrumb li button", { hasText: "dup_race_dir" }).click();
+    await expect.poll(() => fetchCount).toBeGreaterThanOrEqual(2);
     await expect(getRowLocator(page, "from-client.txt")).toHaveCount(1);
     await expect(getRowLocator(page, "from-client.txt")).toBeVisible();
 });

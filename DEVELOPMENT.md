@@ -660,7 +660,7 @@ Location: `server/frontend/app/react-app/tests/filelistview.test.js`
 - `WEB-NAV-005`: `Navigates to target directory when double-clicking a directory symbolic link`
 - `WEB-NAV-006`: `Shows 404 notification when double-clicking a broken symbolic link`
 - `WEB-NAV-007`: `Navigates back and forward between directories and render list contents`
-- `WEB-NAV-008`: `Automaticallies redirect to the home directory when accessing the root URL`
+- `WEB-NAV-008`: `Automatically redirects to the home directory when accessing the root URL`
 - `WEB-NAV-009`: `Navigates into the sole directory when a directory has only one subdirectory`
 - `WEB-NAV-010`: `Wraps breadcrumb items onto multiple lines when path has many segments`
 - `WEB-NAV-011`: `Wraps a long folder name inside the breadcrumb and list without horizontal overflow`

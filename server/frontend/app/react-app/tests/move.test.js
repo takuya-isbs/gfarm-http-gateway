@@ -105,6 +105,10 @@ test("Moves multiple files from the actions menu", async ({ page }) => {
 
     const movedSources = new Set(calls.map((c) => c.json.source));
     expect(movedSources).toEqual(new Set(filesToMove.map((f) => `${currentDirectory}/${f}`)));
+    const movedDestinations = new Set(calls.map((c) => c.json.destination));
+    expect(movedDestinations).toEqual(
+        new Set(filesToMove.map((f) => `${destinationDirectory}/${f}`))
+    );
 });
 
 // ID: WEB-MOVE-003
