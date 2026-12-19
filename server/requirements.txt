@@ -29,7 +29,7 @@ redis==8.2.1
 requests==2.34.2
 rsa==4.9.1
 six==1.17.0
-starlette==1.11.1
+starlette==1.11.2
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 urllib3==2.8.1
