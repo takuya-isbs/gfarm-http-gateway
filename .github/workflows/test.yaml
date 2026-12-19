@@ -15,12 +15,12 @@ env:
 jobs:
   # Resolve the latest Python dependencies once; every later job installs this exact set.
   prepare-requirements:
-    name: Freeze Python requirements
+    name: Update Python requirements.txt (artifact)
     permissions:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: checkout
+      - name: Checkout
         uses: actions/checkout@v7
 
       - name: Set up Python
@@ -45,14 +45,14 @@ jobs:
           if-no-files-found: error
 
   prepare-package-lock:
-    name: Update npm package-lock.json (artifact)
+    name: Update npm, Playwright, and Node.js (artifact)
     permissions:
       contents: read
     runs-on: ubuntu-latest
     outputs:
       node-version: ${{ steps.node.outputs.version }}
     steps:
-      - name: checkout
+      - name: Checkout
         uses: actions/checkout@v7
 
       # Resolves the latest Node.js version for NODE_VERSION once; downstream jobs reuse this exact version.
@@ -92,7 +92,7 @@ jobs:
           if-no-files-found: error
 
   unit-test:
-    name: unit test
+    name: Lint & unit test (Chromium)
     needs:
       - prepare-requirements
       - prepare-package-lock
@@ -101,7 +101,7 @@ jobs:
       contents: read
     runs-on: ubuntu-latest
     steps:
-      - name: checkout
+      - name: Checkout
         uses: actions/checkout@v7
 
       - name: Download frozen requirements
@@ -132,7 +132,7 @@ jobs:
         with:
           node-version: ${{ needs.prepare-package-lock.outputs.node-version }}
 
-      - name: Cache Dependencies
+      - name: Cache dependencies
         uses: actions/cache@v5
         with:
           path: ./server/venv
@@ -166,7 +166,7 @@ jobs:
   # Desktop Chromium WebUI tests are included in the unit test job (make ci), so they are not run here.
   # WebKit/Mobile Safari tests are flaky, so retries are enabled, though low-probability failures may still occur.
   unit-test-browsers:
-    name: unit test (${{ matrix.label }})
+    name: Unit test (${{ matrix.label }})
     needs:
       - prepare-package-lock
     permissions:
@@ -193,7 +193,7 @@ jobs:
             target: test-unit-webui-mobile-chrome
             artifact: playwright-report-mobile-chrome
     steps:
-      - name: checkout
+      - name: Checkout
         uses: actions/checkout@v7
 
       - name: Download updated package-lock.json
@@ -228,7 +228,7 @@ jobs:
           path: ./server/frontend/app/react-app/playwright-report/
 
   e2e-test-python3_11:
-    name: docker/dist real-Gfarm E2E (Python 3.11)
+    name: E2E real-Gfarm (Python 3.11)
     needs:
       - prepare-requirements
       - prepare-package-lock
@@ -240,7 +240,7 @@ jobs:
       http-gw-url: http://http-gw-python3-11:8000
 
   e2e-test-python3_15:
-    name: docker/dist real-Gfarm E2E (Python 3.15 via NGINX HTTPS)
+    name: E2E real-Gfarm (Python 3.15 via NGINX HTTPS)
     needs:
       - prepare-requirements
       - prepare-package-lock
@@ -254,7 +254,7 @@ jobs:
       run-stateless-e2e: true
 
   e2e-test-systemd:
-    name: docker/dist real-Gfarm E2E (systemd)
+    name: E2E real-Gfarm (systemd)
     needs:
       - prepare-requirements
       - prepare-package-lock
@@ -266,7 +266,7 @@ jobs:
       http-gw-url: http://http-gw-systemd:8000
 
   update-requirements:
-    name: Update Python requirements
+    name: Update Python requirements.txt
     # unit-test-webkit is intentionally excluded: it runs Node.js/Playwright
     # WebKit tests only (without Python requirements) and is isolated due to flakiness.
     # e2e-test-systemd is also excluded because Python 3.15 is already tested by e2e-test-python3_15;
@@ -317,7 +317,7 @@ jobs:
         run: bash .github/scripts/push-lockfile.sh "${GITHUB_REF_NAME}" "requirements.txt"
 
   update-package-lock:
-    name: Update npm package-lock.json
+    name: Update npm, Playwright, and Node.js
     needs:
       - prepare-package-lock
       - unit-test
@@ -357,7 +357,7 @@ jobs:
           cp "${RUNNER_TEMP}/playwright-docker-image/playwright-docker-image.txt" server/e2e-test/playwright-docker-image.txt
           cp "${RUNNER_TEMP}/node-version/node-version.txt" server/node-version.txt
 
-      - name: Commit package-lock.json
+      - name: Commit lockfile and version files
         id: commit
         run: |
           target_files=(
@@ -393,6 +393,6 @@ jobs:
           git commit -m "(GitHub Actions) update ${summary} [skip ci]"
           echo "changed=true" >> "$GITHUB_OUTPUT"
 
-      - name: Push package-lock.json
+      - name: Push lockfile and version files
         if: steps.commit.outputs.changed == 'true'
         run: bash .github/scripts/push-lockfile.sh "${GITHUB_REF_NAME}" "package-lock.json"
