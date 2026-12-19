@@ -2,6 +2,7 @@ const { test, expect } = require("./api-coverage-fixture");
 
 const {
     setupApiMocks,
+    waitForTaskCard,
     mockEndpoint,
     createDeferred,
     checkItem,
@@ -17,28 +18,17 @@ const archiveName = "/test-archive";
 
 let mockState = null;
 
-async function waitForProgressView(
+const waitForProgressView = (
     page,
     expectedFileName,
     expectedMessage,
     expectedStatus = "completed"
-) {
-    const progressView = page.locator('[data-testid="progress-view"]');
-
-    const taskCard = progressView.locator(`[data-testid^="progress-card-gfptar"]`);
-    await expect(taskCard).toBeVisible();
-    await expect(taskCard.locator("h6")).toContainText(expectedFileName);
-
-    const progressBar = taskCard.locator(".progress-bar");
-    await expect(progressBar).toBeVisible();
-    await expect(taskCard.locator(".badge")).toHaveText(expectedStatus);
-
-    if (expectedMessage !== undefined) {
-        const message = taskCard.locator(`[data-testid^="task-message-"]`);
-        await expect(message).toContainText(expectedMessage);
-    }
-    return taskCard;
-}
+) =>
+    waitForTaskCard(page, "gfptar", expectedFileName, {
+        expectedStatus,
+        expectedMessage,
+        progressBarMode: "visible",
+    });
 
 function assertGfptarBody(
     body,

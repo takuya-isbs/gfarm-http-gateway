@@ -1028,3 +1028,32 @@ export async function mockFileIcons(route, request) {
     }
     return route.fallback();
 }
+
+export async function waitForTaskCard(
+    page,
+    taskKind,
+    expectedFileName,
+    { expectedStatus = "completed", expectedMessage, progressBarMode = "none" } = {}
+) {
+    const progressView = page.locator('[data-testid="progress-view"]');
+    const taskCard = progressView.locator(`[data-testid^="progress-card-${taskKind}"]`);
+    await expect(taskCard).toBeVisible();
+    await expect(taskCard.locator("h6")).toContainText(expectedFileName);
+
+    if (progressBarMode !== "none") {
+        const progressBar = taskCard.locator(".progress-bar");
+        if (progressBarMode === "visible" || expectedStatus === "completed") {
+            await expect(progressBar).toBeVisible();
+        } else {
+            await expect(progressBar).toBeAttached();
+        }
+    }
+
+    await expect(taskCard.locator(".badge")).toHaveText(expectedStatus);
+
+    if (expectedMessage !== undefined) {
+        const message = taskCard.locator(`[data-testid^="task-message-"]`);
+        await expect(message).toContainText(expectedMessage);
+    }
+    return taskCard;
+}

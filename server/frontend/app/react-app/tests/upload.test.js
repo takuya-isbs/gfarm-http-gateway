@@ -2,6 +2,7 @@ const { test, expect } = require("./api-coverage-fixture");
 
 const {
     setupApiMocks,
+    waitForTaskCard,
     mockEndpoint,
     createDeferred,
     isVisible,
@@ -14,15 +15,8 @@ const {
 
 let mockState = null;
 
-async function waitForProgressView(page, expectedFileName, expectedStatus = "completed") {
-    const progressView = page.locator('[data-testid="progress-view"]');
-
-    const taskCard = progressView.locator(`[data-testid^="progress-card-upload"]`);
-    await expect(taskCard).toBeVisible();
-    await expect(taskCard.locator("h6")).toContainText(expectedFileName);
-    await expect(taskCard.locator(".badge")).toHaveText(expectedStatus);
-    return taskCard;
-}
+const waitForProgressView = (page, expectedFileName, expectedStatus = "completed") =>
+    waitForTaskCard(page, "upload", expectedFileName, { expectedStatus });
 
 // === Tests ===
 test.beforeEach(async ({ context }) => {
