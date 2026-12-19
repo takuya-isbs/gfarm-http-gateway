@@ -140,6 +140,11 @@
 
 ## Bug fix
 
+* API: fix inverted `can_access()` condition when `gfexport` fails in
+  `GET /file/{path}` and `PUT /copy`, so unreadable files return
+  `403 Forbidden` and readable files that fail export return
+  `500 Internal Server Error`
+
 * API/Web UI: reject mode and ACL updates (`PUT /attr/{path}` and
   `PUT /acl/{path}`) targeting symbolic links with `400 Bad Request` so link
   targets are not modified unintentionally; in the Web UI, disable editing in

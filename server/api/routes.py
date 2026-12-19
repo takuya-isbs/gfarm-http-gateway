@@ -731,7 +731,7 @@ async def file_export(gfarm_path: str,
     if not first_byte:
         if gw.ASYNC_GFEXPORT:
             await stderr_task
-        if await gf.can_access(env, gfarm_path, "r"):
+        if not await gf.can_access(env, gfarm_path, "r"):
             code = status.HTTP_403_FORBIDDEN
             message = f"Cannot read: path={gfarm_path}"
         else:
@@ -1220,7 +1220,7 @@ async def file_copy(copy_data: FileOperation,
     first_byte = await p_export.stdout.read(1)
     if not first_byte:
         await stderr_export
-        if await gf.can_access(env, gfarm_path, "r"):
+        if not await gf.can_access(env, gfarm_path, "r"):
             code = status.HTTP_403_FORBIDDEN
             message = f"Cannot read: {gfarm_path}"
         else:

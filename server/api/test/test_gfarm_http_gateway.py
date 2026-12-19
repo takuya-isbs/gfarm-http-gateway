@@ -444,29 +444,41 @@ async def mock_gfwhoami(request: Any) -> Any:
         yield mock_exec_common(mock, stdout, stderr, result)
 
 
-def make_mock_proc(mock: Any, stdout: bytes, stderr: bytes, returncode: int) -> Any:
+def _make_stream_proc(stdout: bytes, stderr: bytes = b"", returncode: int = 0) -> Mock:
+    """Create a mock subprocess supporting communicate, stdout iter/read, and stderr."""
     mock_proc = Mock()
     mock_proc.returncode = returncode
 
     # Simulate .communicate()
-    async def communicate(input: Any=None) -> Any:
+    async def communicate(input: Any = None) -> Any:
         return stdout, stderr
+
     mock_proc.communicate = AsyncMock(side_effect=communicate)
 
-    # Simulate .stdout.read() and .stderr.readline() for pre-checks such as gfstat -l.
+    # Simulate .stdout iteration and .read()
+    lines = stdout.splitlines(keepends=True)
+
+    async def _stdout_iter() -> Any:
+        for line in lines:
+            yield line
+
     mock_proc.stdout = Mock()
+    mock_proc.stdout.__aiter__ = lambda _self: _stdout_iter()
     mock_proc.stdout.read = AsyncMock(return_value=stdout)
+
+    # Simulate .stderr.readline()
     mock_proc.stderr = Mock()
     mock_proc.stderr.readline = AsyncMock(
         side_effect=[stderr, b""] if stderr else [b""]
     )
 
     # Simulate .wait()
-    wait_future: asyncio.Future[Any] = asyncio.Future()
-    wait_future.set_result(returncode)
-    mock_proc.wait.return_value = wait_future
+    mock_proc.wait = AsyncMock(return_value=returncode)
+    return mock_proc
 
-    mock.return_value = mock_proc
+
+def make_mock_proc(mock: Any, stdout: bytes, stderr: bytes, returncode: int) -> Any:
+    mock.return_value = _make_stream_proc(stdout, stderr, returncode)
     return mock
 
 
@@ -3370,24 +3382,6 @@ async def test_set_acl_rejects_symlink(mock_claims: Any, mock_exec: Any) -> None
     assert "symbolic link" in detail["message"].lower()
 
 
-def _make_gfls_proc(stdout: bytes, stderr: bytes = b"", returncode: int = 0) -> Mock:
-    """Create a mock subprocess returning gfls-like stdout/stderr lines."""
-    proc = Mock()
-    proc.returncode = returncode
-    lines = stdout.splitlines(keepends=True)
-
-    async def _stdout_iter() -> Any:
-        for line in lines:
-            yield line
-
-    proc.stdout = _stdout_iter()
-    proc.stderr = Mock()
-    stderr_lines = ([stderr] if stderr else []) + [b""]
-    proc.stderr.readline = AsyncMock(side_effect=stderr_lines)
-    proc.wait = AsyncMock(return_value=returncode)
-    return proc
-
-
 # ID: API-LIST-011
 @pytest.mark.asyncio
 async def test_gfls_generator_defaults_to_non_recursive() -> None:
@@ -3395,7 +3389,7 @@ async def test_gfls_generator_defaults_to_non_recursive() -> None:
     with patch.object(
         gfarm_commands,
         "gfls",
-        new=AsyncMock(return_value=_make_gfls_proc(b"")),
+        new=AsyncMock(return_value=_make_stream_proc(b"")),
     ) as mock_gfls:
         _ = [e async for e in gfarm_commands.gfls_generator({}, "/tmp", is_file=False)]
     assert mock_gfls.call_count == 1
@@ -3420,7 +3414,7 @@ async def test_can_access_checks_target_without_recursion() -> None:
             gfarm_commands,
             "gfls",
             new=AsyncMock(
-                return_value=_make_gfls_proc(
+                return_value=_make_stream_proc(
                     b"r-- -rw-r--r-- 1 u g 10 Dec 6 07:13:00 2026 file.txt\n"
                 )
             ),
@@ -3429,4 +3423,388 @@ async def test_can_access_checks_target_without_recursion() -> None:
         assert await gfarm_commands.can_access({}, "/tmp/file.txt", "r") is True
     assert mock_gfls.call_count == 1
     assert mock_gfls.call_args.args[3] is False
+
+
+# ID: API-FILE-019
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method", "url", "json_body", "can_read", "expected_status", "expected_text"),
+    [
+        ("GET", "/file/dir/src.txt", None, False, 403, "Cannot read"),
+        ("GET", "/file/dir/src.txt", None, True, 500, "Failed to execute: gfexport"),
+        (
+            "PUT",
+            "/copy",
+            {"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+            False,
+            403,
+            "Cannot read",
+        ),
+        (
+            "PUT",
+            "/copy",
+            {"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+            True,
+            500,
+            "Failed to execute: gfexport",
+        ),
+    ],
+)
+async def test_gfexport_failure_maps_status_from_can_access(
+    mock_claims: Any,
+    method: str,
+    url: str,
+    json_body: dict[str, str] | None,
+    can_read: bool,
+    expected_status: int,
+    expected_text: str,
+) -> None:
+    """Return 403 when unreadable and 500 when readable but gfexport fails."""
+    empty_proc = _make_stream_proc(b"", returncode=1)
+
+    with (
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=True, size=10, mtime=0
+                )
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfexport",
+            new=AsyncMock(return_value=(empty_proc, ["/dir/src.txt"])),
+        ),
+        patch.object(
+            gfarm_commands,
+            "can_access",
+            new=AsyncMock(return_value=can_read),
+        ),
+        patch.object(gfarm_http_gateway, "ASYNC_GFEXPORT", True),
+    ):
+        response = client.request(
+            method,
+            url,
+            json=json_body,
+            headers=req_headers_oidc_auth,
+        )
+
+    assert response.status_code == expected_status
+    assert expected_text in response.json()["detail"]["message"]
+
+
+# ID: API-ACL-008
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("stdout", "returncode", "expected"),
+    [
+        (b"grp1 user1 user2\n", 0, ["user1", "user2"]),
+        (b"grp1\n", 0, []),
+        (b"", 1, None),
+    ],
+)
+async def test_get_groupuser_cases(
+    stdout: bytes, returncode: int, expected: list[str] | None
+) -> None:
+    """Parse group members, empty group, and command failure in get_groupuser."""
+    proc = _make_stream_proc(stdout, returncode=returncode)
+    with patch.object(
+        gfarm_commands, "gfgroup", new=AsyncMock(return_value=(proc, []))
+    ):
+        assert await gfarm_commands.get_groupuser({}, "grp1") == expected
+
+
+# ID: API-FILE-020
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("stdout", "returncode", "expected_ok", "expected_msg"),
+    [
+        (b"", 1, None, "gfcksum failed"),
+        (b"abc (md5) 10 /src\n", 0, None, "no checksum"),
+        (b"abc (md5) 10 /src\ndef (md5) 10 /dst\n", 0, False, "checksum mismatch"),
+        (b"abc (md5) 10 /src\nabc (md5) 10 /dst\n", 0, True, None),
+    ],
+)
+async def test_match_checksum_cases(
+    stdout: bytes,
+    returncode: int,
+    expected_ok: bool | None,
+    expected_msg: str | None,
+) -> None:
+    """Verify match_checksum covers failure, missing, mismatch, and match."""
+    proc = _make_stream_proc(stdout, returncode=returncode)
+    with patch.object(
+        gfarm_commands, "gfcksum", new=AsyncMock(return_value=(proc, []))
+    ):
+        ok, msg = await gfarm_commands.match_checksum(
+            {}, "PUT", "/copy", "/src", "/dst", []
+        )
+    assert ok is expected_ok
+    if expected_msg is None:
+        assert msg is None
+    else:
+        assert msg is not None and expected_msg in msg
+
+
+# ID: API-ARCH-014
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("cmd", "options", "src", "expected_tail"),
+    [
+        (
+            "c",
+            ["-v"],
+            ["a", "b"],
+            ["-v", "--workdir=/w", "-c", "/out", "-C", "/b", "--", "a", "b"],
+        ),
+        ("t", None, [], ["--workdir=/w", "-t", "/b"]),
+        ("x", None, ["a"], ["--workdir=/w", "-x", "/out", "/b", "a"]),
+    ],
+)
+async def test_gfptar_builds_expected_arguments(
+    cmd: str,
+    options: list[str] | None,
+    src: list[str],
+    expected_tail: list[str],
+) -> None:
+    """Verify gfptar constructs arguments for create, list, and extract modes."""
+    with patch("asyncio.create_subprocess_exec", new=AsyncMock()) as mock_exec:
+        _proc, args = await gfarm_commands.gfptar(
+            {}, cmd, "/out", "/b", src, options=options, workdir="/w"
+        )
+    assert args == expected_tail
+    assert mock_exec.call_args.args == ("gfptar", *expected_tail)
+
+
+# ID: API-FILE-021
+@pytest.mark.asyncio
+async def test_get_lsinfo_cases() -> None:
+    """Verify get_lsinfo enforces symlink limit, follows links, and rejects broken."""
+    with pytest.raises(RuntimeError, match="maximum symlink follow limit"):
+        await gfarm_commands.get_lsinfo({}, "/a", depth=2, recursive_max_depth=1)
+
+    sym_line = (
+        b"lrwxrwxrwx 1 u g 6 Dec 6 07:13:00 2026 link -> target\n"
+    )
+    file_line = (
+        b"-rw-r--r-- 1 u g 10 Dec 6 07:13:00 2026 target\n"
+    )
+    with (
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=True, size=10, mtime=0
+                )
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfls",
+            new=AsyncMock(
+                side_effect=[
+                    _make_stream_proc(sym_line),
+                    _make_stream_proc(file_line),
+                ]
+            ),
+        ),
+    ):
+        entry = await gfarm_commands.get_lsinfo({}, "/dir/link", depth=0)
+        assert entry.name == "target"
+        assert entry.is_sym is False
+        assert entry.mode_str == "-rw-r--r--"
+
+    with (
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(side_effect=FileNotFoundError("/dir/broken")),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfls",
+            new=AsyncMock(return_value=_make_stream_proc(sym_line)),
+        ),
+    ):
+        with pytest.raises(FileNotFoundError, match="/dir/target"):
+            await gfarm_commands.get_lsinfo({}, "/dir/broken", depth=0)
+
+
+# ID: API-FILE-022
+@pytest.mark.asyncio
+async def test_get_symlink_regular_file_and_missing(mock_claims: Any) -> None:
+    """Return shortcut info for regular symlink targets and 404 on gfstat failure."""
+    reg_stat = gfstat_dir_stdout.replace("directory", "regular file").encode()
+    with patch.object(
+        gfarm_commands,
+        "gfstat",
+        new=AsyncMock(return_value=_make_stream_proc(reg_stat)),
+    ):
+        resp = client.get("/symlink/dir/link", headers=req_headers_oidc_auth)
+    assert resp.status_code == 200
+    assert resp.json() == {
+        "name": "/dir/link",
+        "path": "/dir/link",
+        "is_file": True,
+        "is_dir": False,
+        "is_sym": True,
+    }
+
+    with patch.object(
+        gfarm_commands,
+        "gfstat",
+        new=AsyncMock(
+            return_value=_make_stream_proc(b"", b"no such file or directory\n", 1)
+        ),
+    ):
+        resp = client.get("/symlink/dir/missing", headers=req_headers_oidc_auth)
+    assert resp.status_code == 404
+
+
+# ID: API-REDIS-007
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method_name", "call_args"),
+    [
+        ("get", ("k",)),
+        ("set", ("k", b"v")),
+        ("setex", ("k", 10, b"v")),
+        ("delete", ("k",)),
+    ],
+)
+async def test_redis_client_propagates_errors(
+    method_name: str, call_args: tuple[Any, ...]
+) -> None:
+    """Propagate Redis errors after logging on basic operations."""
+    from redis_client import RedisClient
+
+    rc = RedisClient(host="localhost", port=6379, db=0, logger=Mock())
+    fake_client = Mock()
+    setattr(fake_client, method_name, AsyncMock(side_effect=RuntimeError("boom")))
+    rc._client = fake_client
+
+    with pytest.raises(RuntimeError, match="boom"):
+        await getattr(rc, method_name)(*call_args)
+    rc.logger.error.assert_called_once()
+
+
+# ID: API-FILE-023
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("reg_rc", "mv_rc", "cksum_result", "expected_error"),
+    [
+        (0, 0, (False, "checksum mismatch"), "checksum mismatch"),
+        (1, 0, (True, None), "copy failed"),
+        (0, 1, (True, None), "gfmv failed: rc=1"),
+    ],
+)
+async def test_file_copy_cleans_up_temp_file_on_failure(
+    mock_claims: Any,
+    reg_rc: int,
+    mv_rc: int,
+    cksum_result: tuple[bool | None, str | None],
+    expected_error: str,
+) -> None:
+    """Remove temporary copy file and emit NDJSON error on copy failure paths."""
+    export_proc = _make_stream_proc(b"", returncode=0)
+    export_proc.stdout.read = AsyncMock(side_effect=[b"a", b""])
+    reg_proc = _make_stream_proc(b"", returncode=reg_rc)
+    reg_proc.stdin = Mock()
+    reg_proc.stdin.write = Mock()
+    reg_proc.stdin.drain = AsyncMock()
+    reg_proc.stdin.close = Mock()
+    mv_proc = _make_stream_proc(b"", returncode=mv_rc)
+    rm_proc = _make_stream_proc(b"", returncode=0)
+
+    with (
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=True, size=1, mtime=0
+                )
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfexport",
+            new=AsyncMock(return_value=(export_proc, ["/dir/src.txt"])),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfreg",
+            new=AsyncMock(return_value=(reg_proc, [])),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfmv",
+            new=AsyncMock(return_value=mv_proc),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfrm",
+            new=AsyncMock(return_value=rm_proc),
+        ) as mock_gfrm,
+        patch.object(
+            gfarm_commands,
+            "match_checksum",
+            new=AsyncMock(return_value=cksum_result),
+        ),
+    ):
+        response = client.put(
+            "/copy",
+            json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+            headers=req_headers_oidc_auth,
+        )
+
+    assert response.status_code == 200
+    events = [
+        json.loads(line) for line in response.text.splitlines() if line.strip()
+    ]
+    assert events[-1]["done"] is True
+    assert expected_error in events[-1]["error"]
+    mock_gfrm.assert_called_once()
+
+
+# ID: API-ARCH-015
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mock_get_file_info",
+    [{"/tmp/dir": (True, True, 0)}],
+    indirect=True,
+)
+async def test_zip_export_stops_when_client_disconnects(
+    mock_claims: Any,
+    mock_get_file_info: Any,
+) -> None:
+    """Stop queueing entries when the client disconnects during POST /zip."""
+    entry_line = b"-rw-r--r-- 1 u g 5 Dec 6 07:13:00 2026 a.txt\n"
+    with (
+        patch.object(
+            gfarm_commands,
+            "gfls",
+            new=AsyncMock(return_value=_make_stream_proc(entry_line)),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfexport",
+            new=AsyncMock(),
+        ) as mock_gfexport,
+        patch(
+            "starlette.requests.Request.is_disconnected",
+            new=AsyncMock(return_value=True),
+        ),
+    ):
+        response = client.post(
+            "/zip",
+            data={"paths": "/tmp/dir"},
+            headers=req_headers_oidc_auth,
+        )
+
+    assert response.status_code == 200
+    mock_gfexport.assert_not_called()
 

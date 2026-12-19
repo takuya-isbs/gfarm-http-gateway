@@ -335,3 +335,26 @@ test("Closes SidePanel without confirmation even with unsaved ACL changes", asyn
     await expect(page.getByTestId("unsaved-changes-modal")).not.toBeVisible();
     await expect(sidepanel).toHaveClass(/hide/);
 });
+
+// ID: WEB-ACL-009
+test("Displays error notification when fetching ACL fails", async ({ page }) => {
+    const currentDirectory = "/documents";
+    const targetFile = "report.docx";
+    const expectedPath = `${currentDirectory}/${targetFile}`;
+
+    await mockEndpoint(page, "GET", `/acl${expectedPath}`, {
+        statusCode: 500,
+        contentType: "application/json",
+        response: JSON.stringify({
+            detail: { command: "gfgetfacl", message: "acl fetch failed", stdout: "", stderr: [] },
+        }),
+    });
+
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+    await clickMenuItemFromView(page, targetFile, "acl");
+
+    const errorNotification = page.locator('[data-testid^="notification-"]');
+    await expect(errorNotification).toBeVisible();
+    await expect(errorNotification).toContainText("500");
+    await expect(errorNotification).toContainText("acl fetch failed");
+});

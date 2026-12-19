@@ -266,9 +266,9 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (32) | `Src1, Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (33) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (12) | `Src1` | `Run1, Run5` |
-| `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (18) | `Src1` | `Run1, Run5` |
+| `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (23) | `Src1` | `Run1, Run5` |
 | `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (12) | `Src1` | `Run1, Run5` |
-| `API-ACL-*` | ACL, users, and groups endpoints (7) | `Src1` | `Run1, Run5` |
+| `API-ACL-*` | ACL, users, and groups endpoints (8) | `Src1` | `Run1, Run5` |
 | `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
 | `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
@@ -279,7 +279,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `WEB-FILE-*` | Create dir/symlink, delete, move, rename, copy (24) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-XFER-*`, `WEB-FLV-012` | Upload, download, and `gfptar` archive operations (28) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-PERM-*` | File and directory permissions (8) | `Src5` | `Run3, Run4, Run5` |
-| `WEB-ACL-*` | ACL management (8) | `Src5` | `Run3, Run4, Run5` |
+| `WEB-ACL-*` | ACL management (9) | `Src5` | `Run3, Run4, Run5` |
 | `E2E-CLI-*` | Real-Gfarm CLI operations via `gfarm-http` (21) | `Src6` | `Run6, Run7` |
 | `E2E-AUTH-*` | `docker/dist` JWT Server & real Keycloak integration (3) | `Src7` | `Run7, Run8` |
 | `E2E-WEB-*` | Real-Gfarm Web UI file operations (16) | `Src8` | `Run7, Run8` |
@@ -470,7 +470,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-011`: `test_gfls_generator_defaults_to_non_recursive`
 - `API-LIST-012`: `test_can_access_checks_target_without_recursion`
 
-#### `API-FILE-*` (API-FILE-001..API-FILE-018)
+#### `API-FILE-*` (API-FILE-001..API-FILE-023)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -492,8 +492,13 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-016`: `test_file_download_empty_file_returns_200`
 - `API-FILE-017`: `test_fullpath_restores_dot_gfarm_prefix`
 - `API-FILE-018`: `test_change_attr_rejects_symlink`
+- `API-FILE-019`: `test_gfexport_failure_maps_status_from_can_access`
+- `API-FILE-020`: `test_match_checksum_cases`
+- `API-FILE-021`: `test_get_lsinfo_cases`
+- `API-FILE-022`: `test_get_symlink_regular_file_and_missing`
+- `API-FILE-023`: `test_file_copy_cleans_up_temp_file_on_failure`
 
-#### `API-ARCH-*` (API-ARCH-001..API-ARCH-013)
+#### `API-ARCH-*` (API-ARCH-001..API-ARCH-015)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -509,8 +514,10 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ARCH-010`: `test_gfptar_error`
 - `API-ARCH-012`: `test_stateless_mode_disables_zip_and_gfptar`
 - `API-ARCH-013`: `test_zip_export_escapes_content_disposition_filename`
+- `API-ARCH-014`: `test_gfptar_builds_expected_arguments`
+- `API-ARCH-015`: `test_zip_export_stops_when_client_disconnects`
 
-#### `API-ACL-*` (API-ACL-001..API-ACL-007)
+#### `API-ACL-*` (API-ACL-001..API-ACL-008)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -521,8 +528,9 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ACL-005`: `test_get_groups`
 - `API-ACL-006`: `test_get_group_with_long_format`
 - `API-ACL-007`: `test_set_acl_rejects_symlink`
+- `API-ACL-008`: `test_get_groupuser_cases`
 
-#### `API-REDIS-*` (API-REDIS-001..API-REDIS-006)
+#### `API-REDIS-*` (API-REDIS-001..API-REDIS-007)
 
 Location: `server/api/test/test_redis_client.py`
 
@@ -532,6 +540,7 @@ Location: `server/api/test/test_redis_client.py`
 - `API-REDIS-004`: `test_acquire_lock_returns_failure_after_retries`
 - `API-REDIS-005`: `test_release_lock_returns_eval_result`
 - `API-REDIS-006`: `test_ping_logs_error_and_reraises_on_connection_failure`
+- `API-REDIS-007`: `test_redis_client_propagates_errors`
 
 #### `API-COV-*` (API-COV-001..API-COV-005)
 
@@ -792,7 +801,7 @@ Location: `server/frontend/app/react-app/tests/permission.test.js`
 - `WEB-PERM-007`: `Closes SidePanel without confirmation even with unsaved permission changes`
 - `WEB-PERM-008`: `Disables mode and ACL editing for symbolic links without requesting GET /acl`
 
-#### `WEB-ACL-*` (WEB-ACL-001..WEB-ACL-008)
+#### `WEB-ACL-*` (WEB-ACL-001..WEB-ACL-009)
 
 Location: `server/frontend/app/react-app/tests/acl.test.js`
 
@@ -804,6 +813,7 @@ Location: `server/frontend/app/react-app/tests/acl.test.js`
 - `WEB-ACL-006`: `Displays an error notification when ACL update fails`
 - `WEB-ACL-007`: `Confirms before switching tabs with unsaved ACL changes`
 - `WEB-ACL-008`: `Closes SidePanel without confirmation even with unsaved ACL changes`
+- `WEB-ACL-009`: `Displays error notification when fetching ACL fails`
 
 #### `E2E-CLI-*` (E2E-CLI-001..E2E-CLI-021)
 
