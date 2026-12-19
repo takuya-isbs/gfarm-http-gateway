@@ -100,6 +100,13 @@ update-package-lock:
 	if [ -n "$$pw_ver" ]; then \
 		sed -i -E "s|(mcr\.microsoft\.com/playwright:v)[0-9]+(\.[0-9]+)*|\1$$pw_ver|" e2e-test/playwright-docker-image.txt; \
 	fi
+	# Record the active Node.js version (without downloading it) when the major matches.
+	# In CI, actions/setup-node resolves the latest version for the configured major first.
+	@node_ver=$$(node -p "process.versions.node"); \
+	current_major=$$(cut -d. -f1 node-version.txt 2>/dev/null || true); \
+	if [ -n "$$node_ver" ] && [ -n "$$current_major" ] && [ "$${node_ver%%.*}" = "$$current_major" ]; then \
+		printf '%s\n' "$$node_ver" > node-version.txt; \
+	fi
 
 clear-venv:
 	rm -rf ./venv

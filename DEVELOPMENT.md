@@ -128,6 +128,9 @@ Before running the full suite, the matrix, or a single Web UI case:
 
   Python versions and source checksums are managed in `server/python-versions.env` and shared by the Dockerfile, Compose, and Bake definitions.
 
+  The Node.js version for `server/Dockerfile` is managed in `server/node-version.txt` (`--build-arg NODE_VERSION=...` overrides it).
+  `make -C server update-package-lock` records the active Node.js version when the major matches (latest for `NODE_VERSION` in CI).
+
   The matrix and its individual targets share `test-e2e-matrix.log`. The matrix and stateless targets ask before starting containers if that log exists. After approval, startup must succeed before the log is overwritten.
 
 - Stateless HTTPS only: After registering the Keycloak redirect URLs with `update-keycloak-config`, run `make -C ../docker/dist/http-gateway test-e2e-stateless` with the test user's password and an existing gateway image.

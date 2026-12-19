@@ -53,6 +53,7 @@ jobs:
       - name: checkout
         uses: actions/checkout@v7
 
+      # Resolves the latest Node.js version for NODE_VERSION; update-package-lock records it in server/node-version.txt.
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
@@ -74,6 +75,13 @@ jobs:
         with:
           name: playwright-docker-image
           path: server/e2e-test/playwright-docker-image.txt
+          if-no-files-found: error
+
+      - name: Upload Node.js version
+        uses: actions/upload-artifact@v7
+        with:
+          name: node-version
+          path: server/node-version.txt
           if-no-files-found: error
 
   unit-test:
@@ -330,10 +338,17 @@ jobs:
           name: playwright-docker-image
           path: ${{ runner.temp }}/playwright-docker-image
 
-      - name: Apply updated package-lock.json and Playwright image tag
+      - name: Download Node.js version
+        uses: actions/download-artifact@v7
+        with:
+          name: node-version
+          path: ${{ runner.temp }}/node-version
+
+      - name: Apply updated package-lock.json, Playwright image tag, and Node.js version
         run: |
           cp "${RUNNER_TEMP}/updated-package-lock/package-lock.json" server/frontend/app/react-app/package-lock.json
           cp "${RUNNER_TEMP}/playwright-docker-image/playwright-docker-image.txt" server/e2e-test/playwright-docker-image.txt
+          cp "${RUNNER_TEMP}/node-version/node-version.txt" server/node-version.txt
 
       - name: Commit package-lock.json
         id: commit
@@ -341,6 +356,7 @@ jobs:
           target_files=(
             server/frontend/app/react-app/package-lock.json
             server/e2e-test/playwright-docker-image.txt
+            server/node-version.txt
           )
           join_names() {
             local items=("$@") last_idx head_list
