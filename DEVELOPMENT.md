@@ -367,12 +367,12 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-024`: `test_empty_gfarm_config_file_raises_config_error`
 - `API-CONF-029`: `test_stateless_mode_config`
 - `API-CONF-030`: `test_logging_access_and_audit_log_flags`
-- `API-CONF-030`: `test_lifespan_exits_when_redis_ping_fails`
 - `API-CONF-031`: `test_decrypt_token_clears_session_on_store_mismatch`
 - `API-CONF-032`: `test_legacy_conf_expands_token_issuers_placeholders`
 - `API-CONF-033`: `test_session_secure_default_toml_and_env_override`
 - `API-CONF-034`: `test_ui_text_defaults_toml_and_env_override`
 - `API-CONF-035`: `test_ui_image_defaults_toml_and_env_override`
+- `API-CONF-036`: `test_lifespan_exits_when_redis_ping_fails`
 
 #### `API-AUTH-*` (API-AUTH-001..API-AUTH-012)
 

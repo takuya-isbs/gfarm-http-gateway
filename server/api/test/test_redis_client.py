@@ -1,3 +1,4 @@
+from typing import Any
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -41,6 +42,11 @@ async def test_redis_operations_delegate_to_client() -> None:
     assert await client.setex("key", 10, b"value") is True
     assert await client.delete("key") == 1
     assert await client.ping() is True
+    client._client.get.assert_awaited_once_with("key")
+    client._client.set.assert_awaited_once_with("key", b"value")
+    client._client.setex.assert_awaited_once_with("key", 10, b"value")
+    client._client.delete.assert_awaited_once_with("key")
+    client._client.ping.assert_awaited_once_with()
 
 
 # ID: API-REDIS-003
@@ -101,3 +107,28 @@ async def test_ping_logs_error_and_reraises_on_connection_failure() -> None:
     fmt, arg = client.logger.error.call_args.args
     assert "{}" in fmt
     assert "redis down" in arg
+
+
+# ID: API-REDIS-007
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("method_name", "call_args"),
+    [
+        ("get", ("k",)),
+        ("set", ("k", b"v")),
+        ("setex", ("k", 10, b"v")),
+        ("delete", ("k",)),
+    ],
+)
+async def test_redis_client_propagates_errors(
+    method_name: str, call_args: tuple[Any, ...]
+) -> None:
+    """Propagate Redis errors after logging on basic operations."""
+    client = make_client()
+    client._client = AsyncMock()
+    getattr(client._client, method_name).side_effect = RuntimeError("boom")
+    client.logger = Mock()
+
+    with pytest.raises(RuntimeError, match="boom"):
+        await getattr(client, method_name)(*call_args)
+    client.logger.error.assert_called_once()

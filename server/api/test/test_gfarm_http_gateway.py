@@ -318,14 +318,25 @@ def mock_user_passwd() -> Any:
 
 
 @pytest.fixture
-def mock_get_file_info() -> Any:
+def mock_get_file_info(request: Any) -> Any:
+    mapping = getattr(request, "param", None)
     with patch("gfarm_commands.get_file_info") as mock:
-        existing = True
-        is_file = True
-        size = 1
-        mtime = 1717232400
-        mock.return_value = gfarm_commands.FileInfo(
-            exists=existing, is_file=is_file, size=size, mtime=mtime)
+        if isinstance(mapping, dict):
+            def _side_effect(_env: Any, path: Any) -> Any:
+                if path in mapping:
+                    exists, is_dir, size = mapping[path]
+                    return gfarm_commands.FileInfo(
+                        exists=exists, is_file=not is_dir, size=size, mtime=1717232400
+                    )
+                return gfarm_commands.FileInfo(
+                    exists=True, is_file=True, size=1, mtime=1717232400
+                )
+
+            mock.side_effect = _side_effect
+        else:
+            mock.return_value = gfarm_commands.FileInfo(
+                exists=True, is_file=True, size=1, mtime=1717232400
+            )
         yield mock
 
 
@@ -614,9 +625,8 @@ parsed_stat = {
 }
 
 
-def parse_gfstat() -> None:
+def test_parse_gfstat() -> None:
     st = gfarm_commands.parse_gfstat(gfstat_dir_stdout).model_dump()
-    print(st)
     assert st == parsed_stat
 
 
@@ -905,12 +915,12 @@ async def test_dir_list_err(mock_claims: Any, mock_get_file_info_not_file: Any,
                             mock_exec: Any) -> None:
     response = client.get("/dir/testdir?long_format=0&output_format=plain",
                           headers=req_headers_oidc_auth)
-    # assert_gfarm_http_error(response, 500, "gfls", None, expect_gfls_err_msg)
     assert response.status_code == 200
     args, kwargs = mock_exec.call_args
     assert args == ('gfls', '-T', '/testdir')
     lines = [line async for line in response.aiter_lines()]
     assert any(expect_gfls_err_msg in line for line in lines)
+    assert any("Failed to execute gfls:" in line for line in lines)
 
 
 # ID: API-LIST-008
@@ -926,6 +936,7 @@ async def test_dir_list_ign_err(mock_claims: Any, mock_get_file_info_not_file: A
     assert args == ('gfls', '-T', '/testdir')
     lines = [line async for line in response.aiter_lines()]
     assert any(expect_gfls_err_msg in line for line in lines)
+    assert not any("Failed to execute gfls:" in line for line in lines)
 
 
 no_stdout = ""
@@ -956,7 +967,7 @@ async def test_dir_remove(mock_claims: Any, mock_exec: Any) -> None:
 
 gfexport_stdout = b"test output data"
 expect_gfexport = (gfexport_stdout, b"", 0)
-expect_gfstat = (gfstat_file_stdout.encode(), b"", 0)
+expect_gfstat_file = (gfstat_file_stdout.encode(), b"", 0)
 
 
 # ID: API-FILE-003
@@ -969,7 +980,7 @@ expect_gfstat = (gfstat_file_stdout.encode(), b"", 0)
         ("/file/a/testfile.unknown", "application/octet-stream"),
     ],
 )
-@pytest.mark.parametrize("mock_gfstat", [expect_gfstat], indirect=True)
+@pytest.mark.parametrize("mock_gfstat", [expect_gfstat_file], indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_gfexport], indirect=True)
 async def test_file_export(
     mock_claims: Any, mock_gfstat: Any, mock_exec: Any, path: Any,
@@ -1090,12 +1101,12 @@ async def test_move_rename(mock_claims: Any, mock_exec: Any) -> None:
     assert response.text == no_stdout
 
 
-expect_gfstat = (gfstat_dir_stdout.encode(), b"", 0)
+expect_gfstat_dir = (gfstat_dir_stdout.encode(), b"", 0)
 
 
 # ID: API-FILE-009
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_exec", [(expect_gfstat)], indirect=True)
+@pytest.mark.parametrize("mock_exec", [expect_gfstat_dir], indirect=True)
 async def test_get_attr(mock_claims: Any, mock_exec: Any) -> None:
     response = client.get("/attr/dir/testfile.txt",
                           headers=req_headers_oidc_auth)
@@ -2378,7 +2389,7 @@ gfls_success_param_own = (expect_gfls_stdout_owndata, b"", 0)
 
 # ID: API-FILE-012
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_exec", [(expect_gfstat)], indirect=True)
+@pytest.mark.parametrize("mock_exec", [expect_gfstat_dir], indirect=True)
 @pytest.mark.parametrize("mock_gfls",
                          [gfls_success_param_own], indirect=True)
 async def test_get_symlink(mock_claims: Any, mock_exec: Any, mock_gfls: Any) -> None:
@@ -2529,45 +2540,6 @@ async def test_gfptar_error(
     assert any("error!" in line for line in lines)
 
 
-# MEMO: How to use arguments of patch() instead of pytest.mark.parametrize
-# class patch_exec(object):
-#     def __init__(self, stdout=None, stderr=None):
-#         self.stdout = stdout
-#         self.stderr = stderr
-#         self.patch = patch('asyncio.create_subprocess_exec')
-
-#     def __enter__(self):
-#         mock = self.patch.__enter__()
-
-#         # Dummy asyncio.subprocess.Process
-#         mock_proc = Mock()
-#         mock_proc.stdout = asyncio.StreamReader()
-#         if self.stdout is not None:
-#             mock_proc.stdout.feed_data(self.stdout)
-#         mock_proc.stdout.feed_eof()
-#         mock_proc.stderr = asyncio.StreamReader()
-#         if self.stderr is not None:
-#             mock_proc.stderr.feed_data(self.stderr)
-#         mock_proc.stderr.feed_eof()
-#         mock_future_wait: asyncio.Future[Any] = asyncio.Future()
-#         mock_proc.wait.return_value = mock_future_wait
-#         mock_future_wait.set_result(0)
-#         mock.return_value = mock_proc
-#         return mock
-
-#     def __exit__(self, *exc_info):
-#         return self.patch.__exit__(*exc_info)
-
-
-# @pytest.mark.asyncio
-# async def test_whoami0(mock_claims):
-#     with patch_exec(stdout=b'testuser'):
-#         response = client.get("/conf/me", headers=req_headers_oidc)
-#         assert response.status_code == 200
-#         assert response.text == "testuser"
-#         # assert response.json() == {"name": "Test"}
-
-
 # ID: API-CSRF-001
 def test_csrf_required_for_session_state_changing_requests() -> None:
     req = Mock()
@@ -2603,21 +2575,20 @@ def test_csrf_enforced_on_login_passwd_and_logout_endpoints() -> None:
     unauth_logout = client.get("/logout", follow_redirects=False)
     assert unauth_logout.status_code in (302, 307)
 
-    # POST /login_passwd without CSRF token must fail with 403.
-    bad_login = client.post(
-        "/login_passwd",
-        data={"username": "u", "password": "p"},
-        follow_redirects=False,
-    )
+    # POST /login_passwd without CSRF token must fail with 403 (CSRF, not disabled).
+    with patch.object(gfarm_http_gateway, "LOGIN_TYPE", "password"):
+        bad_login = client.post(
+            "/login_passwd",
+            data={"username": "u", "password": "p"},
+            follow_redirects=False,
+        )
     assert bad_login.status_code == 403
+    assert "csrf" in bad_login.text.lower()
 
-    # POST /logout with session cookie without CSRF token must fail with 403.
-    req = Mock()
-    req.headers = {}
-    req.session = {"username": "testuser"}
-    with pytest.raises(HTTPException) as exc_logout:
-        gfarm_http_gateway.check_csrf(req, x_csrf_token=None)
-    assert exc_logout.value.status_code == 403
+    # POST /logout without CSRF token must fail with 403 on the endpoint itself.
+    bad_logout = client.post("/logout", follow_redirects=False)
+    assert bad_logout.status_code == 403
+    assert "csrf" in bad_logout.text.lower()
 
 
 # ID: API-TMPDIR-001
@@ -2851,7 +2822,7 @@ async def test_http_request_transient_status_retry(
 
 # ID: API-FILE-014
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_exec", [(expect_gfstat)], indirect=True)
+@pytest.mark.parametrize("mock_exec", [expect_gfstat_dir], indirect=True)
 async def test_attr_with_japanese_and_space_path(
     mock_claims: Any, mock_exec: Any
 ) -> None:
@@ -3007,7 +2978,7 @@ def test_stateless_mode_disables_zip_and_gfptar() -> None:
         assert "stateless mode" in res_tar.json()["detail"]
 
 
-# ID: API-CONF-030
+# ID: API-CONF-036
 @pytest.mark.asyncio
 async def test_lifespan_exits_when_redis_ping_fails() -> None:
     with (
@@ -3662,33 +3633,6 @@ async def test_get_symlink_regular_file_and_missing(mock_claims: Any) -> None:
     ):
         resp = client.get("/symlink/dir/missing", headers=req_headers_oidc_auth)
     assert resp.status_code == 404
-
-
-# ID: API-REDIS-007
-@pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("method_name", "call_args"),
-    [
-        ("get", ("k",)),
-        ("set", ("k", b"v")),
-        ("setex", ("k", 10, b"v")),
-        ("delete", ("k",)),
-    ],
-)
-async def test_redis_client_propagates_errors(
-    method_name: str, call_args: tuple[Any, ...]
-) -> None:
-    """Propagate Redis errors after logging on basic operations."""
-    from redis_client import RedisClient
-
-    rc = RedisClient(host="localhost", port=6379, db=0, logger=Mock())
-    fake_client = Mock()
-    setattr(fake_client, method_name, AsyncMock(side_effect=RuntimeError("boom")))
-    rc._client = fake_client
-
-    with pytest.raises(RuntimeError, match="boom"):
-        await getattr(rc, method_name)(*call_args)
-    rc.logger.error.assert_called_once()
 
 
 # ID: API-FILE-023
