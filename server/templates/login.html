@@ -102,10 +102,7 @@
   </script>
   <script>
     const errorBox = document.getElementById("error");
-    const raw = "{{ error }}";
-    const tmp = document.createElement("textarea");
-    tmp.innerHTML = raw;
-    const decoded = tmp.value;
+    const decoded = {{ (error or "") | tojson }};
 
     if (decoded) {
       errorBox.textContent = decoded;

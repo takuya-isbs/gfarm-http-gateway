@@ -25,7 +25,7 @@ const expectedFilename = "tmp";
 function renderLoginHtml(error = "", csrfToken = "test-csrf-token") {
     return loginHtmlTemplate
         .replace(/ integrity="[^"]*"/g, "")
-        .replace("{{ error }}", error)
+        .replace("{{ (error or \"\") | tojson }}", JSON.stringify(error))
         .replace("{{ csrf_token }}", csrfToken);
 }
 

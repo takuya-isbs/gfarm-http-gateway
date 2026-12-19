@@ -122,6 +122,9 @@
 
 ## Bug fix
 
+* Login: safely escape error messages on the login page to prevent script
+  errors on multiline messages and harden against XSS
+
 * WebUI: improve contrast of warning and info notification popups (dark text
   and visible close button) so they remain readable in dark mode
 * WebUI: prevent duplicate rows in the file list when overlapping directory

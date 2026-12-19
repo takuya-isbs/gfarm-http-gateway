@@ -3046,3 +3046,21 @@ def test_debug_page_returns_404_when_debug_disabled(
     response = client.get("/debug")
     assert response.status_code == 404
 
+
+# ID: API-AUTH-028
+def test_login_page_escapes_error_message_with_tojson() -> None:
+    error_message = 'line1\nline2 "</script>'
+    rendered = gfarm_http_gateway.templates.env.get_template(
+        "login.html"
+    ).render(
+        error=error_message,
+        csrf_token="dummy-csrf",
+        oidc_providers=[],
+        login_type="oidc",
+    )
+    assert "tmp.innerHTML" not in rendered
+    assert "line1\nline2" not in rendered
+    assert "</script>\"" not in rendered
+    assert "line1\\nline2" in rendered
+    assert "\\u003c/script\\u003e" in rendered
+
