@@ -2347,7 +2347,7 @@ async def test_get_users_with_long_format(mock_claims: Any, mock_exec: Any) -> N
 
 expect_gfgroup_stdout = "testgroup:testuser"
 expect_gfgroup = (expect_gfgroup_stdout.encode(), b"error", 0)
-parsed_grouplist = [{'group': 'testgroup', 'menbers': 'testuser'}]
+parsed_grouplist = [{'group': 'testgroup', 'members': 'testuser'}]
 
 
 # ID: API-ACL-005
@@ -2526,7 +2526,7 @@ async def test_gfptar_append(
 
 # ID: API-ARCH-010
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_gfptar", [(b"", b"error!", 0)],
+@pytest.mark.parametrize("mock_gfptar", [(b"", b"error!", 1)],
                          indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
 async def test_gfptar_error(

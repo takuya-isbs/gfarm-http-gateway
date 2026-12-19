@@ -143,6 +143,11 @@
 
 ## Bug fix
 
+* API: rename the typoed `menbers` key to `members` in `GET /groups?long_format=true`
+  responses
+* Web UI: fix `UploadParallelLimit` initializing to `1` instead of the default
+  `5` due to an initial empty-string write to `localStorage`
+
 * API: fix inverted `can_access()` condition when `gfexport` fails in
   `GET /file/{path}` and `PUT /copy`, so unreadable files return
   `403 Forbidden` and readable files that fail export return

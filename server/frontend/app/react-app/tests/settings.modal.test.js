@@ -112,10 +112,10 @@ test("Updates and reset upload parallel limit in Settings", async ({ page }) => 
     const modal = await openSettingsModal(page);
 
     const parallelInput = modal.locator("#parallel-limit-input");
-    await expect(parallelInput).toHaveValue("1");
-    await parallelInput.fill("8");
+    await expect(parallelInput).toHaveValue("5");
+    await parallelInput.fill("3");
     await parallelInput.blur();
-    await expect(parallelInput).toHaveValue("8");
+    await expect(parallelInput).toHaveValue("3");
 
     await modal.getByTestId("reset-parallel-limit").click();
     await expect(parallelInput).toHaveValue("5");

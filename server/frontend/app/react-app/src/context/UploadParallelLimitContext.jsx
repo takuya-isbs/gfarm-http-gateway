@@ -10,20 +10,14 @@ export function useUploadParallelLimit() {
 }
 
 export function UploadParallelLimitProvider({ children }) {
-    const [parallelLimit, setParallelLimit] = useState("");
+    const [parallelLimit, setParallelLimit] = useState(() => {
+        const savedParallelLimit =
+            typeof window !== "undefined" ? localStorage.getItem("parallelLimit") : null;
+        return savedParallelLimit || String(PARALLEL_LIMIT);
+    });
 
     useEffect(() => {
-        const savedParallelLimit = localStorage.getItem("parallelLimit");
-        console.debug("savedParallelLimit", savedParallelLimit);
-        if (savedParallelLimit) {
-            setParallelLimit(savedParallelLimit);
-        } else {
-            setParallelLimit(PARALLEL_LIMIT);
-        }
-    }, []);
-
-    useEffect(() => {
-        localStorage.setItem("parallelLimit", normalizeParallelLimit(parallelLimit));
+        localStorage.setItem("parallelLimit", String(normalizeParallelLimit(parallelLimit)));
     }, [parallelLimit]);
 
     return (

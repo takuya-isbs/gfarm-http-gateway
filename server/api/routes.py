@@ -1626,7 +1626,7 @@ async def get_groups(request: Request,
                 continue
             entry_dict = {
                 'group': parts[0],
-                'menbers': parts[1]
+                'members': parts[1]
             }
             name_entries.append(entry_dict)
         return JSONResponse(content={"list": name_entries})
