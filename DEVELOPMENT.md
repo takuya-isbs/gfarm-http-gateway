@@ -262,7 +262,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 | Category | Scope | Src | Run |
 |---|---|---|---|
-| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema (11) | `Src1` | `Run1, Run5` |
+| `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema, security headers (13) | `Src1` | `Run1, Run5` |
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (30) | `Src1, Src2` | `Run1, Run5` |
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (29) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
@@ -317,7 +317,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 
 ### Case ID list
 
-#### `API-CORE-*` (API-CORE-001..API-CORE-011)
+#### `API-CORE-*` (API-CORE-001..API-CORE-013)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -332,6 +332,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-CORE-009`: `test_check_tempdir_mode_rejects_insecure_directory`
 - `API-CORE-010`: `test_classify_gfarm_error`
 - `API-CORE-011`: `test_normalize_fernet_key_converts_standard_base64`
+- `API-CORE-012`: `test_security_headers_prevent_clickjacking`
+- `API-CORE-013`: `test_security_headers_attached_to_unhandled_500_response`
 
 #### `API-CONF-*` (API-CONF-001..API-CONF-024)
 

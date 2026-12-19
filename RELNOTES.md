@@ -44,6 +44,9 @@
 
 ## Updated feature
 
+* Security: add default clickjacking protection headers (`X-Frame-Options: DENY`
+  and `Content-Security-Policy: frame-ancestors 'none'`) to HTTP responses
+
 * Web UI/API/CLI: support Gfarm URL (`gfarm://servername:port/...`) symlinks
   and paths using the `.gfarm/<host>:<port>/<path>` format in URLs and API
   paths (matching `gfarm2fs` so reverse proxies do not collapse `//`), while

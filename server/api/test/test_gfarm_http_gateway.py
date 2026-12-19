@@ -3064,3 +3064,35 @@ def test_login_page_escapes_error_message_with_tojson() -> None:
     assert "line1\\nline2" in rendered
     assert "\\u003c/script\\u003e" in rendered
 
+
+# ID: API-CORE-012
+def test_security_headers_prevent_clickjacking() -> None:
+    response = client.get("/openapi.json")
+    assert response.status_code == 200
+    assert response.headers.get("X-Frame-Options") == "DENY"
+    assert (
+        response.headers.get("Content-Security-Policy")
+        == "frame-ancestors 'none'"
+    )
+
+
+# ID: API-CORE-013
+def test_security_headers_attached_to_unhandled_500_response(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    async def boom(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(gfarm_http_gateway, "login_check", boom)
+    monkeypatch.setattr(gfarm_http_gateway, "GFARM_HTTP_DEBUG", True)
+    error_client = TestClient(
+        gfarm_http_gateway.app, raise_server_exceptions=False
+    )
+    response = error_client.get("/debug")
+    assert response.status_code == 500
+    assert response.headers.get("X-Frame-Options") == "DENY"
+    assert (
+        response.headers.get("Content-Security-Policy")
+        == "frame-ancestors 'none'"
+    )
+
