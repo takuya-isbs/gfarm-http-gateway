@@ -1993,7 +1993,8 @@ async def zip_export_check(paths: Any, expect_names: Any, expect_contents: Any) 
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
     assert "attachment; filename=" in response.headers["content-disposition"]
-    assert response.headers["content-disposition"].endswith(".zip\"")
+    assert '.zip"; filename*=UTF-8\'\'' in response.headers["content-disposition"]
+    assert response.headers["content-disposition"].endswith(".zip")
 
     zip_content = b""
     async for chunk in response.aiter_bytes():
@@ -2158,7 +2159,8 @@ async def test_zip_export_gfls_error(
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
     assert "attachment; filename=" in response.headers["content-disposition"]
-    assert response.headers["content-disposition"].endswith(".zip\"")
+    assert '.zip"; filename*=UTF-8\'\'' in response.headers["content-disposition"]
+    assert response.headers["content-disposition"].endswith(".zip")
 
     zip_content = b""
     async for chunk in response.aiter_bytes():
@@ -2192,7 +2194,8 @@ async def test_zip_export_gfexport_error(
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
     assert "attachment; filename=" in response.headers["content-disposition"]
-    assert response.headers["content-disposition"].endswith(".zip\"")
+    assert '.zip"; filename*=UTF-8\'\'' in response.headers["content-disposition"]
+    assert response.headers["content-disposition"].endswith(".zip")
 
     zip_content = b""
     async for chunk in response.aiter_bytes():
@@ -3106,4 +3109,30 @@ def test_session_cookie_sets_secure_attribute_when_enabled() -> None:
     set_cookie = response.headers.get("set-cookie", "")
     assert "session=" in set_cookie
     assert "; Secure" in set_cookie or "; secure" in set_cookie
+
+
+# ID: API-ARCH-013
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "mock_get_file_info",
+    [{"/tmp/a\"b\\c": (True, False, 0)}],
+    indirect=True,
+)
+@pytest.mark.parametrize("mock_gfls", [(b"", b"", 0)], indirect=True)
+@pytest.mark.parametrize("mock_gfexport", [(b"ok", 0)], indirect=True)
+async def test_zip_export_escapes_content_disposition_filename(
+    mock_claims: Any,
+    mock_get_file_info: Any,
+    mock_gfls: Any,
+    mock_gfexport: Any,
+) -> None:
+    response = client.post(
+        "/zip",
+        data={"paths": '/tmp/a"b\\c'},
+        headers=req_headers_oidc_auth,
+    )
+    assert response.status_code == 200
+    cd = response.headers.get("content-disposition", "")
+    assert 'filename="a\\"b\\\\c_' in cd
+    assert "filename*=UTF-8''a%22b%5Cc_" in cd
 

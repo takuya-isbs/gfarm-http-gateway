@@ -267,7 +267,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 | `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (30) | `Src1, Src2` | `Run1, Run5` |
 | `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (8) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (13) | `Src1` | `Run1, Run5` |
-| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (11) | `Src1` | `Run1, Run5` |
+| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (12) | `Src1` | `Run1, Run5` |
 | `API-ACL-*` | ACL, users, and groups endpoints (6) | `Src1` | `Run1, Run5` |
 | `API-REDIS-*` | Redis client locks and operations (6) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (5) | `Src2` | `Run1, Run5` |
@@ -483,7 +483,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-016`: `test_file_download_empty_file_returns_200`
 - `API-FILE-017`: `test_fullpath_restores_dot_gfarm_prefix`
 
-#### `API-ARCH-*` (API-ARCH-001..API-ARCH-010)
+#### `API-ARCH-*` (API-ARCH-001..API-ARCH-013)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -498,6 +498,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ARCH-009`: `test_gfptar_append`
 - `API-ARCH-010`: `test_gfptar_error`
 - `API-ARCH-012`: `test_stateless_mode_disables_zip_and_gfptar`
+- `API-ARCH-013`: `test_zip_export_escapes_content_disposition_filename`
 
 #### `API-ACL-*` (API-ACL-001..API-ACL-006)
 

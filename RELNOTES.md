@@ -130,6 +130,9 @@
 
 ## Bug fix
 
+* API: escape `"` and `\` and emit RFC 5987 `filename*` in
+  `Content-Disposition` headers for `GET /file` and `POST /zip` downloads
+
 * Login: safely escape error messages on the login page to prevent script
   errors on multiline messages and harden against XSS
 

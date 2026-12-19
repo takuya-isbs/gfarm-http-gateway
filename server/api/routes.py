@@ -634,6 +634,21 @@ BUFSIZE = 1024 * 1024
 ZIP_BUFSIZE = 1024 * 1024
 
 
+def _format_content_disposition(filename: str) -> str:
+    ascii_fallback = (
+        filename.encode("ascii", "ignore")
+        .decode()
+        .replace("\\", "\\\\")
+        .replace('"', '\\"')
+    )
+    encoded = urllib.parse.quote(filename, encoding="utf-8")
+    # RFC 5987,8187
+    return (
+        f'attachment; filename="{ascii_fallback}"; '
+        f"filename*=UTF-8''{encoded}"
+    )
+
+
 def _build_file_response_headers(
     gfarm_path: str, size: int, action: str
 ) -> tuple[str, dict[str, str]]:
@@ -641,14 +656,9 @@ def _build_file_response_headers(
     headers = {"content-length": str(size)}
     if action == "download":
         filename = os.path.basename(gfarm_path).strip()
-        ascii_fallback = filename.encode("ascii", "ignore").decode()
-        encoded = urllib.parse.quote(filename, encoding="utf-8")
-        # RFC 5987,8187
-        cd = (
-            f'attachment; filename="{ascii_fallback}"; '
-            f"filename*=UTF-8''{encoded}"
+        headers.update(
+            {"content-disposition": _format_content_disposition(filename)}
         )
-        headers.update({"content-disposition": cd})
     return ct, headers
 
 
@@ -1040,7 +1050,7 @@ async def zip_export(request: Request,
     target_dir = filedatas[0][0].rstrip("/")
     base_folder_name = os.path.basename(target_dir) or "download"
     zipname = f"{base_folder_name}_{date_str}.zip"
-    headers = {"Content-Disposition": f'attachment; filename="{zipname}"'}
+    headers = {"Content-Disposition": _format_content_disposition(zipname)}
     return StreamingResponse(
         content=generate(),
         media_type="application/zip",
