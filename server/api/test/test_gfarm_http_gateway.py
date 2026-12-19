@@ -360,60 +360,40 @@ def mock_exec_common(mock: Any, stdout: Any, stderr: Any, result: Any) -> Any:
     return mock
 
 
+def _make_mock_exec_fixture(target: str) -> Any:
+    """Create a pytest fixture patching a subprocess target with mock_exec_common."""
+    @pytest_asyncio.fixture(scope="function")
+    async def _fixture(request: Any) -> Any:
+        stdout, stderr, result = request.param
+        with patch(target) as mock:
+            yield mock_exec_common(mock, stdout, stderr, result)
+
+    return _fixture
+
+
 # See: https://docs.pytest.org/en/latest/example/parametrize.html#apply-indirect-on-particular-arguments  # noqa: E501
-@pytest_asyncio.fixture(scope="function")
-async def mock_exec(request: Any) -> Any:
-    # expected parameters
-    stdout, stderr, result = request.param
-    with patch('asyncio.create_subprocess_exec') as mock:
-        yield mock_exec_common(mock, stdout, stderr, result)
+mock_exec = _make_mock_exec_fixture("asyncio.create_subprocess_exec")
+mock_gfstat = _make_mock_exec_fixture("gfarm_commands.gfstat")
+mock_gfmv = _make_mock_exec_fixture("gfarm_commands.gfmv")
+mock_gfrm = _make_mock_exec_fixture("gfarm_commands.gfrm")
+mock_gfls = _make_mock_exec_fixture("gfarm_commands.gfls")
+mock_gfwhoami = _make_mock_exec_fixture("gfarm_commands.gfwhoami")
 
 
-@pytest_asyncio.fixture(scope="function")
-async def mock_gfstat(request: Any) -> Any:
-    stdout, stderr, result = request.param
-    with patch('gfarm_commands.gfstat') as mock:
-        yield mock_exec_common(mock, stdout, stderr, result)
-
-
-@pytest_asyncio.fixture(scope="function")
-async def mock_gfmv(request: Any) -> Any:
-    stdout, stderr, result = request.param
-    with patch('gfarm_commands.gfmv') as mock:
-        yield mock_exec_common(mock, stdout, stderr, result)
-
-
-@pytest_asyncio.fixture(scope="function")
-async def mock_gfrm(request: Any) -> Any:
-    stdout, stderr, result = request.param
-    with patch('gfarm_commands.gfrm') as mock:
-        yield mock_exec_common(mock, stdout, stderr, result)
-
-
-@pytest_asyncio.fixture(scope="function")
-async def mock_get_file_info_not_file(request: Any) -> Any:
+@pytest.fixture
+def mock_get_file_info_not_file() -> Any:
     with patch("gfarm_commands.get_file_info") as mock:
-        existing = True
-        is_file = False
-        size = 1
         mock.return_value = gfarm_commands.FileInfo(
-            exists=existing, is_file=is_file, size=size, mtime=0)
+            exists=True, is_file=False, size=1, mtime=0
+        )
         yield mock
 
 
-@pytest_asyncio.fixture(scope="function")
-async def mock_get_file_info_not_found(request: Any) -> Any:
+@pytest.fixture
+def mock_get_file_info_not_found() -> Any:
     with patch("gfarm_commands.get_file_info") as mock:
-        err = FileNotFoundError("no such file or directory")
-        mock.side_effect = err
+        mock.side_effect = FileNotFoundError("no such file or directory")
         yield mock
-
-
-@pytest_asyncio.fixture(scope="function")
-async def mock_gfls(request: Any) -> Any:
-    stdout, stderr, result = request.param
-    with patch('gfarm_commands.gfls') as mock:
-        yield mock_exec_common(mock, stdout, stderr, result)
 
 
 @pytest_asyncio.fixture(scope="function")
@@ -446,13 +426,6 @@ async def mock_gfexport(request: Any) -> Any:
 
         mock.side_effect = _gfexport_dynamic_side_effect
         yield mock
-
-
-@pytest_asyncio.fixture(scope="function")
-async def mock_gfwhoami(request: Any) -> Any:
-    stdout, stderr, result = request.param
-    with patch('gfarm_commands.gfwhoami') as mock:
-        yield mock_exec_common(mock, stdout, stderr, result)
 
 
 def _make_stream_proc(stdout: bytes, stderr: bytes = b"", returncode: int = 0) -> Mock:
@@ -488,16 +461,11 @@ def _make_stream_proc(stdout: bytes, stderr: bytes = b"", returncode: int = 0) -
     return mock_proc
 
 
-def make_mock_proc(mock: Any, stdout: bytes, stderr: bytes, returncode: int) -> Any:
-    mock.return_value = _make_stream_proc(stdout, stderr, returncode)
-    return mock
-
-
-@pytest_asyncio.fixture(scope="function")
-async def mock_setfacl(request: Any) -> Any:
+@pytest.fixture
+def mock_setfacl(request: Any) -> Any:
     stdout, stderr, returncode = request.param
     with patch("asyncio.create_subprocess_exec") as mock:
-        make_mock_proc(mock, stdout, stderr, returncode)
+        mock.return_value = _make_stream_proc(stdout, stderr, returncode)
         yield mock  # let test inspect it
 
 
