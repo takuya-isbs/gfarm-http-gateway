@@ -35,6 +35,14 @@ const Card = memo(function Card({
     onCheck,
     iconSize,
 }) {
+    const isMobile = typeof window !== "undefined" && window.innerWidth < 576;
+    const handleTap = () => {
+        if (!isMobile) onClick(!isSelected, item);
+    };
+    const handleDblTap = () => {
+        if (!isMobile) onDoubleClick(item);
+    };
+
     return (
         <div
             className={`col file-item position-relative ${isActive ? "file-item-active" : ""} ${
@@ -54,8 +62,8 @@ const Card = memo(function Card({
             />
             <div
                 className="file-icon text-center mt-2"
-                onClick={() => onClick(!isSelected, item)}
-                onDoubleClick={() => onDoubleClick(item)}
+                onClick={handleTap}
+                onDoubleClick={handleDblTap}
             >
                 <FileIcon
                     filename={item.name}
@@ -66,15 +74,19 @@ const Card = memo(function Card({
             </div>
             <div
                 className="file-name text-center text-break mt-1"
-                onClick={() => onClick(!isSelected, item)}
-                onDoubleClick={() => onDoubleClick(item)}
+                onClick={handleTap}
+                onDoubleClick={handleDblTap}
             >
                 <div
                     className="file-item-name"
                     role="button"
                     onClick={(e) => {
                         e.stopPropagation();
-                        onClick(!isSelected, item, true);
+                        if (isMobile) {
+                            onDoubleClick(item);
+                        } else {
+                            onClick(!isSelected, item, true);
+                        }
                     }}
                 >
                     {item.name}
@@ -83,8 +95,8 @@ const Card = memo(function Card({
             <div
                 className="text-muted text-center text-break px-3"
                 style={{ fontSize: "0.8rem" }}
-                onClick={() => onClick(!isSelected, item)}
-                onDoubleClick={() => onDoubleClick(item)}
+                onClick={handleTap}
+                onDoubleClick={handleDblTap}
             >
                 {formatFileSize(item.size, item.is_dir)}
                 <br />

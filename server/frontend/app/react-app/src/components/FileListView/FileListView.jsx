@@ -114,11 +114,9 @@ function FileListView({
 
     const handleDoubleClick = useCallback(
         (item) => {
-            if (!isTouchDevice) {
-                handleItemClick(item.path, item.is_file, item.is_dir);
-            }
+            handleItemClick(item.path, item.is_file, item.is_dir);
         },
-        [isTouchDevice, handleItemClick]
+        [handleItemClick]
     );
 
     useFileListKeyboardShortcuts({

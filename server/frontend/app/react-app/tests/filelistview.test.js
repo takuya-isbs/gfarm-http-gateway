@@ -24,6 +24,14 @@ function getRowListSelector(page) {
     return isMobileViewport(page) ? '[data-testid^="row-list-sm-"]' : '[data-testid^="row-list-"]';
 }
 
+async function openEntry(page, locator) {
+    if (isMobileViewport(page)) {
+        await locator.locator(".file-item-name").click();
+    } else {
+        await locator.dblclick();
+    }
+}
+
 async function selectSortOption(page, fieldLabel, directionLabel) {
     const mobile = isMobileViewport(page);
     if (!mobile) {
@@ -682,7 +690,7 @@ test("Opens a file in a new tab when double-clicked", async ({ page, context }) 
     await expect(fileRow).toBeVisible();
 
     const newPagePromise = context.waitForEvent("page");
-    await fileRow.dblclick();
+    await openEntry(page, fileRow);
     const newPage = await newPagePromise;
 
     await newPage.waitForLoadState("load");
@@ -703,7 +711,7 @@ test("Navigates into a directory when double-clicked", async ({ page }) => {
 
     const directoryRow = getRowLocator(page, testDirectoryName);
     await expect(directoryRow).toBeVisible();
-    await directoryRow.dblclick();
+    await openEntry(page, directoryRow);
 
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}${expectedNewPath}`);
 
@@ -725,7 +733,7 @@ test("Opens target file when double-clicking a file symbolic link", async ({ pag
     const fileLinkRow = getRowLocator(page, "link_to_file");
     await expect(fileLinkRow).toBeVisible();
     const newPagePromise = context.waitForEvent("page");
-    await fileLinkRow.dblclick();
+    await openEntry(page, fileLinkRow);
     const newPage = await newPagePromise;
     await newPage.waitForLoadState("load");
     await expect(newPage).toHaveURL("http://localhost:8080/file/documents/report.docx");
@@ -743,7 +751,7 @@ test("Navigates to target directory when double-clicking a directory symbolic li
 
     const dirLinkRow = getRowLocator(page, "link_to_dir");
     await expect(dirLinkRow).toBeVisible();
-    await dirLinkRow.dblclick();
+    await openEntry(page, dirLinkRow);
     await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
     await isVisible(page, "report.docx");
 });
@@ -752,7 +760,7 @@ test("Navigates to target directory when double-clicking a directory symbolic li
 test("Shows 404 notification when double-clicking a broken symbolic link", async ({ page }) => {
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
 
-    await getRowLocator(page, "broken_link").dblclick();
+    await openEntry(page, getRowLocator(page, "broken_link"));
     const errorNotification = page.locator('[data-testid^="notification-"]');
     await expect(errorNotification).toBeVisible();
     await expect(errorNotification).toContainText("404");
@@ -1375,7 +1383,7 @@ test("Displays warning, error, and badge contrast classes as expected in dark mo
 
     // Error notification: text-bg-danger + btn-close-white
     await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/symlinks`);
-    await getRowLocator(page, "broken_link").dblclick();
+    await openEntry(page, getRowLocator(page, "broken_link"));
     const errorToast = page.locator('[data-testid^="notification-"]').first();
     await expect(errorToast).toBeVisible();
     await expect(errorToast).toHaveClass(/text-bg-danger/);
@@ -1475,4 +1483,41 @@ test("Reloads the current directory using the reload button between home and par
     const countBeforeReload = dirFetchCount;
     await reloadButton.click();
     await expect.poll(() => dirFetchCount).toBeGreaterThan(countBeforeReload);
+});
+
+// ID: WEB-NAV-017
+test("Opens directory by name single-click and keeps row-area behavior per viewport", async ({
+    page,
+}) => {
+    if (isMobileViewport(page)) {
+        // Ensure hasTouchScreen() returns true like real touch devices and DevTools emulation.
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, "maxTouchPoints", { get: () => 5 });
+        });
+    }
+    await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
+    const dirRow = getRowLocator(page, "documents");
+    await expect(dirRow).toBeVisible();
+
+    if (isMobileViewport(page)) {
+        // Tapping row metadata neither navigates nor selects the row on mobile.
+        await dirRow.locator(".small-info").click();
+        await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
+        await expect(dirRow).not.toHaveClass(/file-list-active/);
+
+        // Tapping the entry name navigates into the directory.
+        await dirRow.locator(".file-item-name").click();
+        await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    } else {
+        // Clicking the entry name navigates into the directory.
+        await dirRow.locator(".file-item-name").click();
+        await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+
+        // Return to root and double-click the row area outside the name.
+        await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}/`);
+        const rootDirRow = getRowLocator(page, "documents");
+        await expect(rootDirRow).toBeVisible();
+        await rootDirRow.dblclick();
+        await expect(page).toHaveURL(`${FRONTEND_URL}/#${ROUTE_STORAGE}/documents`);
+    }
 });

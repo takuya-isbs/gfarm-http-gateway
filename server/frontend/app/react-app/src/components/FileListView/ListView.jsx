@@ -123,7 +123,6 @@ const RowSmView = memo(function RowSmView({
     isSelected,
     isLastSelected,
     dateFormat,
-    onClick,
     onDoubleClick,
     onCheck,
     onContextMenu,
@@ -169,15 +168,7 @@ const RowSmView = memo(function RowSmView({
                     />
                 </div>
 
-                <div
-                    style={{ minWidth: 0 }}
-                    onClick={() => {
-                        if (!isUnsupportedName) onClick(!isSelected, item);
-                    }}
-                    onDoubleClick={() => {
-                        if (!isUnsupportedName) onDoubleClick(item);
-                    }}
-                >
+                <div style={{ minWidth: 0 }}>
                     <div className="d-flex">
                         <span className="me-2">
                             <FileIcon
@@ -193,7 +184,7 @@ const RowSmView = memo(function RowSmView({
                                     className="file-item-name"
                                     onClick={(e) => {
                                         e.stopPropagation();
-                                        if (!isUnsupportedName) onClick(!isSelected, item, true);
+                                        if (!isUnsupportedName) onDoubleClick(item);
                                     }}
                                 >
                                     {hasControlChars(item.name) ? sanitizeDisplayName(item.name) : item.name}

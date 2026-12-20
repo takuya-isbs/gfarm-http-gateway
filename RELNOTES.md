@@ -105,6 +105,9 @@
   links
 * Web UI: add a reload button between the home and parent directory buttons to
   refresh the current directory listing without reloading the browser page
+* Web UI: to reduce accidental taps in mobile view (list and icon views), open
+  files and directories only when single-tapping the entry name and ignore taps
+  elsewhere on the row (selection uses the checkbox; desktop keeps double-click)
 * Web UI: show error status in the upload progress view when all files fail
   (displaying the `error` badge and `Upload failed` message instead of
   `completed`)
