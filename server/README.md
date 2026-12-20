@@ -849,6 +849,12 @@ Image customization rules:
 - `*_url`: Emits an external or proxy URL directly in HTML and `manifest.json`.
   - Precedence: Overrides `*_file` when set.
 
+Recommended image formats and sizes:
+- `apple_touch_icon_*`: PNG, 180x180 px, opaque background recommended (iOS applies a rounded mask; SVG is not supported).
+- `manifest_icon_*`: PNG, 192x192 px or 512x512 px (used for PWA install prompts).
+- `favicon_*`: ICO, PNG, or SVG (square recommended).
+- `logo_*` / `login_logo_*`: SVG or PNG (breadcrumb logo is rendered at roughly 30x30 px).
+
 ## Custom Login Page
 
 The login page uses Jinja2 template `templates/login.html`.
