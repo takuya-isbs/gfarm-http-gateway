@@ -186,7 +186,7 @@ class UiConfig:
     name: str = "Gfarm-Http-Gateway"
     short_name: str = "Gfarm web"
     description: str = "Gfarm HTTP Gateway"
-    login_title: str = "Login"
+    login_title: str = "Gfarm file system"
     logo_file: str = ""
     logo_url: str = ""
     login_logo_file: str = ""
@@ -602,7 +602,7 @@ def _build_app_config(
         name=str(data.get("GFARM_HTTP_UI_NAME", "Gfarm-Http-Gateway")),
         short_name=str(data.get("GFARM_HTTP_UI_SHORT_NAME", "Gfarm web")),
         description=str(data.get("GFARM_HTTP_UI_DESCRIPTION", "Gfarm HTTP Gateway")),
-        login_title=str(data.get("GFARM_HTTP_UI_LOGIN_TITLE", "Login")),
+        login_title=str(data.get("GFARM_HTTP_UI_LOGIN_TITLE", "Gfarm file system")),
         logo_file=str(data.get("GFARM_HTTP_UI_LOGO_FILE", "")),
         logo_url=str(data.get("GFARM_HTTP_UI_LOGO_URL", "")),
         login_logo_file=str(data.get("GFARM_HTTP_UI_LOGIN_LOGO_FILE", "")),

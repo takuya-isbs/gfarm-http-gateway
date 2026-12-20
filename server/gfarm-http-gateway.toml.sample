@@ -261,3 +261,34 @@ logout_url = ""
 # [optional] Enable AuditMiddleware (AUDIT / AUDIT_STATS) logs (env: GFARM_HTTP_AUDIT_LOG)
 # Does not affect Gfarm command operation logs (cmd=..., args=...).
 #audit_log = true
+
+# ========================================
+# UI Customization - [optional]; defaults are in server/api/config-default.toml
+# ========================================
+[ui]
+# [optional] (env: GFARM_HTTP_UI_NAME)
+#name = "Gfarm-Http-Gateway"
+
+# [optional] (env: GFARM_HTTP_UI_SHORT_NAME)
+#short_name = "Gfarm web"
+
+# [optional] (env: GFARM_HTTP_UI_DESCRIPTION)
+#description = "Gfarm HTTP Gateway"
+
+# [optional] (env: GFARM_HTTP_UI_LOGIN_TITLE)
+#login_title = "(Sample) Gfarm file system"
+
+# [optional] Custom image file paths or URLs (see server/README.md for recommended formats/sizes)
+#logo_file = ""
+#logo_url = ""
+#login_logo_file = ""
+#login_logo_url = ""
+#favicon_file = ""
+#favicon_url = ""
+#apple_touch_icon_file = ""
+#apple_touch_icon_url = ""
+#manifest_icon_file = ""
+#manifest_icon_url = ""
+
+# [optional] Directory for custom HTML templates (e.g., login.html) (env: GFARM_HTTP_UI_TEMPLATES_DIR)
+#templates_dir = ""

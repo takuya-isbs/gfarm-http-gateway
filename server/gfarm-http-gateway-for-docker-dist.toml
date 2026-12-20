@@ -39,11 +39,11 @@ anonymous_username = "Guest"
 # ========================================
 # UI Customization (optional; defaults shown)
 # ========================================
-# [ui]
+[ui]
 # name = "Gfarm-Http-Gateway"
 # short_name = "Gfarm web"
 # description = "Gfarm HTTP Gateway"
-# login_title = "Login"
+login_title = "Gfarm file system (docker/dist)"
 # logo_file = ""
 # logo_url = ""
 # login_logo_file = ""

@@ -950,7 +950,7 @@ def test_ui_text_defaults_toml_and_env_override(tmp_path: Path) -> None:
     assert cfg.ui.name == "Gfarm-Http-Gateway"
     assert cfg.ui.short_name == "Gfarm web"
     assert cfg.ui.description == "Gfarm HTTP Gateway"
-    assert cfg.ui.login_title == "Login"
+    assert cfg.ui.login_title == "Gfarm file system"
 
     custom_toml = tmp_path / "custom.toml"
     custom_toml.write_text(

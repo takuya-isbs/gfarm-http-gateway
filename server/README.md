@@ -834,7 +834,7 @@ Changes apply at runtime without rebuilding the frontend.
 | `name` | `GFARM_HTTP_UI_NAME` | `"Gfarm-Http-Gateway"` | — | Tab title and manifest `name` |
 | `short_name` | `GFARM_HTTP_UI_SHORT_NAME` | `"Gfarm web"` | — | Manifest `short_name` |
 | `description` | `GFARM_HTTP_UI_DESCRIPTION` | `"Gfarm HTTP Gateway"` | — | Meta and manifest `description` |
-| `login_title` | `GFARM_HTTP_UI_LOGIN_TITLE` | `"Login"` | — | Login heading and title prefix |
+| `login_title` | `GFARM_HTTP_UI_LOGIN_TITLE` | `"Gfarm file system"` | — | Login heading and title prefix |
 | `logo_file` / `logo_url` | `GFARM_HTTP_UI_LOGO_FILE` / `GFARM_HTTP_UI_LOGO_URL` | bundled SVG | `/assets/ui/logo` | Breadcrumb logo and fallback |
 | `login_logo_file` / `login_logo_url` | `GFARM_HTTP_UI_LOGIN_LOGO_FILE` / `GFARM_HTTP_UI_LOGIN_LOGO_URL` | `logo_*` | `/assets/ui/login-logo` | Login screen logo |
 | `favicon_file` / `favicon_url` | `GFARM_HTTP_UI_FAVICON_FILE` / `GFARM_HTTP_UI_FAVICON_URL` | `favicon.ico` | `/assets/ui/favicon` | Browser tab favicon |
