@@ -146,6 +146,10 @@
 
 * Auth: distinguish authentication failures from Gfarm connection errors in `/user_info`
 * Auth: remove the deprecated `session_state` check in the OIDC callback
+* Auth: clear the stale session token when refreshing the OIDC token fails
+  (either on non-retriable errors such as `invalid_grant` or after exhausting
+  `oidc_max_attempts`) so users are prompted to sign in again instead of
+  remaining stuck in an unrecoverable session
 * API: rename the typoed `menbers` key to `members` in `GET /groups?long_format=true`
   responses
 * API: fix inverted `can_access()` condition when `gfexport` fails in

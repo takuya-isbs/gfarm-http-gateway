@@ -547,6 +547,11 @@ docker compose up -d
 
   - The post-logout redirect is separate from the login callback. It returns the browser to the gfarm-http-gateway `/logout` endpoint after the identity provider completes logout; gfarm-http-gateway then clears its local session and returns to the login page. For the example base URL, register `https://gateway.example.org/gfarm/logout` in **Valid Post Logout Redirect URIs**. gfarm-http-gateway adds a changing `state` query parameter to this URI, so register the stable URI path without a query string.
   - In Keycloak, open the target realm, select **Clients**, open the gfarm-http-gateway client, and add the login callback to **Valid Redirect URIs** and the post-logout URI to **Valid Post Logout Redirect URIs**. Save the client settings. Use exact host and path entries in production; avoid broad wildcards such as `*`.
+  - Token refresh retries:
+    - `oidc_max_attempts` (default `3`, including the initial request) and `oidc_retry_interval` control retries for transient errors (`408`/`429`/`5xx` and network errors).
+    - Non-retriable errors such as `invalid_grant` are not retried.
+    - Any refresh failure clears the session token so the user re-authenticates.
+    - When refresh token rotation is enabled (e.g., Keycloak `Revoke Refresh Token`), align `oidc_max_attempts` with the IdP reuse policy (e.g., `Refresh Token Max Reuse`).
 
 ### Prepare Configuration
 

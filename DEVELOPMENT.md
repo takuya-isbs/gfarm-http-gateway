@@ -403,7 +403,7 @@ Location: `server/api/test/test_chunked_session.py`
 - `API-AUTH-033`: `test_login_page_reflects_custom_ui_images`
 - `API-AUTH-034`: `test_chunked_session_handles_three_chunks_and_clear`
 
-#### `API-OIDC-*` (API-OIDC-001..API-OIDC-014)
+#### `API-OIDC-*` (API-OIDC-001..API-OIDC-015)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -421,6 +421,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-OIDC-012`: `test_verify_token_enforces_token_required_scopes`
 - `API-OIDC-013`: `test_oidc_username_selection_disabled_rejects_username`
 - `API-OIDC-014`: `test_oidc_username_selection_allowed_list_enforces_whitelist`
+- `API-OIDC-015`: `test_refresh_token_retry_and_stale_session_cleanup`
 
 #### `API-CSRF-*` (API-CSRF-001..API-CSRF-005)
 

@@ -1508,6 +1508,103 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
     assert merged == {"keys": [{"kid": "k1"}, {"kid": "k2"}]}
 
 
+# ID: API-OIDC-015
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("outcomes", "expected_attempts", "expected_ok", "expected_session_has_token"),
+    [
+        # Transient 503 followed by 200 saves the latest access/refresh tokens.
+        ([503, 200], 2, True, True),
+        # Non-transient 400 (invalid_grant) is not retried and clears stale session.
+        ([400], 1, False, False),
+        # Exhausting max attempts (3) on 503 clears stale session token.
+        ([503, 503, 503], 3, False, False),
+        # Transient network error followed by 200 saves the latest tokens.
+        (["request_error", 200], 2, True, True),
+        # Exhausting max attempts (3) on network errors clears stale session token.
+        (["request_error", "request_error", "request_error"], 3, False, False),
+    ],
+)
+async def test_refresh_token_retry_and_stale_session_cleanup(
+    monkeypatch: Any,
+    outcomes: list[int | str],
+    expected_attempts: int,
+    expected_ok: bool,
+    expected_session_has_token: bool,
+) -> None:
+    import httpx
+
+    calls = 0
+    saved_tokens: list[dict[str, Any]] = []
+    latest_token = {"access_token": "new-at", "refresh_token": "new-rt"}
+
+    def _make_response(outcome: int | str) -> Any:
+        req = httpx.Request("POST", "https://idp.example/token")
+        if outcome == "request_error":
+            raise httpx.RequestError("network error", request=req)
+        if outcome == 200:
+            return httpx.Response(200, json=latest_token, request=req)
+        assert isinstance(outcome, int)
+        return httpx.Response(
+            outcome,
+            json={"error": "invalid_grant" if outcome == 400 else "unavailable"},
+            request=req,
+        )
+
+    class _FakeAsyncClient:
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            pass
+
+        async def __aenter__(self) -> Any:
+            return self
+
+        async def __aexit__(self, *args: Any) -> None:
+            return None
+
+        async def request(self, method: str, url: str, **kwargs: Any) -> Any:
+            nonlocal calls
+            idx = min(calls, len(outcomes) - 1)
+            calls += 1
+            return _make_response(outcomes[idx])
+
+    fake_request = MagicMock()
+    fake_request.session = {"token": "encrypted-stale-token"}
+
+    async def _fake_set_token(_req: Any, tok: dict[str, Any]) -> None:
+        saved_tokens.append(tok)
+        _req.session["token"] = "encrypted-new-token"
+
+    async def _fake_is_expired(tok: dict[str, Any], **kwargs: Any) -> bool:
+        return tok.get("access_token") != "new-at"
+
+    monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
+    monkeypatch.setattr(gfarm_http_gateway, "HTTP_MAX_ATTEMPTS", 3)
+    monkeypatch.setattr(gfarm_http_gateway, "HTTP_RETRY_INTERVAL", 0)
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_STORE", "session")
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_metadata",
+        AsyncMock(return_value={"token_endpoint": "https://idp.example/token"}),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "decrypt_token",
+        AsyncMock(return_value={"access_token": "stale-at", "refresh_token": "old-rt"}),
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "set_token", _fake_set_token)
+    monkeypatch.setattr(gfarm_http_gateway, "is_expired_token", _fake_is_expired)
+
+    result = await gfarm_http_gateway.get_token(fake_request)
+    assert calls == expected_attempts
+    assert (result == latest_token) is expected_ok
+    assert ("token" in fake_request.session) is expected_session_has_token
+    if expected_ok:
+        assert saved_tokens == [latest_token]
+    else:
+        assert result is None
+        assert saved_tokens == []
+
+
 # ID: API-OIDC-008
 @pytest.mark.asyncio
 async def test_verify_token_auto_fetches_issuer_from_metadata(
