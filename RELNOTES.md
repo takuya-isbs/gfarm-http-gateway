@@ -37,6 +37,15 @@
 * API/Auth: add `[session].secure` (`GFARM_HTTP_SESSION_SECURE`, default `true`)
   to set the `Secure` attribute on session cookies by default (breaking change
   for plain HTTP deployments; set `false` for local HTTP development/testing)
+* API/Auth: add `stateless_mode` (`GFARM_HTTP_STATELESS_MODE`, default `false`)
+  to run without Redis by storing refresh tokens in encrypted session cookies
+  (requires `[session].encrypt = true`; disables `POST /zip` and `POST /gfptar`)
+* API/Logging: add `[logging].access_log` (`GFARM_HTTP_ACCESS_LOG`, default
+  `false`; `true` in `gfarm-http-gateway-for-docker-dist.toml`) to toggle
+  `uvicorn.access` logs (does not affect Gfarm command operation logs)
+* API/Logging: add `[logging].audit_log` (`GFARM_HTTP_AUDIT_LOG`, default
+  `true`) to toggle `AuditMiddleware` (`AUDIT` / `AUDIT_STATS`) logs (does not
+  affect Gfarm command operation logs)
 * Web UI/Auth: add `[ui]` configuration (`GFARM_HTTP_UI_*`) for customizing
   application `name`, `short_name`, `description`, `login_title`,
   `templates_dir`, and per-location images (`logo`, `login_logo`, `favicon`,
@@ -47,32 +56,11 @@
   `[ui].templates_dir` (`entrypoint.sh` defaults to `/config/templates` in
   Docker when unset) with fallback to built-in `templates/` so custom login
   pages only need to edit `login.html`
-* API/Auth: add `stateless_mode` (`GFARM_HTTP_STATELESS_MODE`, default `false`)
-  to run without Redis by storing refresh tokens in encrypted session cookies
-  (requires `[session].encrypt = true`; disables `POST /zip` and `POST /gfptar`)
-* API/Logging: add `[logging].access_log` (`GFARM_HTTP_ACCESS_LOG`, default
-  `false`; `true` in `gfarm-http-gateway-for-docker-dist.toml`) to toggle
-  `uvicorn.access` logs (does not affect Gfarm command operation logs)
-* API/Logging: add `[logging].audit_log` (`GFARM_HTTP_AUDIT_LOG`, default
-  `true`) to toggle `AuditMiddleware` (`AUDIT` / `AUDIT_STATS`) logs (does not
-  affect Gfarm command operation logs)
 
 ## Updated feature
 
-* Web UI: add a reload button between the home and parent directory buttons to
-  refresh the current directory listing without reloading the browser page
-
 * Security: add default clickjacking protection headers (`X-Frame-Options: DENY`
   and `Content-Security-Policy: frame-ancestors 'none'`) to HTTP responses
-
-* Web UI/API/CLI: support Gfarm URL (`gfarm://servername:port/...`) symlinks
-  and paths using the `.gfarm/<host>:<port>/<path>` format in URLs and API
-  paths (matching `gfarm2fs` so reverse proxies do not collapse `//`), while
-  keeping `gfarm://` in breadcrumbs, stat details, and legacy hash fragment
-  links
-* CLI: add `--max-time` global option and `GFARM_HTTP_CLI_MAX_TIME` environment
-  variable to `gfarm-http` to configure the total HTTP request timeout
-  (default: `0`, disabled, matching `curl`)
 * Auth: support `cryptography >= 51.0.0` by normalizing standard Base64
   characters (`+`, `/`) in `[session].secret` / `GFARM_HTTP_SESSION_SECRET`
   to URL-safe Base64 (`-`, `_`)
@@ -107,27 +95,33 @@
   shutdown `AUDIT_STATS` summaries via `AuditMiddleware`; disable
   `uvicorn.access` by default (breaking change, since reverse proxies usually
   log HTTP access; Gfarm command operation logs are unaffected)
-* Docs: add Apache HTTP Server reverse-proxy sample configuration
-  and document standalone and chained deployments, WebSocket, and large
-  streaming transfers. The docker/dist tests use the published Apache HTTP
-  Server and NGINX configuration examples.
-* WebUI: show error status in the upload progress view when all files fail
+* CLI: add `--max-time` global option and `GFARM_HTTP_CLI_MAX_TIME` environment
+  variable to `gfarm-http` to configure the total HTTP request timeout
+  (default: `0`, disabled, matching `curl`)
+* Web UI/API/CLI: support Gfarm URL (`gfarm://servername:port/...`) symlinks
+  and paths using the `.gfarm/<host>:<port>/<path>` format in URLs and API
+  paths (matching `gfarm2fs` so reverse proxies do not collapse `//`), while
+  keeping `gfarm://` in breadcrumbs, stat details, and legacy hash fragment
+  links
+* Web UI: add a reload button between the home and parent directory buttons to
+  refresh the current directory listing without reloading the browser page
+* Web UI: show error status in the upload progress view when all files fail
   (displaying the `error` badge and `Upload failed` message instead of
   `completed`)
-* WebUI: display existing Gfarm entries containing NUL (`\x00`), CR (`\r`), or
+* Web UI: display existing Gfarm entries containing NUL (`\x00`), CR (`\r`), or
   LF (`\n`) characters as greyed out and disabled (`Unsupported name`)
-* WebUI: wrap breadcrumb navigation items and long folder names across lines
+* Web UI: wrap breadcrumb navigation items and long folder names across lines
   without horizontal overflow (cap breadcrumb height with vertical scroll,
   place trailing slashes after each folder name, and auto-scroll to the
   bottom on directory changes)
-* WebUI: reorganize the top toolbar (`Home`, new `Parent directory` button,
+* Web UI: reorganize the top toolbar (`Home`, new `Parent directory` button,
   `New`, filters, actions, and user menu) above the full-width breadcrumb bar
-* WebUI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
+* Web UI: support `Folder`, `Symlink`, `No extension`, and dot-prefixed file
   extensions (`.txt`, etc.) in the file type filter dropdown
-* WebUI: prompt for confirmation before switching tabs in the side panel when
+* Web UI: prompt for confirmation before switching tabs in the side panel when
   the `Perms` or `ACL` tab has unsaved changes (closing the panel discards
   changes without prompting)
-* WebUI: navigate to `/` and show a warning notification when clicking the
+* Web UI: navigate to `/` and show a warning notification when clicking the
   `Home` button while no home directory is registered for the user in Gfarm
   (`gfuser`)
 * Config: require non-empty `gfarm_config_file` / `GFARM_HTTP_GFARM_CONFIG_FILE`
@@ -140,55 +134,54 @@
   2.8.12, and the React build environment to Node.js 26
 * Build: update Python and React dependencies
 * Build: unify Compose examples into `server/compose.yaml.sample`
+* Docs: add Apache HTTP Server reverse-proxy sample configuration
+  and document standalone and chained deployments, WebSocket, and large
+  streaming transfers. The docker/dist tests use the published Apache HTTP
+  Server and NGINX configuration examples.
 
 ## Bug fix
 
+* Auth: distinguish authentication failures from Gfarm connection errors in `/user_info`
+* Auth: remove the deprecated `session_state` check in the OIDC callback
 * API: rename the typoed `menbers` key to `members` in `GET /groups?long_format=true`
   responses
-* Web UI: fix `UploadParallelLimit` initializing to `1` instead of the default
-  `5` due to an initial empty-string write to `localStorage`
-
 * API: fix inverted `can_access()` condition when `gfexport` fails in
   `GET /file/{path}` and `PUT /copy`, so unreadable files return
   `403 Forbidden` and readable files that fail export return
   `500 Internal Server Error`
-
+* API: escape `"` and `\` and emit RFC 5987 `filename*` in
+  `Content-Disposition` headers for `GET /file` and `POST /zip` downloads
+* API: update the legacy `/debug/` page and Starlette/FastAPI template response
+  handling for current APIs
 * API/Web UI: reject mode and ACL updates (`PUT /attr/{path}` and
   `PUT /acl/{path}`) as well as direct ACL reads (`GET /acl/{path}`) targeting
   symbolic links with `400 Bad Request` so link targets are not accessed or
   modified unintentionally; in the Web UI, disable editing in the `Perms`
   (keeping RWX checked and grayed out) and `ACL` tabs for symbolic links and
   skip requesting `GET /acl/{path}` for known symbolic links
-
-* API: escape `"` and `\` and emit RFC 5987 `filename*` in
-  `Content-Disposition` headers for `GET /file` and `POST /zip` downloads
-
 * Login: safely escape error messages on the login page to prevent script
   errors on multiline messages and harden against XSS
-
-* WebUI: improve contrast of warning and info notification popups (dark text
+* Web UI: fix `UploadParallelLimit` initializing to `1` instead of the default
+  `5` due to an initial empty-string write to `localStorage`
+* Web UI: improve contrast of warning and info notification popups (dark text
   and visible close button) so they remain readable in dark mode
-* WebUI: prevent duplicate rows in the file list when overlapping directory
+* Web UI: prevent duplicate rows in the file list when overlapping directory
   requests occur
+* Web UI: fix navigation when a directory contains only one subdirectory so
+  clicking it opens that directory instead of returning to the parent with the
+  detail panel open
+* Web UI: normalize leading zeros in file permission `Mode` on the detail panel
+* Web UI: include directories in file type filtering
+* Web UI: ignore `Enter` key submission during IME composition in rename and
+  new-directory input modals
+* Web UI: fix query parameter formatting for symlink resolution requests
+  (no impact on current features; fixed for future use)
+* Web UI: ensure the upload progress bar updates to the final percentage on
+  completion (fixing cases where fast or empty-file uploads stayed below 100%
+  due to progress update throttling)
 * Config: fail at startup when the `gfarm-http-gateway` configuration file or
   `gfarm_config_file` does not exist (`/dev/null` is allowed for
   `GFARM_HTTP_CONFIG_FILE`)
-* WebUI: fix navigation when a directory contains only one subdirectory so
-  clicking it opens that directory instead of returning to the parent with the
-  detail panel open
-* Auth: distinguish authentication failures from Gfarm connection errors in `/user_info`
-* normalize leading zeros in file permission `Mode` on the Web UI detail panel
-* include directories in Web UI file type filtering
-* WebUI: ignore `Enter` key submission during IME composition in rename and
-  new-directory input modals
-* WebUI: fix query parameter formatting for symlink resolution requests
-  (no impact on current features; fixed for future use)
-* WebUI: ensure the upload progress bar updates to the final percentage on
-  completion (fixing cases where fast or empty-file uploads stayed below 100%
-  due to progress update throttling)
-* Auth: remove the deprecated `session_state` check in the OIDC callback
-* API: update the legacy `/debug/` page and Starlette/FastAPI template response
-  handling for current APIs
 
 ## Documentation
 
