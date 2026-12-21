@@ -2403,27 +2403,12 @@ async def test_zip_export_gfls_error(
         mock_gfls: Any,
         mock_gfexport: Any) -> None:
     test_files = {"paths": ["/tmp/testdir/testfile1.txt"]}
-    expected_filename = "testfile1.txt"
-    response = client.post("/zip",
-                           headers=req_headers_oidc_auth,
-                           data=test_files)
-
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "application/zip"
-    assert "attachment; filename=" in response.headers["content-disposition"]
-    assert '.zip"; filename*=UTF-8\'\'' in response.headers["content-disposition"]
-    assert response.headers["content-disposition"].endswith(".zip")
-
-    zip_content = b""
-    async for chunk in response.aiter_bytes():
-        zip_content += chunk
-
-    zip_buffer = io.BytesIO(zip_content)
-
-    with zipfile.ZipFile(zip_buffer, 'r') as zf:
-        namelist = zf.namelist()
-        print(f"Zip file contains: {namelist}")
-        assert expected_filename not in namelist
+    with pytest.raises(RuntimeError) as exc_info:
+        response = client.post("/zip",
+                               headers=req_headers_oidc_auth,
+                               data=test_files)
+        _ = [chunk async for chunk in response.aiter_bytes()]
+    assert "no such file or directory" in str(exc_info.value)
 
 
 # ID: API-ARCH-006
@@ -2437,32 +2422,12 @@ async def test_zip_export_gfexport_error(
         mock_gfls: Any,
         mock_exec: Any) -> None:
     test_files = {"paths": ["/tmp/testdir/testfile1.txt"]}
-    expected_filename = "testfile1.txt"
-    expected_content = "/tmp/testdir/testfile1.txt"
-    response = client.post("/zip",
-                           headers=req_headers_oidc_auth,
-                           data=test_files)
-
-    assert response.status_code == 200
-    assert response.headers["content-type"] == "application/zip"
-    assert "attachment; filename=" in response.headers["content-disposition"]
-    assert '.zip"; filename*=UTF-8\'\'' in response.headers["content-disposition"]
-    assert response.headers["content-disposition"].endswith(".zip")
-
-    zip_content = b""
-    async for chunk in response.aiter_bytes():
-        zip_content += chunk
-
-    zip_buffer = io.BytesIO(zip_content)
-
-    with zipfile.ZipFile(zip_buffer, 'r') as zf:
-        namelist = zf.namelist()
-        print(f"Zip file contains: {namelist}")
-        assert expected_filename in namelist
-        with zf.open(expected_filename, 'r') as f:
-            content = f.read().decode()
-            print(f"Zip file content: {content}")
-            assert expected_content not in content
+    with pytest.raises(RuntimeError) as exc_info:
+        response = client.post("/zip",
+                               headers=req_headers_oidc_auth,
+                               data=test_files)
+        _ = [chunk async for chunk in response.aiter_bytes()]
+    assert "error" in str(exc_info.value)
 
 
 expect_gfgetfacl_stdout = """# file: testfile.txt

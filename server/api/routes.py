@@ -957,12 +957,14 @@ async def zip_export(request: Request,
             maxsize=ZIP_QUEUE_MAXSIZE)
 
         stop_evt = asyncio.Event()
+        build_error: BaseException | None = None
 
         async def producer() -> None:
             """
             Traverse filedatas and push entries produced
             by gfls_generator to the queue.
             """
+            nonlocal build_error
             try:
                 for filepath, is_file in filedatas:
                     parent = os.path.dirname(filepath)
@@ -995,7 +997,11 @@ async def zip_export(request: Request,
                             raise asyncio.CancelledError
                         logger.debug(f"add {entry.name} to "
                                      f"gfls_queue {gfls_queue.qsize()}")
-            except Exception:
+            except asyncio.CancelledError:
+                stop_evt.set()
+            except Exception as e:
+                if build_error is None:
+                    build_error = e
                 stop_evt.set()
                 logger.exception("zip build failed")
             finally:
@@ -1018,12 +1024,14 @@ async def zip_export(request: Request,
             """
             Pop entries from the queue and write them into the Zip.
             """
-            zf = await loop.run_in_executor(
-                executor,
-                lambda: zipfile.ZipFile(zip_writer, "w",
-                                        compression=zipfile.ZIP_DEFLATED)
-            )
+            nonlocal build_error
+            zf: zipfile.ZipFile | None = None
             try:
+                zf = await loop.run_in_executor(
+                    executor,
+                    lambda: zipfile.ZipFile(zip_writer, "w",
+                                            compression=zipfile.ZIP_DEFLATED)
+                )
                 while True:
                     if await request.is_disconnected():
                         stop_evt.set()
@@ -1037,12 +1045,25 @@ async def zip_export(request: Request,
                         await add_entry_to_zip(zf, item, loop, executor)
                     finally:
                         gfls_queue.task_done()
-            except Exception:
+            except asyncio.CancelledError:
+                stop_evt.set()
+            except Exception as e:
+                if build_error is None:
+                    build_error = e
                 stop_evt.set()
                 logger.exception("zip build failed")
             finally:
-                with contextlib.suppress(Exception):
-                    await loop.run_in_executor(executor, zf.close)
+                if zf is not None:
+                    if build_error is None and not stop_evt.is_set():
+                        try:
+                            await loop.run_in_executor(executor, zf.close)
+                        except Exception as e:
+                            if build_error is None:
+                                build_error = e
+                            stop_evt.set()
+                            logger.exception("zip close failed")
+                    else:
+                        zf.fp = None
                 with contextlib.suppress(Exception):
                     zip_writer.close()
                 logger.debug("zip_export: comsumer close")
@@ -1057,6 +1078,8 @@ async def zip_export(request: Request,
             logger.debug("zip_export: create_zip close1")
         finally:
             logger.debug("zip_export: create_zip close")
+        if build_error is not None:
+            raise build_error
 
     async def generate() -> Any:
         zip_writer = ZipStreamWriter(loop=asyncio.get_running_loop(),
@@ -1066,6 +1089,7 @@ async def zip_export(request: Request,
             async for chunk in zip_writer.get_chunks():
                 logger.debug("zip: generate(): yield")
                 yield chunk
+            await task
         except asyncio.CancelledError:
             logger.info(
                 f"{ipaddr}:0 user={user}, cmd={opname}, "
@@ -1074,8 +1098,9 @@ async def zip_export(request: Request,
             logger.exception(
                 f"{ipaddr}:0 user={user}, cmd={opname},"
                 " zip export failed")
+            raise
         finally:
-            with contextlib.suppress(asyncio.CancelledError):
+            with contextlib.suppress(Exception):
                 await task
             logger.debug("zip_export done")
 
