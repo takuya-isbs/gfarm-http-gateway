@@ -251,6 +251,11 @@ function ListView({
 
     const GRID_COLS = "40px 36px 1fr 140px 180px 56px";
 
+    const selectableCount = useMemo(
+        () => sortedItems.filter((item) => !hasControlChars(item.name)).length,
+        [sortedItems]
+    );
+
     // Header checkbox indeterminate
     useEffect(() => {
         const el = headerCheckboxRef.current;
@@ -258,13 +263,13 @@ function ListView({
         if (selectedItems.length === 0) {
             el.indeterminate = false;
             el.checked = false;
-        } else if (selectedItems.length === sortedItems.length) {
+        } else if (selectableCount > 0 && selectedItems.length === selectableCount) {
             el.indeterminate = false;
             el.checked = true;
         } else {
             el.indeterminate = true;
         }
-    }, [selectedItems, sortedItems]);
+    }, [selectedItems, selectableCount]);
 
     // Sort helpers
     const toggleSortDirection = (column) => {
@@ -383,7 +388,7 @@ function ListView({
                         ref={headerCheckboxRef}
                         onChange={handleSelectAll}
                         checked={
-                            selectedItems.length === sortedItems.length && sortedItems.length > 0
+                            selectableCount > 0 && selectedItems.length === selectableCount
                         }
                         id="header-checkbox"
                         data-testid="header-checkbox"
@@ -446,7 +451,7 @@ function ListView({
                         ref={headerCheckboxRef}
                         onChange={handleSelectAll}
                         checked={
-                            selectedItems.length === sortedItems.length && sortedItems.length > 0
+                            selectableCount > 0 && selectedItems.length === selectableCount
                         }
                         id="header-checkbox-sm"
                         data-testid="header-checkbox-sm"

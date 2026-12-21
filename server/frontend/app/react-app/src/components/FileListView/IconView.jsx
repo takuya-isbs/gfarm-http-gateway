@@ -3,7 +3,7 @@ import { VList } from "virtua";
 import FileIcon from "@components/FileListView/FileIcon";
 import { ItemMenu } from "@components/FileListView/FileActionMenu";
 import SortDropDownMenu from "@components/FileListView/SortDropDownMenu";
-import { formatFileSize, getTimeStr } from "@utils/func";
+import { formatFileSize, getTimeStr, hasControlChars, sanitizeDisplayName } from "@utils/func";
 import { useViewMode } from "@context/ViewModeContext";
 import { useDateFormat } from "@context/DateFormatContext";
 import "@css/FileListView.css";
@@ -35,20 +35,25 @@ const Card = memo(function Card({
     onCheck,
     iconSize,
 }) {
+    const isUnsupportedName = hasControlChars(item.name);
     const isMobile = typeof window !== "undefined" && window.innerWidth < 576;
     const handleTap = () => {
-        if (!isMobile) onClick(!isSelected, item);
+        if (!isUnsupportedName && !isMobile) onClick(!isSelected, item);
     };
     const handleDblTap = () => {
-        if (!isMobile) onDoubleClick(item);
+        if (!isUnsupportedName && !isMobile) onDoubleClick(item);
     };
 
     return (
         <div
             className={`col file-item position-relative ${isActive ? "file-item-active" : ""} ${
                 iconSize === "small" ? "grid-item-sm" : "grid-item"
-            }`}
+            } ${isUnsupportedName ? "text-muted opacity-50" : ""}`}
             onContextMenu={(e) => {
+                if (isUnsupportedName) {
+                    e.preventDefault();
+                    return;
+                }
                 e.preventDefault();
                 onContextMenu(e, item);
             }}
@@ -57,6 +62,7 @@ const Card = memo(function Card({
                 type="checkbox"
                 id={"checkbox-" + item.name}
                 className="form-check-input position-absolute top-0 start-0 m-1"
+                disabled={isUnsupportedName}
                 checked={isSelected}
                 onChange={(e) => onCheck(e.target.checked, item)}
             />
@@ -82,6 +88,7 @@ const Card = memo(function Card({
                     role="button"
                     onClick={(e) => {
                         e.stopPropagation();
+                        if (isUnsupportedName) return;
                         if (isMobile) {
                             onDoubleClick(item);
                         } else {
@@ -89,8 +96,16 @@ const Card = memo(function Card({
                         }
                     }}
                 >
-                    {item.name}
+                    {isUnsupportedName ? sanitizeDisplayName(item.name) : item.name}
                 </div>
+                {isUnsupportedName && (
+                    <span
+                        className="badge bg-warning text-dark mt-1"
+                        data-testid="unsupported-name-badge"
+                    >
+                        Unsupported name
+                    </span>
+                )}
             </div>
             <div
                 className="text-muted text-center text-break px-3"
@@ -103,12 +118,14 @@ const Card = memo(function Card({
                 {getTimeStr(item.mtime, dateFormat)}
             </div>
             <div className="position-absolute bottom-0 end-0 mt-2">
-                <ItemMenu
-                    item={item}
-                    isOpen={isButtonMenuOpenFor(item)}
-                    onOpen={openContextMenu}
-                    onClose={closeContextMenu}
-                />
+                {!isUnsupportedName && (
+                    <ItemMenu
+                        item={item}
+                        isOpen={isButtonMenuOpenFor(item)}
+                        onOpen={openContextMenu}
+                        onClose={closeContextMenu}
+                    />
+                )}
             </div>
         </div>
     );
@@ -144,6 +161,11 @@ function IconView({
     // selection set for O(1) checks
     const selectedSet = useMemo(() => new Set(selectedItems?.map((x) => x.path)), [selectedItems]);
 
+    const selectableCount = useMemo(
+        () => sortedItems.filter((item) => !hasControlChars(item.name)).length,
+        [sortedItems]
+    );
+
     // header checkbox indeterminate state
     useEffect(() => {
         const el = headerCheckboxRef.current;
@@ -151,13 +173,13 @@ function IconView({
         if (selectedItems.length === 0) {
             el.indeterminate = false;
             el.checked = false;
-        } else if (selectedItems.length === sortedItems.length) {
+        } else if (selectableCount > 0 && selectedItems.length === selectableCount) {
             el.indeterminate = false;
             el.checked = true;
         } else {
             el.indeterminate = true;
         }
-    }, [selectedItems, sortedItems]);
+    }, [selectedItems, selectableCount]);
 
     // view mode helpers
     const toggleViewMode = (mode) =>
@@ -264,8 +286,7 @@ function IconView({
                             ref={headerCheckboxRef}
                             onChange={handleSelectAll}
                             checked={
-                                selectedItems.length === sortedItems.length &&
-                                sortedItems.length > 0
+                                selectableCount > 0 && selectedItems.length === selectableCount
                             }
                             id="header-checkbox-sm"
                             data-testid="header-checkbox-sm"

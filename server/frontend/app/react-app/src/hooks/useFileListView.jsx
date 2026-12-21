@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo, useEffect } from "react";
 import {
     filterItems,
     getFileTypes,
+    hasControlChars,
     sortItemsByName,
     sortItemsBySize,
     sortItemsByUpdateDate,
@@ -78,7 +79,7 @@ export function useFileListKeyboardShortcuts({
         const handleKeyDown = (e) => {
             if ((e.key === "a" || e.key === "A") && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault();
-                setSelectedItems(sortedItems);
+                setSelectedItems(sortedItems.filter((item) => !hasControlChars(item.name)));
                 return;
             }
 
@@ -101,7 +102,7 @@ export function useFileListKeyboardShortcuts({
                 return;
             }
 
-            if (e.key === "F2" && lastSelectedItem) {
+            if (e.key === "F2" && lastSelectedItem && !hasControlChars(lastSelectedItem.name)) {
                 e.preventDefault();
                 ItemMenuActions.rename(lastSelectedItem);
             }

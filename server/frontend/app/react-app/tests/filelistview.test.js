@@ -925,6 +925,17 @@ test("Displays unsupported name badge and disables controls for filenames with n
             contentType: "application/x-ndjson",
             body:
                 JSON.stringify({
+                    name: "normal.txt",
+                    path: "/documents/normal.txt",
+                    type: "file",
+                    size: 5,
+                    mode: "0644",
+                    user: "user1",
+                    group: "group1",
+                    mtime: 1717232400,
+                }) +
+                "\n" +
+                JSON.stringify({
                     name: rawName,
                     path: `/documents/${rawName}`,
                     type: "file",
@@ -933,7 +944,8 @@ test("Displays unsupported name badge and disables controls for filenames with n
                     user: "user1",
                     group: "group1",
                     mtime: 1717232400,
-                }) + "\n",
+                }) +
+                "\n",
         });
     });
 
@@ -947,6 +959,27 @@ test("Displays unsupported name badge and disables controls for filenames with n
     await expect(row.getByTestId("unsupported-name-badge")).toBeVisible();
     await expect(row.locator('input[type="checkbox"]')).toBeDisabled();
     await expect(row.locator("button")).toHaveCount(0);
+
+    // Select-all excludes unsupported-name entries.
+    if (!isMobileViewport(page)) {
+        await page.getByTestId("header-checkbox").click();
+        await expect(
+            page
+                .locator(".file-list")
+                .filter({ hasText: "normal.txt" })
+                .locator('input[type="checkbox"]')
+        ).toBeChecked();
+        await expect(row.locator('input[type="checkbox"]')).not.toBeChecked();
+
+        // Switch to IconView and verify unsupported-name restrictions hold there too.
+        await page.getByTestId("header-viewmode").click();
+        const card = page.locator(".file-item").filter({ hasText: sanitizedName });
+        await expect(card).toBeVisible();
+        await expect(card).toHaveClass(/text-muted/);
+        await expect(card.getByTestId("unsupported-name-badge")).toBeVisible();
+        await expect(card.locator('input[type="checkbox"]')).toBeDisabled();
+        await expect(card.locator("button")).toHaveCount(0);
+    }
 });
 
 // ID: WEB-LIST-009

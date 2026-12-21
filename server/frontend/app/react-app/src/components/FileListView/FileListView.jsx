@@ -7,7 +7,7 @@ import ListView from "@components/FileListView/ListView";
 import IconView from "@components/FileListView/IconView";
 import CurrentDirView from "@components/CurrentDirView";
 import UserMenu from "@components/UserMenu";
-import { getParentPath, hasTouchScreen } from "@utils/func";
+import { getParentPath, hasControlChars, hasTouchScreen } from "@utils/func";
 import { useViewMode } from "@context/ViewModeContext";
 import { useUserInfo } from "@context/UserInfoContext";
 import { useNotifications } from "@context/NotificationContext";
@@ -63,10 +63,13 @@ function FileListView({
 
     useEffect(() => {
         if (headerCheckboxRef.current) {
+            const selectableCount = sortedItems.filter(
+                (item) => !hasControlChars(item.name)
+            ).length;
             if (selectedItems.length === 0) {
                 headerCheckboxRef.current.indeterminate = false;
                 headerCheckboxRef.current.checked = false;
-            } else if (selectedItems.length === sortedItems.length) {
+            } else if (selectableCount > 0 && selectedItems.length === selectableCount) {
                 headerCheckboxRef.current.indeterminate = false;
                 headerCheckboxRef.current.checked = true;
             } else {
@@ -78,7 +81,7 @@ function FileListView({
     const handleSelectAll = useCallback(
         (event) => {
             if (event.target.checked) {
-                setSelectedItems(sortedItems);
+                setSelectedItems(sortedItems.filter((item) => !hasControlChars(item.name)));
             } else {
                 setSelectedItems([]);
             }
@@ -88,6 +91,9 @@ function FileListView({
 
     const handleSelectItem = useCallback(
         (checked, item) => {
+            if (checked && hasControlChars(item.name)) {
+                return;
+            }
             console.debug("handleSelectItem item", item);
             setSelectedItems((prev) => {
                 if (checked) {
@@ -103,6 +109,9 @@ function FileListView({
 
     const handleClick = useCallback(
         (checked, item, force = false) => {
+            if (hasControlChars(item.name)) {
+                return;
+            }
             if (isTouchDevice || force) {
                 handleItemClick(item.path, item.is_file, item.is_dir);
             } else {
@@ -114,6 +123,9 @@ function FileListView({
 
     const handleDoubleClick = useCallback(
         (item) => {
+            if (hasControlChars(item.name)) {
+                return;
+            }
             handleItemClick(item.path, item.is_file, item.is_dir);
         },
         [handleItemClick]
