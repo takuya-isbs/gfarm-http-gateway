@@ -178,7 +178,8 @@ logout_url = ""
 # (env: GFARM_HTTP_OIDC_TOKEN_AUDIENCE)
 #token_audience = ""
 
-# [optional] Claim in access token logged as username.
+# [optional] Claim in access token used to identify the user (default: "sub").
+# Must be unique, stable, and non-editable by end users (verify before using IdP-specific claims).
 # (env: GFARM_HTTP_OIDC_TOKEN_USER_CLAIM)
 #token_user_claim = "sub"
 

@@ -14,6 +14,11 @@ To run gfarm-http-gateway, you need:
 
 By default, the Gfarm username is taken from the OpenID Connect token claim configured by `token_user_claim` in `[[oidc]]`.
 
+Requirements for `token_user_claim`:
+- Use a unique, stable claim that users cannot modify themselves.
+- Keep the default `sub` unless your IdP guarantees another immutable, unique user identifier claim.
+- If using an IdP-specific claim (such as `preferred_username`), verify that the IdP prevents users from changing or reassigning it.
+
 To allow users to specify a shared Gfarm account (called a group user, configured with `xoauth2_group_user`), enable `allow_gfarm_username = true` on the corresponding `[[oidc]]` provider (disabled by default). You can also set `allowed_gfarm_usernames` to restrict selection to a dropdown list, or leave it empty for free-text input. If left blank at login, the username from the OIDC token is used.
 
 > NOTE (Security model): Specifying a Gfarm username on gfarm-http-gateway only selects the requested `GFARM_SASL_USER`; authorization is enforced by the Gfarm servers. Unless that group user is permitted for the token's `issuer` in the Gfarm server-side SASL configuration, a user cannot become that Gfarm user.
