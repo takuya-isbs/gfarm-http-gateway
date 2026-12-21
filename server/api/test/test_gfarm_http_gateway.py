@@ -4553,3 +4553,59 @@ async def test_gfls_generator_limits_diagnostic_seen_lines_bytes(
     assert "file_24_" in diag_lines[-1]
     assert all(len(line.encode("utf-8")) <= 256 for line in diag_lines)
 
+
+# ID: API-ARCH-016
+# New test: verifies ZIP_QUEUE_MAXSIZE bounds queued entries under slow consumer.
+@pytest.mark.asyncio
+async def test_zip_export_queue_bounded_under_slow_consumer(
+    mock_claims: Any,
+    mock_get_file_info_not_file: Any,
+    monkeypatch: Any,
+) -> None:
+    produced = 0
+    consumed = 0
+    max_in_flight = 0
+
+    async def _slow_gfls_gen(*_a: Any, **_kw: Any) -> Any:
+        nonlocal produced, max_in_flight
+        for i in range(6):
+            entry = gfarm_commands.Gfls_Entry(
+                name=f"f{i}.txt",
+                nlink=1,
+                uname="u",
+                gname="g",
+                size=3,
+                dirname=".",
+                mtime_str="Dec 6 07:13:00 2026",
+                mode_str="-rw-r--r--",
+            )
+            produced += 1
+            max_in_flight = max(max_in_flight, produced - consumed)
+            yield entry
+
+    async def _slow_gfexport(_env: Any, _path: str) -> Any:
+        nonlocal consumed
+        await asyncio.sleep(0.01)
+        consumed += 1
+        proc = _make_stream_proc(b"abc")
+        proc.stdout.read = AsyncMock(side_effect=[b"abc", b""])
+        return (proc, ["gfexport"])
+
+    monkeypatch.setattr(routes, "ZIP_QUEUE_MAXSIZE", 2)
+    with (
+        patch.object(gfarm_commands, "gfls_generator", side_effect=_slow_gfls_gen),
+        patch.object(gfarm_commands, "gfexport", side_effect=_slow_gfexport),
+    ):
+        resp = client.post(
+            "/zip",
+            data={"paths": "/tmp/dir"},
+            headers=req_headers_oidc_auth,
+        )
+        content = b"".join([chunk async for chunk in resp.aiter_bytes()])
+
+    assert resp.status_code == 200
+    # 1 in consumer + 2 in queue + 1 blocked at put() < 6 total entries.
+    assert max_in_flight <= 4
+    with zipfile.ZipFile(io.BytesIO(content), "r") as zf:
+        assert len(zf.namelist()) == 6
+

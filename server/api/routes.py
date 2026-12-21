@@ -35,6 +35,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 router = APIRouter()
+ZIP_QUEUE_MAXSIZE = 1000
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -952,11 +953,8 @@ async def zip_export(request: Request,
         loop = asyncio.get_running_loop()
 
         # Pipeline: gfls -> (Queue) -> add_entry_to_zip
-        QUEUE_SIZE = 0  # no limit
         gfls_queue: asyncio.Queue[gf.Gfls_Entry | None] = asyncio.Queue(
-            maxsize=QUEUE_SIZE)
-        QUEUE_BACKPRESSURE_THRESHOLD = 50_000
-        QUEUE_THROTTLE_DELAY = 0.05
+            maxsize=ZIP_QUEUE_MAXSIZE)
 
         stop_evt = asyncio.Event()
 
@@ -985,17 +983,35 @@ async def zip_export(request: Request,
                         if dirname.startswith("/"):
                             dirname = dirname[1:]
                         entry.dirname = os.path.normpath(dirname)
-                        if gfls_queue.qsize() > QUEUE_BACKPRESSURE_THRESHOLD:
-                            await asyncio.sleep(QUEUE_THROTTLE_DELAY)
-                        await gfls_queue.put(entry)
+                        put_task = asyncio.create_task(gfls_queue.put(entry))
+                        stop_task = asyncio.create_task(stop_evt.wait())
+                        done, pending = await asyncio.wait(
+                            {put_task, stop_task},
+                            return_when=asyncio.FIRST_COMPLETED,
+                        )
+                        for t in pending:
+                            t.cancel()
+                        if stop_evt.is_set() or stop_task in done:
+                            raise asyncio.CancelledError
                         logger.debug(f"add {entry.name} to "
                                      f"gfls_queue {gfls_queue.qsize()}")
             except Exception:
                 stop_evt.set()
                 logger.exception("zip build failed")
             finally:
-                # Signal completion to consumer
-                await gfls_queue.put(None)
+                # Signal completion without blocking if consumer stops early.
+                if not stop_evt.is_set():
+                    put_task = asyncio.create_task(gfls_queue.put(None))
+                    stop_task = asyncio.create_task(stop_evt.wait())
+                    _, pending = await asyncio.wait(
+                        {put_task, stop_task},
+                        return_when=asyncio.FIRST_COMPLETED,
+                    )
+                    for t in pending:
+                        t.cancel()
+                if stop_evt.is_set():
+                    with contextlib.suppress(asyncio.QueueFull):
+                        gfls_queue.put_nowait(None)
                 logger.debug("zip_export: producer close")
 
         async def consumer() -> None:
