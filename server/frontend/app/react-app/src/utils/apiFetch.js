@@ -55,7 +55,9 @@ export async function apiFetch(api_url, options = {}, includeStatus = true) {
         }
         requestOptions = { ...options, headers };
     }
-    const res = await fetch_retry(api_url, requestOptions, includeStatus);
+    const isStateChanging = STATE_CHANGING_METHODS.has(method);
+    const maxRetries = isStateChanging ? 0 : RETRY_COUNT;
+    const res = await fetch_retry(api_url, requestOptions, includeStatus, maxRetries);
 
     const path = new URL(api_url, window.location.origin).pathname;
     if (res.status === 401 && !EXCLUDE_PATHS.some((re) => re.test(path))) {

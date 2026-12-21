@@ -340,6 +340,7 @@ test("Retries transient HTTP statuses in apiFetch and skips non-transient status
 }) => {
     let transientCalls = 0;
     let nonTransientCalls = 0;
+    let mutationNetworkErrorCalls = 0;
 
     await page.route(`${API_URL}/retry-test`, async (route) => {
         transientCalls += 1;
@@ -349,18 +350,30 @@ test("Retries transient HTTP statuses in apiFetch and skips non-transient status
         nonTransientCalls += 1;
         await route.fulfill({ status: 400, body: "bad" });
     });
+    await page.route(`${API_URL}/no-retry-mutation-test`, async (route) => {
+        mutationNetworkErrorCalls += 1;
+        await route.abort("failed");
+    });
 
     await page.goto(`${FRONTEND_URL}/#/auth_error`);
-    const statuses = await page.evaluate(async (apiUrl) => {
+    const result = await page.evaluate(async (apiUrl) => {
         const { apiFetch } = await import("/src/utils/apiFetch.js");
         const r1 = await apiFetch(`${apiUrl}/retry-test`, { method: "GET" });
         const r2 = await apiFetch(`${apiUrl}/no-retry-test`, { method: "GET" });
-        return [r1.status, r2.status];
+        let mutationFailed = false;
+        try {
+            await apiFetch(`${apiUrl}/no-retry-mutation-test`, { method: "PUT" }, false);
+        } catch {
+            mutationFailed = true;
+        }
+        return { statuses: [r1.status, r2.status], mutationFailed };
     }, API_URL);
 
-    expect(statuses).toEqual([200, 400]);
+    expect(result.statuses).toEqual([200, 400]);
+    expect(result.mutationFailed).toBe(true);
     expect(transientCalls).toBe(2);
     expect(nonTransientCalls).toBe(1);
+    expect(mutationNetworkErrorCalls).toBe(1);
 });
 
 // ID: WEB-AUTH-017
