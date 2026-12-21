@@ -8,3 +8,17 @@ tests/
 docs/
 Dockerfile
 .dockerignore
+hpci-dev/
+**/*.key
+**/*.pem
+**/*.crt
+.env
+.env.*
+gfarm-http-gateway.toml
+gfarm-http-gateway.conf
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+coverage/
+playwright-report/
+test-results/
