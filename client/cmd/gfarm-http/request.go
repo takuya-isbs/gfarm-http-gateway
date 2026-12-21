@@ -89,21 +89,68 @@ func handleResponse(resp *http.Response, outputFile string) error {
 		return nil
 	}
 
-	if d := filepath.Dir(outputFile); d != "" && d != "." {
-		if err := os.MkdirAll(d, DefaultDirMode); err != nil {
-			return fmt.Errorf("create directory %s: %w", d, err)
+	if targetInfo, statErr := os.Stat(outputFile); statErr == nil && !targetInfo.Mode().IsRegular() {
+		f, err := os.OpenFile(outputFile, os.O_WRONLY, 0)
+		if err != nil {
+			return fmt.Errorf("open %s: %w", outputFile, err)
+		}
+		if _, err := io.Copy(f, resp.Body); err != nil {
+			_ = f.Close()
+			return fmt.Errorf("stream write: %w", err)
+		}
+		if err := f.Close(); err != nil {
+			return fmt.Errorf("close %s: %w", outputFile, err)
+		}
+		return nil
+	} else if statErr != nil && !os.IsNotExist(statErr) {
+		return fmt.Errorf("stat %s: %w", outputFile, statErr)
+	}
+
+	// Replace the file a symlink points to, not the symlink itself.
+	outputFile, err := resolveDownloadTarget(outputFile)
+	if err != nil {
+		return err
+	}
+
+	dir := filepath.Dir(outputFile)
+	if dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, DefaultDirMode); err != nil {
+			return fmt.Errorf("create directory %s: %w", dir, err)
 		}
 	}
 
-	f, err := os.OpenFile(outputFile, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, DefaultFileMode)
+	f, err := os.CreateTemp(dir, ".gfarm-http-*")
 	if err != nil {
-		return fmt.Errorf("open %s: %w", outputFile, err)
+		return fmt.Errorf("create temp file for %s: %w", outputFile, err)
 	}
+	tmpPath := f.Name()
+	cleanupTemp := true
+	defer func() {
+		if cleanupTemp {
+			_ = os.Remove(tmpPath)
+		}
+	}()
 
-	defer f.Close()
 	if _, err := io.Copy(f, resp.Body); err != nil {
+		_ = f.Close()
 		return fmt.Errorf("stream write: %w", err)
 	}
+	mode, err := resolveDownloadFileMode(outputFile)
+	if err != nil {
+		_ = f.Close()
+		return err
+	}
+	if err := f.Chmod(mode); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("chmod %s: %w", tmpPath, err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("close %s: %w", tmpPath, err)
+	}
+	if err := os.Rename(tmpPath, outputFile); err != nil {
+		return fmt.Errorf("replace %s: %w", outputFile, err)
+	}
+	cleanupTemp = false
 
 	if lm := resp.Header.Get("Last-Modified"); lm != "" {
 		if t, err := time.Parse(time.RFC1123, lm); err == nil {
@@ -160,6 +207,59 @@ func prepareJSONBody(data any, headers map[string]string) (io.Reader, func(), er
 func prepareFormBody(data url.Values, headers map[string]string) (io.Reader, func(), error) {
 	headers["Content-Type"] = "application/x-www-form-urlencoded"
 	return strings.NewReader(data.Encode()), func() {}, nil
+}
+
+func currentProcessUmask() os.FileMode {
+	raw, err := os.ReadFile("/proc/self/status")
+	if err == nil {
+		for _, line := range strings.Split(string(raw), "\n") {
+			if strings.HasPrefix(line, "Umask:") {
+				field := strings.TrimSpace(strings.TrimPrefix(line, "Umask:"))
+				if v, parseErr := strconv.ParseUint(field, 8, 32); parseErr == nil {
+					return os.FileMode(v) & 0o777
+				}
+			}
+		}
+	}
+	// Fail closed to 0077 (0600) if process umask cannot be determined.
+	return 0o077
+}
+
+// resolveDownloadTarget follows symlinks, including a link to a missing file.
+func resolveDownloadTarget(path string) (string, error) {
+	for {
+		resolved, err := filepath.EvalSymlinks(path)
+		if err == nil {
+			return resolved, nil
+		}
+		if !os.IsNotExist(err) {
+			return "", fmt.Errorf("resolve %s: %w", path, err)
+		}
+		link, err := os.Readlink(path)
+		if err != nil {
+			// Not a symlink: a new file is created at this path.
+			return path, nil
+		}
+		if !filepath.IsAbs(link) {
+			dir, err := filepath.EvalSymlinks(filepath.Dir(path))
+			if err != nil {
+				return "", fmt.Errorf("resolve %s: %w", path, err)
+			}
+			link = filepath.Join(dir, link)
+		}
+		path = link
+	}
+}
+
+func resolveDownloadFileMode(outputFile string) (os.FileMode, error) {
+	info, err := os.Stat(outputFile)
+	if err == nil {
+		return info.Mode().Perm(), nil
+	}
+	if os.IsNotExist(err) {
+		return os.FileMode(DefaultFileMode) &^ currentProcessUmask(), nil
+	}
+	return 0, fmt.Errorf("stat %s: %w", outputFile, err)
 }
 
 func isNDJSONResponse(resp *http.Response) bool {

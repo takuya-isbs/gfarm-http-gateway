@@ -8,7 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -460,5 +463,201 @@ func TestUnitHandleResponseNDJSONError(t *testing.T) {
 				t.Fatalf("handleResponse() err = %q, want substring %q", err.Error(), tc.wantSubstr)
 			}
 		})
+	}
+}
+
+type failingReader struct {
+	data []byte
+	read bool
+}
+
+func (r *failingReader) Read(p []byte) (int, error) {
+	if !r.read {
+		r.read = true
+		n := copy(p, r.data)
+		return n, nil
+	}
+	return 0, errors.New("connection reset")
+}
+
+// ID: CLI-UNIT-012
+// New test: no existing test verifies temp-file replacement preserves target on failure.
+func TestUnitHandleResponseTempFileProtection(t *testing.T) {
+	if os.Getenv("GFARM_TEST_UMASK_SUBPROCESS") == "1" {
+		switch os.Getenv("GFARM_TEST_UMASK_VAL") {
+		case "0000":
+			syscall.Umask(0o000)
+		case "0002":
+			syscall.Umask(0o002)
+		default:
+			syscall.Umask(0o077)
+		}
+		newPath := os.Getenv("GFARM_TEST_UMASK_OUT")
+		resp := &http.Response{
+			StatusCode: http.StatusOK,
+			Body:       io.NopCloser(strings.NewReader("secret")),
+			Header:     make(http.Header),
+		}
+		if err := handleResponse(resp, newPath); err != nil {
+			t.Fatalf("handleResponse() in umask subprocess: %v", err)
+		}
+		return
+	}
+
+	dir := t.TempDir()
+	target := filepath.Join(dir, "existing.txt")
+	if err := os.WriteFile(target, []byte("original"), 0o600); err != nil {
+		t.Fatalf("seed target: %v", err)
+	}
+
+	failResp := &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(&failingReader{data: []byte("partial")}),
+		Header:     make(http.Header),
+	}
+	if err := handleResponse(failResp, target); err == nil {
+		t.Fatalf("expected error on interrupted download")
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read target after failure: %v", err)
+	}
+	if string(got) != "original" {
+		t.Fatalf("target content = %q, want %q", string(got), "original")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read dir: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected no leftover temp files, got %d entries", len(entries))
+	}
+
+	okResp := &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader("updated")),
+		Header:     make(http.Header),
+	}
+	if err := handleResponse(okResp, target); err != nil {
+		t.Fatalf("unexpected error on success download: %v", err)
+	}
+	got, err = os.ReadFile(target)
+	if err != nil {
+		t.Fatalf("read target after success: %v", err)
+	}
+	if string(got) != "updated" {
+		t.Fatalf("target content = %q, want %q", string(got), "updated")
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatalf("stat overwritten target: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("overwritten target mode = %#o, want 0600", info.Mode().Perm())
+	}
+
+	linkCases := []struct {
+		name     string
+		linkTo   string // link text of dir/<name>/link
+		target   string // file that must receive the data
+		existing bool
+		fail     bool
+	}{
+		{"relative link", "../real/relative.txt", "real/relative.txt", true, false},
+		{"absolute link", filepath.Join(dir, "real/absolute.txt"), "real/absolute.txt", true, false},
+		{"chained link", "second", "real/chained.txt", true, false},
+		{"dangling link", "../real/dangling.txt", "real/dangling.txt", false, false},
+		{"interrupted download", "../real/failed.txt", "real/failed.txt", true, true},
+	}
+	realDir := filepath.Join(dir, "real")
+	if err := os.Mkdir(realDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	for _, lc := range linkCases {
+		t.Run(lc.name, func(t *testing.T) {
+			linkDir := filepath.Join(dir, lc.name)
+			link := filepath.Join(linkDir, "link")
+			linkTarget := filepath.Join(dir, lc.target)
+			if err := os.Mkdir(linkDir, 0o755); err != nil {
+				t.Fatalf("mkdir: %v", err)
+			}
+			if lc.existing {
+				if err := os.WriteFile(linkTarget, []byte("original"), 0o600); err != nil {
+					t.Fatalf("seed link target: %v", err)
+				}
+			}
+			if lc.linkTo == "second" {
+				if err := os.Symlink(linkTarget, filepath.Join(linkDir, "second")); err != nil {
+					t.Fatalf("symlink: %v", err)
+				}
+			}
+			if err := os.Symlink(lc.linkTo, link); err != nil {
+				t.Fatalf("symlink: %v", err)
+			}
+			want := "updated"
+			var body io.Reader = strings.NewReader(want)
+			if lc.fail {
+				want = "original"
+				body = &failingReader{data: []byte("partial")}
+			}
+			err := handleResponse(&http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(body),
+				Header:     make(http.Header),
+			}, link)
+			if (err != nil) != lc.fail {
+				t.Fatalf("handleResponse() error = %v, want failure %v", err, lc.fail)
+			}
+			if text, err := os.Readlink(link); err != nil || text != lc.linkTo {
+				t.Fatalf("link = %q (%v), want it kept as %q", text, err, lc.linkTo)
+			}
+			got, err := os.ReadFile(linkTarget)
+			if err != nil || string(got) != want {
+				t.Fatalf("link target = %q (%v), want %q", string(got), err, want)
+			}
+			for _, d := range []string{linkDir, realDir} {
+				if left, _ := filepath.Glob(filepath.Join(d, ".gfarm-http-*")); len(left) != 0 {
+					t.Fatalf("leftover temp files: %v", left)
+				}
+			}
+		})
+	}
+
+	umaskCases := []struct {
+		umaskStr string
+		wantMode os.FileMode
+	}{
+		{"0000", 0o644},
+		{"0002", 0o644},
+		{"0077", 0o600},
+	}
+	for _, uc := range umaskCases {
+		newTarget := filepath.Join(dir, "new_secret_"+uc.umaskStr+".txt")
+		cmd := exec.Command(os.Args[0], "-test.run=^TestUnitHandleResponseTempFileProtection$")
+		cmd.Env = append(os.Environ(),
+			"GFARM_TEST_UMASK_SUBPROCESS=1",
+			"GFARM_TEST_UMASK_VAL="+uc.umaskStr,
+			"GFARM_TEST_UMASK_OUT="+newTarget,
+		)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("umask %s subprocess failed: %v\n%s", uc.umaskStr, err, string(out))
+		}
+		newInfo, err := os.Stat(newTarget)
+		if err != nil {
+			t.Fatalf("stat new target (%s): %v", uc.umaskStr, err)
+		}
+		if newInfo.Mode().Perm() != uc.wantMode {
+			t.Fatalf("new target mode under umask %s = %#o, want %#o",
+				uc.umaskStr, newInfo.Mode().Perm(), uc.wantMode)
+		}
+	}
+
+	devNullResp := &http.Response{
+		StatusCode: http.StatusOK,
+		Body:       io.NopCloser(strings.NewReader("discard")),
+		Header:     make(http.Header),
+	}
+	if err := handleResponse(devNullResp, "/dev/null"); err != nil {
+		t.Fatalf("handleResponse(/dev/null) unexpected error: %v", err)
 	}
 }
