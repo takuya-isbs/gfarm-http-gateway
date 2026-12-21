@@ -2603,29 +2603,112 @@ async def test_get_symlink(mock_claims: Any, mock_exec: Any, mock_gfls: Any) -> 
 
 # ID: API-FILE-013
 @pytest.mark.asyncio
-@pytest.mark.parametrize("mock_gfexport", [(b"", 0)], indirect=True)
-@pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
-@pytest.mark.parametrize("mock_gfmv", [expect_no_stdout], indirect=True)
+@pytest.mark.parametrize(
+    ("chunks", "file_size", "export_rc", "expect_status", "expect_copied"),
+    [
+        # Empty 0-byte file with rc=0 copies successfully.
+        ([], 0, 0, 200, 0),
+        # Single-chunk file copies successfully.
+        ([b"hello"], 5, 0, 200, 5),
+        # Multi-chunk file copies successfully.
+        ([b"ab", b"cde"], 5, 0, 200, 5),
+        # Empty stdout with non-zero rc fails before streaming.
+        ([], 0, 1, 500, None),
+    ],
+)
 async def test_file_copy(
     mock_claims: Any,
-    mock_get_file_info: Any,
-    mock_gfmv: Any,
-    mock_exec: Any,
-    mock_gfexport: Any
+    monkeypatch: Any,
+    chunks: list[bytes],
+    file_size: int,
+    export_rc: int,
+    expect_status: int,
+    expect_copied: int | None,
 ) -> None:
+    chunk_queue: list[bytearray] = [bytearray(c) for c in chunks if c]
+
+    async def _read(n: int = -1) -> bytes:
+        if not chunk_queue:
+            return b""
+        cur = chunk_queue[0]
+        if n is None or n < 0 or n >= len(cur):
+            chunk_queue.pop(0)
+            return bytes(cur)
+        out = bytes(cur[:n])
+        del cur[:n]
+        return out
+
+    p_export = _make_stream_proc(b"".join(chunks), returncode=export_rc)
+    p_export.stdout.read = AsyncMock(side_effect=_read)
+
+    reg_written = bytearray()
+    p_reg = _make_stream_proc(b"", returncode=0)
+    p_reg.stdin = Mock()
+    p_reg.stdin.write = lambda d: reg_written.extend(d)
+    p_reg.stdin.drain = AsyncMock()
+    p_reg.stdin.close = Mock()
+
+    p_mv = _make_stream_proc(b"", returncode=0)
+    p_rm = _make_stream_proc(b"", returncode=0)
+
+    monkeypatch.setattr(
+        gfarm_commands,
+        "get_file_info",
+        AsyncMock(
+            return_value=gfarm_commands.FileInfo(
+                exists=True, is_file=True, size=file_size, mtime=100
+            )
+        ),
+    )
+    monkeypatch.setattr(
+        gfarm_commands,
+        "gfexport",
+        AsyncMock(return_value=(p_export, ["gfexport", "/dir1/file1.txt"])),
+    )
+    monkeypatch.setattr(
+        gfarm_commands,
+        "gfreg",
+        AsyncMock(return_value=(p_reg, ["gfreg"])),
+    )
+    monkeypatch.setattr(
+        gfarm_commands,
+        "match_checksum",
+        AsyncMock(return_value=(True, None)),
+    )
+    monkeypatch.setattr(
+        gfarm_commands,
+        "gfmv",
+        AsyncMock(return_value=p_mv),
+    )
+    monkeypatch.setattr(
+        gfarm_commands,
+        "gfrm",
+        AsyncMock(return_value=p_rm),
+    )
+    monkeypatch.setattr(
+        gfarm_commands,
+        "can_access",
+        AsyncMock(return_value=True),
+    )
+
     copy_data = {
         "source": "/dir1/file1.txt",
         "destination": "/dir2/file2.txt",
     }
+    response = client.put(
+        "/copy", json=copy_data, headers=req_headers_oidc_auth
+    )
 
-    response = client.put("/copy",
-                          json=copy_data,
-                          headers=req_headers_oidc_auth)
-
-    assert response.status_code == 200
-    lines = [line async for line in response.aiter_lines()]
-    assert any('"copied":' in line for line in lines)
-    assert any('"done": true' in line.lower() for line in lines)
+    assert response.status_code == expect_status
+    if expect_status == 200:
+        lines = [json.loads(line) async for line in response.aiter_lines() if line]
+        assert lines[-1]["done"] is True
+        assert lines[-1]["error"] is None
+        assert lines[-1]["copied"] == expect_copied
+        assert lines[-1]["total"] == file_size
+        assert bytes(reg_written) == b"".join(chunks)
+        p_mv.wait.assert_awaited_once()
+        p_rm.wait.assert_not_awaited()
 
 
 # ID: API-ARCH-007

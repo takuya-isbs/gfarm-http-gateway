@@ -1265,14 +1265,16 @@ async def file_copy(copy_data: FileOperation,
     first_byte = await p_export.stdout.read(1)
     if not first_byte:
         await stderr_export
-        if not await gf.can_access(env, gfarm_path, "r"):
-            code = status.HTTP_403_FORBIDDEN
-            message = f"Cannot read: {gfarm_path}"
-        else:
-            code = status.HTTP_500_INTERNAL_SERVER_ERROR
-            message = f"Failed to execute: gfexport {' '.join(args)}"
-        stdout = ""
-        raise gfarm_http_error(opname, code, message, stdout, elist)
+        rc_export = await p_export.wait()
+        if rc_export != 0 or info.size != 0:
+            if not await gf.can_access(env, gfarm_path, "r"):
+                code = status.HTTP_403_FORBIDDEN
+                message = f"Cannot read: {gfarm_path}"
+            else:
+                code = status.HTTP_500_INTERNAL_SERVER_ERROR
+                message = f"Failed to execute: gfexport {' '.join(args)}"
+            stdout = ""
+            raise gfarm_http_error(opname, code, message, stdout, elist)
 
     p_reg, _ = await gf.gfreg(env, tmppath, info.mtime)
     stderr_reg = asyncio.create_task(gf.log_stderr("gfreg", p_reg, elist))
@@ -1285,11 +1287,12 @@ async def file_copy(copy_data: FileOperation,
                       "done": False}
 
     async def progress_generator() -> Any:
-        copied = 1
-        p_reg.stdin.write(first_byte)
-        await p_reg.stdin.drain()
-        current_status["copied"] = copied
-        yield json.dumps(current_status) + "\n"
+        copied = len(first_byte) if first_byte else 0
+        if first_byte:
+            p_reg.stdin.write(first_byte)
+            await p_reg.stdin.drain()
+            current_status["copied"] = copied
+            yield json.dumps(current_status) + "\n"
         try:
             while True:
                 chunk = await p_export.stdout.read(BUFSIZE)
