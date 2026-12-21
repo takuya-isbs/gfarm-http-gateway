@@ -1081,6 +1081,15 @@ async def release_lock_db(token_id: str, val: str) -> None:
         logger.exception(f"release_lock_db failed to remove {token_id}")
 
 
+async def extend_lock_db(token_id: str, val: str) -> bool:
+    store = app.state.redis
+    return bool(
+        await store.extend_lock(
+            key=token_id, val=val, ttl=REDIS_LOCK_TTL, raise_on_error=True
+        )
+    )
+
+
 async def get_rt_from_db(session_ref: Any) -> Any:
     token_id = session_ref.get("token_id")
     if token_id is None:
@@ -1103,10 +1112,12 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
     using_db = TOKEN_STORE.lower() == "database"
     token_id = None
     lock_val = None
+    lock_deadline: float = 0.0
     if using_db:
         token_id = token.get("token_id")
         try:
             lock_val = await acquire_lock_db(token_id)
+            lock_deadline = time.monotonic() + REDIS_LOCK_TTL
             refresh_token = await get_rt_from_db(token)
             if not refresh_token:
                 await release_lock_db(token_id, lock_val)
@@ -1120,7 +1131,10 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
         refresh_token = token.get("refresh_token")
         if not refresh_token:
             return None
-    try:
+    heartbeat_task: asyncio.Task[None] | None = None
+    lock_lost = asyncio.Event()
+
+    async def _do_refresh() -> Any:
         provider_id = request.session.get(
             OIDC_PROVIDER_SESSION_KEY, DEFAULT_OIDC_PROVIDER_ID
         )
@@ -1141,8 +1155,64 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
         saved_token = new_token
         if not new_token.get("refresh_token"):
             saved_token = {**new_token, "refresh_token": refresh_token}
+        # Purpose: prevent concurrent refreshes or a stale worker from
+        # overwriting a newer token in Redis after losing lock ownership.
+        # Policy: serialize refresh via Redis lock + heartbeat extension and
+        # check lock_lost before saving, rather than adding complex 2-key Lua
+        # atomic save/delete; if contention times out, fail so the client can
+        # retry, accepting the rare TOCTOU window past REDIS_LOCK_TTL.
+        if lock_lost.is_set():
+            raise RedisLockError(
+                f"Redis lock lost before token save (token_id={token_id})"
+            )
         await set_token(request, saved_token)
         return new_token
+
+    refresh_task: asyncio.Task[Any] | None = None
+
+    async def _heartbeat() -> None:
+        nonlocal lock_deadline
+        assert token_id is not None and lock_val is not None
+        interval: float = max(0.05, REDIS_LOCK_TTL / 3)
+        retry_interval: float = interval / 4
+        delay: float = interval
+        while True:
+            await asyncio.sleep(min(delay, max(0.0, lock_deadline - time.monotonic())))
+            started: float = time.monotonic()
+            owned: bool = False
+            if started < lock_deadline:
+                try:
+                    owned = await asyncio.wait_for(
+                        extend_lock_db(token_id, lock_val),
+                        timeout=lock_deadline - started,
+                    )
+                except Exception as err:
+                    # The lock is still held until its TTL expires, so a
+                    # transient Redis error must not abort the refresh.
+                    logger.warning(f"failed to extend refresh lock: {err!r}")
+                    delay = retry_interval
+                    continue
+            if not owned:
+                lock_lost.set()
+                if refresh_task is not None and not refresh_task.done():
+                    refresh_task.cancel()
+                return
+            lock_deadline = started + REDIS_LOCK_TTL
+            delay = interval
+
+    try:
+        if using_db and token_id and lock_val:
+            refresh_task = asyncio.create_task(_do_refresh())
+            heartbeat_task = asyncio.create_task(_heartbeat())
+            try:
+                return await refresh_task
+            except asyncio.CancelledError as err:
+                if lock_lost.is_set():
+                    raise RedisLockError(
+                        f"Redis lock lost during refresh (token_id={token_id})"
+                    ) from err
+                raise
+        return await _do_refresh()
     except httpx.HTTPError:
         raise
     except requests.exceptions.RequestException:
@@ -1150,6 +1220,12 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
     except Exception:
         raise
     finally:
+        if heartbeat_task is not None:
+            heartbeat_task.cancel()
+            try:
+                await heartbeat_task
+            except asyncio.CancelledError:
+                pass
         if using_db and token_id and lock_val:
             try:
                 await release_lock_db(token_id, lock_val)

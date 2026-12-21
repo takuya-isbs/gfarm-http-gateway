@@ -15,6 +15,14 @@ else
 end
 """
 
+_EXTEND_LUA = """
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('EXPIRE', KEYS[1], ARGV[2])
+else
+  return 0
+end
+"""
+
 
 class RedisClient:
     def __init__(self,
@@ -151,4 +159,22 @@ class RedisClient:
         except Exception:
             if self.logger:
                 self.logger.warning("RedisClient release_lock failed", key)
+            return False
+
+    async def extend_lock(self, key: str, val: str, ttl: int = 10,
+                          raise_on_error: bool = False) -> bool:
+        """Return False if the lock is lost; errors also do unless re-raised."""
+        if self.logger:
+            self.logger.debug("RedisClient extend_lock", key)
+        lock_key = f"{self.lock_prefix}{key}"
+        try:
+            res = await self.client.eval(
+                _EXTEND_LUA, 1, lock_key, val, max(1, ttl)
+            )
+            return bool(res == 1)
+        except Exception:
+            if self.logger:
+                self.logger.warning("RedisClient extend_lock failed", key)
+            if raise_on_error:
+                raise
             return False

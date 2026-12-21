@@ -150,6 +150,8 @@
   (either on non-retriable errors such as `invalid_grant` or after exhausting
   `oidc_max_attempts`) so users are prompted to sign in again instead of
   remaining stuck in an unrecoverable session
+* Auth: renew Redis refresh locks with owner verification while token refresh
+  is in progress and abort saving if lock ownership is lost
 * API: rename the typoed `menbers` key to `members` in `GET /groups?long_format=true`
   responses
 * API: fix inverted `can_access()` condition when `gfexport` fails in

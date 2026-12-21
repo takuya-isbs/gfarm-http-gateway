@@ -132,3 +132,31 @@ async def test_redis_client_propagates_errors(
     with pytest.raises(RuntimeError, match="boom"):
         await getattr(client, method_name)(*call_args)
     client.logger.error.assert_called_once()
+
+
+# ID: API-REDIS-008
+# New test: verifies owner-checked extend_lock returns True/False/False.
+@pytest.mark.asyncio
+async def test_extend_lock_returns_eval_result() -> None:
+    client = make_client()
+    client._client = AsyncMock()
+    client._client.eval.side_effect = [1, 0, RuntimeError("failed")]
+
+    assert await client.extend_lock("key", "owner-val", ttl=15) is True
+    assert await client.extend_lock("key", "wrong-val", ttl=15) is False
+    assert await client.extend_lock("key", "owner-val", ttl=15) is False
+
+    # Callers that must tell an error from a lost lock can receive the error.
+    client._client.eval.side_effect = [0, RuntimeError("failed")]
+    assert (
+        await client.extend_lock("key", "wrong-val", ttl=15, raise_on_error=True)
+        is False
+    )
+    with pytest.raises(RuntimeError, match="failed"):
+        await client.extend_lock("key", "owner-val", ttl=15, raise_on_error=True)
+
+    script = " ".join(client._client.eval.call_args_list[0].args[0].lower().split())
+    assert 'redis.call("get", keys[1]) == argv[1]' in script or (
+        "redis.call('get', keys[1]) == argv[1]" in script
+    )
+    assert "expire" in script

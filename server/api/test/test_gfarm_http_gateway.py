@@ -4944,3 +4944,104 @@ async def test_zip_export_queue_bounded_under_slow_consumer(
     with zipfile.ZipFile(io.BytesIO(content), "r") as zf:
         assert len(zf.namelist()) == 6
 
+
+# ID: API-OIDC-016
+# New test: verifies Redis refresh lock heartbeat extends TTL and aborts on loss.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("extend_results", "post_seconds", "expect_saved"),
+    [
+        (["ok"], 0.12, True),
+        (["lost"], 0.12, False),
+        # A transient Redis error is retried while the lock is still valid.
+        (["error", "ok"], 0.12, True),
+        # Errors or a hung call lasting until the lock expires abort the refresh.
+        (["error"], 2.0, False),
+        (["hang"], 2.0, False),
+    ],
+)
+async def test_use_refresh_token_extends_lock_and_aborts_on_loss(
+    monkeypatch: Any,
+    extend_results: list[str],
+    post_seconds: float,
+    expect_saved: bool,
+) -> None:
+    extend_calls: list[tuple[str, str]] = []
+    saved_tokens: list[dict[str, Any]] = []
+    released: list[tuple[str, str]] = []
+
+    async def _slow_http_post(_url: str, _data: dict[str, Any]) -> Any:
+        await asyncio.sleep(post_seconds)
+        resp = Mock()
+        resp.raise_for_status = Mock()
+        resp.json = Mock(
+            return_value={"access_token": "new-at", "refresh_token": "new-rt"}
+        )
+        return resp
+
+    # Same contract as RedisClient.extend_lock().
+    async def _fake_extend(
+        key: str, val: str, ttl: int = 10, raise_on_error: bool = False
+    ) -> bool:
+        result = extend_results[min(len(extend_calls), len(extend_results) - 1)]
+        extend_calls.append((key, val))
+        if result == "hang":
+            await asyncio.sleep(60)
+        if result == "error":
+            if raise_on_error:
+                raise ConnectionError("redis unavailable")
+            return False
+        return result == "ok"
+
+    async def _fake_release(token_id: str, val: str) -> None:
+        released.append((token_id, val))
+
+    async def _fake_set_token(_req: Any, tok: dict[str, Any]) -> None:
+        saved_tokens.append(tok)
+
+    fake_req = MagicMock()
+    fake_req.session = {}
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_STORE", "database")
+    monkeypatch.setattr(gfarm_http_gateway, "REDIS_LOCK_TTL", 0.15)
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "acquire_lock_db",
+        AsyncMock(return_value="lock-owner-1"),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "get_rt_from_db",
+        AsyncMock(return_value="old-rt"),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway.app.state,
+        "redis",
+        Mock(extend_lock=_fake_extend),
+        raising=False,
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "release_lock_db", _fake_release)
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "oidc_metadata",
+        AsyncMock(return_value={"token_endpoint": "https://idp.example/token"}),
+    )
+    monkeypatch.setattr(gfarm_http_gateway, "http_post", _slow_http_post)
+    monkeypatch.setattr(gfarm_http_gateway, "set_token", _fake_set_token)
+
+    if expect_saved:
+        tok = await gfarm_http_gateway.use_refresh_token(
+            fake_req, {"token_id": "tid-1"}
+        )
+        assert tok == {"access_token": "new-at", "refresh_token": "new-rt"}
+        assert len(saved_tokens) == 1
+    else:
+        with pytest.raises(gfarm_http_gateway.RedisLockError):
+            await gfarm_http_gateway.use_refresh_token(
+                fake_req, {"token_id": "tid-1"}
+            )
+        assert saved_tokens == []
+
+    assert len(extend_calls) >= (2 if "error" in extend_results else 1)
+    assert set(extend_calls) == {("tid-1", "lock-owner-1")}
+    assert released == [("tid-1", "lock-owner-1")]
+
