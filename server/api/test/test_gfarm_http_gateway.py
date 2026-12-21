@@ -1526,7 +1526,7 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
 
 
 # ID: API-OIDC-015
-# Extra failure/storage modes are varied one at a time instead of full matrix combinations.
+# Extra modes vary one at a time instead of full matrix combinations.
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     (
@@ -1547,10 +1547,17 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
         (["request_error", 200], 2, True, True, ""),
         # Exhausting max attempts (3) on network errors clears stale session token.
         (["request_error", "request_error", "request_error"], 3, False, False, ""),
-        # Post-refresh validation error clears session token after saving refreshed token.
+        # Post-refresh validation error clears session after saving token.
         ([200], 1, False, False, "post_refresh_error"),
         # Redis lock contention preserves existing session token and re-raises.
         ([], 0, False, True, "lock_error"),
+        # Missing refresh_token skips IdP call and clears session token.
+        ([], 0, False, False, "no_refresh_token"),
+        # Database mode deletes stale Redis RT when refresh_token is omitted.
+        ([], 0, False, False, "no_refresh_token_db"),
+        # A refresh response without refresh_token keeps the previous one.
+        ([200], 1, True, True, "refresh_omits_rt"),
+        ([200], 1, True, True, "refresh_omits_rt_db"),
     ],
 )
 async def test_refresh_token_retry_and_stale_session_cleanup(
@@ -1567,6 +1574,9 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
     saved_tokens: list[dict[str, Any]] = []
     use_raise_calls: list[bool | None] = []
     latest_token = {"access_token": "new-at", "refresh_token": "new-rt"}
+    refresh_omits_rt = extra_mode in ("refresh_omits_rt", "refresh_omits_rt_db")
+    if refresh_omits_rt:
+        del latest_token["refresh_token"]
 
     def _make_response(outcome: int | str) -> Any:
         req = httpx.Request("POST", "https://idp.example/token")
@@ -1610,7 +1620,9 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
             raise ValueError("invalid signature")
         return tok.get("access_token") != "new-at"
 
-    stale_payload: dict[str, Any] = {"access_token": "stale-at", "refresh_token": "old-rt"}
+    stale_payload: dict[str, Any] = {"access_token": "stale-at"}
+    if extra_mode not in ("no_refresh_token", "no_refresh_token_db"):
+        stale_payload["refresh_token"] = "old-rt"
     if extra_mode == "lock_error":
         stale_payload["token_id"] = "tid-1"
         monkeypatch.setattr(
@@ -1622,11 +1634,99 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
     monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
     monkeypatch.setattr(gfarm_http_gateway, "HTTP_MAX_ATTEMPTS", 3)
     monkeypatch.setattr(gfarm_http_gateway, "HTTP_RETRY_INTERVAL", 0)
-    monkeypatch.setattr(
-        gfarm_http_gateway,
-        "TOKEN_STORE",
-        "database" if extra_mode == "lock_error" else "session",
+    token_store_mode = (
+        "database"
+        if extra_mode in ("lock_error", "no_refresh_token_db", "refresh_omits_rt_db")
+        else "session"
     )
+    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_STORE", token_store_mode)
+    if extra_mode == "no_refresh_token_db" or refresh_omits_rt:
+        redis_data: dict[str, bytes] = {}
+        get_calls: list[str] = []
+        lock_calls: list[str] = []
+        release_calls: list[tuple[str, str]] = []
+
+        class _FakeRedisStore:
+            async def setex(self, k: str, _ttl: int, v: bytes) -> None:
+                redis_data[k] = v
+
+            async def get(self, k: str) -> bytes | None:
+                get_calls.append(k)
+                return redis_data.get(k)
+
+            async def delete(self, k: str) -> None:
+                redis_data.pop(k, None)
+
+            async def acquire_lock(
+                self,
+                key: str,
+                ttl: int = 30,
+                retry_count: int = 3,
+                retry_interval: float = 0.1,
+            ) -> tuple[bool, str]:
+                lock_calls.append(key)
+                return True, "lock-val-1"
+
+            async def release_lock(self, key: str, val: str) -> bool:
+                release_calls.append((key, val))
+                return True
+
+        fake_store = _FakeRedisStore()
+        fake_request.session = {}
+        fake_request.app.state.redis = fake_store
+        monkeypatch.setattr(
+            gfarm_http_gateway.app.state, "redis", fake_store, raising=False
+        )
+        if refresh_omits_rt:
+            monkeypatch.setattr(
+                gfarm_http_gateway,
+                "oidc_metadata",
+                AsyncMock(return_value={"token_endpoint": "https://idp.example/token"}),
+            )
+            monkeypatch.setattr(
+                gfarm_http_gateway, "is_expired_token", _fake_is_expired
+            )
+            await gfarm_http_gateway.set_token(
+                fake_request, {"access_token": "at-1", "refresh_token": "old-rt"}
+            )
+            refreshed = await gfarm_http_gateway.get_token(fake_request)
+            assert refreshed is not None and refreshed["access_token"] == "new-at"
+            assert calls == expected_attempts
+            # Read back what was really stored, not only the returned value.
+            stored = await gfarm_http_gateway.decrypt_token(
+                fake_request, fake_request.session["token"]
+            )
+            assert stored["access_token"] == "new-at"
+            if token_store_mode == "database":
+                stored_rt = await gfarm_http_gateway.get_rt_from_db(stored)
+            else:
+                stored_rt = stored.get("refresh_token")
+            assert stored_rt == "old-rt"
+            return
+        monkeypatch.setattr(
+            gfarm_http_gateway,
+            "is_expired_token",
+            AsyncMock(side_effect=[False, True]),
+        )
+        await gfarm_http_gateway.set_token(
+            fake_request, {"access_token": "at-1", "refresh_token": "old-rt"}
+        )
+        assert len(redis_data) == 1
+        # Updating without refresh_token must delete the old Redis RT entry.
+        await gfarm_http_gateway.set_token(fake_request, {"access_token": "at-2"})
+        assert redis_data == {}
+        # Active access token still works before expiry, then clears session on expiry.
+        active = await gfarm_http_gateway.get_token(fake_request)
+        assert active is not None and active.get("access_token") == "at-2"
+        expired = await gfarm_http_gateway.get_token(fake_request)
+        assert expired is None
+        assert len(lock_calls) == 1
+        assert get_calls == [lock_calls[0]]
+        assert release_calls == [(lock_calls[0], "lock-val-1")]
+        assert calls == 0
+        assert "token" not in fake_request.session
+        return
+
     monkeypatch.setattr(
         gfarm_http_gateway,
         "oidc_metadata",

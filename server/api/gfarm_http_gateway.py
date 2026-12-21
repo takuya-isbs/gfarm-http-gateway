@@ -949,10 +949,17 @@ async def encrypt_token(token: Any, request: Any) -> Any:
                 logger.warning(f"{ipaddr}:0 decrypt_token error=" + str(e))
                 session_ref = None
 
-        if not (isinstance(session_ref, dict)
-                and "token_id" in session_ref and "key" in session_ref):
+        reusing_ref: bool
+        if (
+            not isinstance(session_ref, dict)
+            or "token_id" not in session_ref
+            or "key" not in session_ref
+        ):
+            reusing_ref = False
             session_ref = {"token_id": REDIS_ID_PREFIX + uuid.uuid4().hex,
                            "key": Fernet.generate_key().decode()}
+        else:
+            reusing_ref = True
 
         session_ref["access_token"] = token.get("access_token")
 
@@ -960,11 +967,15 @@ async def encrypt_token(token: Any, request: Any) -> Any:
         f_session = Fernet(str(session_ref.get("key") or "").encode())
 
         s = token.get("refresh_token")
-        cb = compress_str(s)
-        eb = f_session.encrypt(cb)
-
         store = request.app.state.redis
-        await store.setex(token_id, REDIS_TTL, eb)
+        # Keep encrypt_token generic without threading lock_val; see
+        # use_refresh_token() for the Redis refresh lock policy and TOCTOU limit.
+        if s:
+            cb = compress_str(s)
+            eb = f_session.encrypt(cb)
+            await store.setex(token_id, REDIS_TTL, eb)
+        elif reusing_ref and token_id:
+            await store.delete(token_id)
         set_data = session_ref
     else:
         set_data = token
@@ -989,11 +1000,14 @@ async def decrypt_token(request: Any, encrypted_token: Any) -> Any:
 
 
 async def set_token(request: Request, token: Any) -> None:
-    necessary_token = {}
-    necessary_token["access_token"] = token.get("access_token")
-    necessary_token["refresh_token"] = token.get("refresh_token")
-    necessary_token = await encrypt_token(necessary_token, request)
-    request.session["token"] = necessary_token
+    necessary_token: dict[str, Any] = {
+        "access_token": token.get("access_token"),
+    }
+    refresh_token: Any = token.get("refresh_token")
+    if refresh_token:
+        necessary_token["refresh_token"] = refresh_token
+    encrypted: Any = await encrypt_token(necessary_token, request)
+    request.session["token"] = encrypted
 
 
 USE_HTTPX = True
@@ -1104,6 +1118,8 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
             raise
     else:
         refresh_token = token.get("refresh_token")
+        if not refresh_token:
+            return None
     try:
         provider_id = request.session.get(
             OIDC_PROVIDER_SESSION_KEY, DEFAULT_OIDC_PROVIDER_ID
@@ -1120,7 +1136,12 @@ async def use_refresh_token(request: Request, token: Any) -> Any:
         response = await http_post(token_endpoint_url, data)
         response.raise_for_status()
         new_token = response.json()
-        await set_token(request, new_token)
+        # RFC 6749 section 6: the old refresh token stays valid when the
+        # response omits a new one.
+        saved_token = new_token
+        if not new_token.get("refresh_token"):
+            saved_token = {**new_token, "refresh_token": refresh_token}
+        await set_token(request, saved_token)
         return new_token
     except httpx.HTTPError:
         raise
