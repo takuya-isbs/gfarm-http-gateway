@@ -835,8 +835,7 @@ async def test_dir_list_e(
 
 
 expect_gfls_stdout_data = (
-    b"-rw-r--r-- 1 user group 5678 Jun 01 09:00:00 2024 \
-    testfile1.txt\n"
+    b"-rw-r--r-- 1 user group 5678 Jun 01 09:00:00 2024 testfile1.txt\n"
 )
 gfls_success_param = (expect_gfls_stdout_data, b"", 0)
 
@@ -2228,8 +2227,7 @@ expect_gfls_stdout_data1 = (
     b"\n"
     b"./testdir/test:\n"
     b"drw-r--r-- 1 user group 5678 Jun 01 09:00:00 2024 test2\n"
-    b"lrw-r--r-- 1 user group 5678 Jun 01 09:00:00 2024\
-    symlink -> ./test\n"
+    b"lrw-r--r-- 1 user group 5678 Jun 01 09:00:00 2024 symlink -> ./test\n"
     b"\n"
     b"./testdir/test/test2:\n"
     b"-rw-r--r-- 1 user group 1234 May 20 15:30:00 2024 file_c.txt\n"
@@ -3891,6 +3889,24 @@ async def test_can_access_checks_target_without_recursion() -> None:
             "2026-06-10 00:00:00",
             "2026-06-01 09:00:00",
         ),
+        (
+            "full",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jun 01 09:00:00 2024  lead trail \n",
+            True,
+            None,
+            "2026-06-10 00:00:00",
+            "2024-06-01 09:00:00",
+        ),
+        (
+            "full",
+            0,
+            b"lrwxrwxrwx 1 user group 42 Jun 01 09:00:00 2024 sym -> a -> b\n",
+            True,
+            None,
+            "2026-06-10 00:00:00",
+            "2024-06-01 09:00:00",
+        ),
         # Past file just inside the 182.5-day window across the year boundary.
         (
             "short",
@@ -3988,7 +4004,14 @@ async def test_dir_list_time_format_and_effperm_matrix(
     assert ("-e" in args) is bool(effperm)
     lines = [json.loads(line) async for line in resp.aiter_lines() if line]
     assert len(lines) == 1
-    assert lines[0]["name"] == "my file.txt"
+    if b"lead trail" in raw_line:
+        assert lines[0]["name"] == " lead trail "
+        assert lines[0]["path"] == "/testdir/ lead trail "
+    elif b"sym -> a -> b" in raw_line:
+        assert lines[0]["name"] == "sym"
+        assert lines[0]["linkname"] == "a -> b"
+    else:
+        assert lines[0]["name"] == "my file.txt"
     assert lines[0]["size"] == 42
     assert lines[0]["perms"] == expected_perms
     assert isinstance(lines[0]["mtime"], float)

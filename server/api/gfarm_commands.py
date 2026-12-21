@@ -508,9 +508,9 @@ class Gfls_Entry:
         if is_sym is None:
             return
         if is_sym:
-            pair = name.split(' -> ')
+            pair = name.split(' -> ', 1)
             self.name = pair[0]
-            self.linkname = pair[1]
+            self.linkname = pair[1] if len(pair) > 1 else ''
 
     def set_line(self, line: Any) -> None:
         self.line = line
@@ -552,9 +552,11 @@ class Gfls_Entry:
         if full_format_time:
             split_count += 1
 
-        parts = line.strip().split(None, split_count)
-        if len(parts) < split_count + 1:
+        m = re.match(rf"^\s*((?:\S+\s+){{{split_count - 1}}}\S+)\s(.*)$", line)
+        if not m:
             return line
+        parts = m.group(1).split()
+        parts.append(m.group(2))
 
         perms = parts.pop(0) if effperm else None
         mode_str = parts.pop(0)
