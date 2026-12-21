@@ -151,7 +151,27 @@
   `oidc_max_attempts`) so users are prompted to sign in again instead of
   remaining stuck in an unrecoverable session
 * Auth: renew Redis refresh locks with owner verification while token refresh
-  is in progress and abort saving if lock ownership is lost
+  is in progress and abort saving if lock ownership loss is detected before
+  saving (transient Redis errors are retried until the lock expires)
+* Auth: when a token response omits `refresh_token` (in either Redis or
+  stateless cookie mode), keep the previous refresh token on refresh; on login,
+  keep the session active only while the issued `access_token` remains valid and
+  clear the session to prompt re-authentication once it expires
+* API: reject control characters (`NUL`, `CR`, `LF`) with `400 Bad Request` on
+  `/symlink`, `/zip`, `/copy`, and `/gfptar` paths as well as `/move`
+* API: remove the temporary file of `PUT /copy` when the copy fails or the
+  client disconnects
+* API: support 0-byte files in `PUT /copy`, propagate `POST /zip` export errors
+  instead of closing a partial archive, and preserve leading/trailing spaces,
+  symlink targets containing `' -> '`, and `time_format=short` listings in
+  `GET /dir`
+* CLI: exit non-zero when an NDJSON response stream (`copy`, `gfptar`) emits an
+  error line, and write downloaded files via a temporary file preserving
+  existing file permissions on overwrite or applying `umask` on new files
+  * If the output path is a symlink, the link is kept and its target is replaced
+  * The directory of the target file must be writable
+  * Overwriting a hard-linked file detaches it from its other links
+  * New files are created with mode `0600` where `/proc` is unavailable
 * API: rename the typoed `menbers` key to `members` in `GET /groups?long_format=true`
   responses
 * API: fix inverted `can_access()` condition when `gfexport` fails in
@@ -188,6 +208,12 @@
 * Web UI: ensure the upload progress bar updates to the final percentage on
   completion (fixing cases where fast or empty-file uploads stayed below 100%
   due to progress update throttling)
+* Web UI: disable `apiFetch` automatic retries on state-changing requests
+  (`POST`, `PUT`, `DELETE`, `PATCH`), require an explicit `done: true`
+  confirmation in `copy` streams, and exclude unsupported control-character
+  filenames from `IconView` actions and select-all counts
+* Docs: document `token_user_claim` stability and uniqueness requirements in
+  `server/README.md` and `gfarm-http-gateway.toml.sample`
 * Config: fail at startup when the `gfarm-http-gateway` configuration file or
   `gfarm_config_file` does not exist (`/dev/null` is allowed for
   `GFARM_HTTP_CONFIG_FILE`)

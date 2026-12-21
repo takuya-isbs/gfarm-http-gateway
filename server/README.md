@@ -556,6 +556,9 @@ docker compose up -d
     - `oidc_max_attempts` (default `3`, including the initial request) and `oidc_retry_interval` control retries for transient errors (`408`/`429`/`5xx` and network errors).
     - Non-retriable errors such as `invalid_grant` are not retried.
     - Any refresh failure clears the session token so the user re-authenticates.
+    - If a token response omits `refresh_token` (in either Redis `database` or `stateless_mode` cookie storage):
+      - On refresh, `gfarm-http-gateway` keeps using the previous refresh token.
+      - On login, it deletes any stale stored refresh token, uses the issued `access_token` while valid, and clears the session to prompt re-authentication once it expires.
     - When refresh token rotation is enabled (e.g., Keycloak `Revoke Refresh Token`), align `oidc_max_attempts` with the IdP reuse policy (e.g., `Refresh Token Max Reuse`).
 
 ### Prepare Configuration

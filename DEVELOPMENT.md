@@ -264,15 +264,15 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 |---|---|---|---|
 | `API-CORE-*` | Config helpers, string/error helpers, tempdirs, OpenAPI schema, security headers, UI metadata/assets (15) | `Src1` | `Run1, Run5` |
 | `API-CONF-*` | Config loading (TOML/legacy), validation, env overrides, defaults (32) | `Src1, Src2` | `Run1, Run5` |
-| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (33) | `Src1, Src2` | `Run1, Run5` |
-| `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (12) | `Src1` | `Run1, Run5` |
+| `API-AUTH-*` | Login, `whoami`, `user_info`, debug actions, session cookies (35) | `Src1, Src2` | `Run1, Run5` |
+| `API-LIST-*` | `GET /dir/{path}` listing, options, error handling (14) | `Src1` | `Run1, Run5` |
 | `API-FILE-*` | Directories, file I/O, move, copy, attr, symlink (23) | `Src1` | `Run1, Run5` |
-| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (14) | `Src1` | `Run1, Run5` |
+| `API-ARCH-*` | `POST /zip` and `POST /gfptar` archives (15) | `Src1` | `Run1, Run5` |
 | `API-ACL-*` | ACL, users, and groups endpoints (9) | `Src1` | `Run1, Run5` |
-| `API-REDIS-*` | Redis client locks and operations (7) | `Src2` | `Run1, Run5` |
+| `API-REDIS-*` | Redis client locks and operations (8) | `Src2` | `Run1, Run5` |
 | `API-COV-*` | OpenAPI route coverage analyzer (6) | `Src2` | `Run1, Run5` |
 | `API-AUDIT-*` | Audit middleware logging and statistics aggregation (8) | `Src2` | `Run1, Run5` |
-| `CLI-UNIT-*` | Go client HTTP method, timeout, path encoding & header redaction unit tests (10) | `Src3` | `Run2, Run5` |
+| `CLI-UNIT-*` | Go client HTTP method, timeout, path encoding & header redaction unit tests (12) | `Src3` | `Run2, Run5` |
 | `CLI-SPEC-*` | Go client OpenAPI contract test (1) | `Src4` | `Run2, Run3, Run5` |
 | `WEB-AUTH-*` | Login, logout, A2HS, 401 redirect, Settings modal (12) | `Src5` | `Run3, Run4, Run5` |
 | `WEB-LIST-*` | List/icon views, virtual scroll, sort/filter, detail/URL panels (32) | `Src5` | `Run3, Run4, Run5` |
@@ -374,7 +374,7 @@ Location: `server/api/test/test_config.py`
 - `API-CONF-035`: `test_ui_image_defaults_toml_and_env_override`
 - `API-CONF-036`: `test_lifespan_exits_when_redis_ping_fails`
 
-#### `API-AUTH-*` (API-AUTH-001..API-AUTH-012)
+#### `API-AUTH-*` (API-AUTH-001..API-AUTH-036)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -390,6 +390,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-AUTH-010`: `test_user_info_None`
 - `API-AUTH-011`: `test_user_info_distinguishes_auth_and_connection_error`
 - `API-AUTH-012`: `test_parse_authorization_scheme_case_insensitive`
+- `API-AUTH-035`: `test_user_info_handles_get_access_token_exception`
+- `API-AUTH-036`: `test_set_env_invalid_bearer_does_not_log_token`
 
 Location: `server/api/test/test_chunked_session.py`
 
@@ -403,7 +405,7 @@ Location: `server/api/test/test_chunked_session.py`
 - `API-AUTH-033`: `test_login_page_reflects_custom_ui_images`
 - `API-AUTH-034`: `test_chunked_session_handles_three_chunks_and_clear`
 
-#### `API-OIDC-*` (API-OIDC-001..API-OIDC-015)
+#### `API-OIDC-*` (API-OIDC-001..API-OIDC-016)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -422,6 +424,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-OIDC-013`: `test_oidc_username_selection_disabled_rejects_username`
 - `API-OIDC-014`: `test_oidc_username_selection_allowed_list_enforces_whitelist`
 - `API-OIDC-015`: `test_refresh_token_retry_and_stale_session_cleanup`
+- `API-OIDC-016`: `test_use_refresh_token_extends_lock_and_aborts_on_loss`
 
 #### `API-CSRF-*` (API-CSRF-001..API-CSRF-005)
 
@@ -456,7 +459,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 
 - `API-HTTP-001`: `test_http_request_transient_status_retry`
 
-#### `API-LIST-*` (API-LIST-001..API-LIST-012)
+#### `API-LIST-*` (API-LIST-001..API-LIST-014)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -472,6 +475,8 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-LIST-010`: `test_dir_list_long_format_false_respects_output_format`
 - `API-LIST-011`: `test_gfls_generator_defaults_to_non_recursive`
 - `API-LIST-012`: `test_can_access_checks_target_without_recursion`
+- `API-LIST-013`: `test_dir_list_time_format_and_effperm_matrix`
+- `API-LIST-014`: `test_gfls_generator_limits_diagnostic_seen_lines_bytes`
 
 #### `API-FILE-*` (API-FILE-001..API-FILE-023)
 
@@ -491,7 +496,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-012`: `test_get_symlink`
 - `API-FILE-013`: `test_file_copy`
 - `API-FILE-014`: `test_attr_with_japanese_and_space_path`
-- `API-FILE-015`: `test_move_rejects_control_characters_in_path`
+- `API-FILE-015`: `test_routes_reject_control_characters_in_path`
 - `API-FILE-016`: `test_file_download_empty_file_returns_200`
 - `API-FILE-017`: `test_fullpath_restores_dot_gfarm_prefix`
 - `API-FILE-018`: `test_change_attr_rejects_symlink`
@@ -501,7 +506,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-FILE-022`: `test_get_symlink_regular_file_and_missing`
 - `API-FILE-023`: `test_file_copy_cleans_up_temp_file_on_failure`
 
-#### `API-ARCH-*` (API-ARCH-001..API-ARCH-015)
+#### `API-ARCH-*` (API-ARCH-001..API-ARCH-016)
 
 Location: `server/api/test/test_gfarm_http_gateway.py`
 
@@ -519,6 +524,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ARCH-013`: `test_zip_export_escapes_content_disposition_filename`
 - `API-ARCH-014`: `test_gfptar_builds_expected_arguments`
 - `API-ARCH-015`: `test_zip_export_stops_when_client_disconnects`
+- `API-ARCH-016`: `test_zip_export_queue_bounded_under_slow_consumer`
 
 #### `API-ACL-*` (API-ACL-001..API-ACL-009)
 
@@ -534,7 +540,7 @@ Location: `server/api/test/test_gfarm_http_gateway.py`
 - `API-ACL-008`: `test_get_groupuser_cases`
 - `API-ACL-009`: `test_get_acl_rejects_symlink`
 
-#### `API-REDIS-*` (API-REDIS-001..API-REDIS-007)
+#### `API-REDIS-*` (API-REDIS-001..API-REDIS-008)
 
 Location: `server/api/test/test_redis_client.py`
 
@@ -545,6 +551,7 @@ Location: `server/api/test/test_redis_client.py`
 - `API-REDIS-005`: `test_release_lock_returns_eval_result`
 - `API-REDIS-006`: `test_ping_logs_error_and_reraises_on_connection_failure`
 - `API-REDIS-007`: `test_redis_client_propagates_errors`
+- `API-REDIS-008`: `test_extend_lock_returns_eval_result`
 
 #### `API-COV-*` (API-COV-001..API-COV-006)
 
@@ -570,7 +577,7 @@ Location: `server/api/test/test_audit.py`
 - `API-AUDIT-007`: `test_gateway_app_registers_audit_middleware_and_stats`
 - `API-AUDIT-008`: `test_audit_middleware_disabled_and_uvicorn_access_logger_toggle`
 
-#### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-010)
+#### `CLI-UNIT-*` (CLI-UNIT-001..CLI-UNIT-012)
 
 Location: `client/cmd/gfarm-http/client_test.go`
 
@@ -584,6 +591,8 @@ Location: `client/cmd/gfarm-http/client_test.go`
 - `CLI-UNIT-008`: `TestUnitMakeHTTPRequestTimeoutDisabled`
 - `CLI-UNIT-009`: `TestUnitEncodePathMapsGfarmURLToDotGfarm`
 - `CLI-UNIT-010`: `TestUnitParseACLText`
+- `CLI-UNIT-011`: `TestUnitHandleResponseNDJSONError`
+- `CLI-UNIT-012`: `TestUnitHandleResponseTempFileProtection`
 
 #### `CLI-SPEC-*` (CLI-SPEC-001..CLI-SPEC-001)
 
@@ -694,7 +703,7 @@ Location: `server/frontend/app/react-app/tests/url.test.js`
 - `WEB-URL-005`: `Hides download and API resource URLs for directories`
 - `WEB-URL-006`: `Supports gfarm://host:port/... paths in breadcrumbs and URL tab`
 
-#### `WEB-COPY-*` (WEB-COPY-001..WEB-COPY-005)
+#### `WEB-COPY-*` (WEB-COPY-001..WEB-COPY-006)
 
 Location: `server/frontend/app/react-app/tests/copy.test.js`
 
@@ -703,6 +712,7 @@ Location: `server/frontend/app/react-app/tests/copy.test.js`
 - `WEB-COPY-003`: `Shows error status when copy fails with HTTP error`
 - `WEB-COPY-004`: `Shows error status when copy stream emits an error payload`
 - `WEB-COPY-005`: `Displays warning message from copy stream before completion`
+- `WEB-COPY-006`: `Reports error on missing done confirmation / malformed NDJSON`
 
 #### `WEB-MOVE-*` (WEB-MOVE-001..WEB-MOVE-005)
 
