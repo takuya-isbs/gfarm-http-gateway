@@ -350,6 +350,10 @@ test("GET and PUT /attr/{path}: change Gfarm file permissions", async ({ page })
     await tab.getByTestId("update-perms-button").click();
     expect((await response).ok()).toBeTruthy();
     await expect(tab.locator("#perms-octal-input")).toHaveValue("640");
+
+    await page.reload();
+    await openItemAction(page, "permission-source.txt", "permissions");
+    await expect(page.getByTestId("perms-tab").locator("#perms-octal-input")).toHaveValue("640");
 });
 
 // ID: E2E-WEB-015
@@ -398,6 +402,16 @@ test("GET and PUT /acl/{path}, GET /users, GET /groups: read and update an ACL",
     });
     await tab.getByTestId("update-acl-button").click();
     expect((await response).ok()).toBeTruthy();
+
+    await page.reload();
+    await openItemAction(page, "acl-source.txt", "acl");
+    const reloadedAclTab = page.getByTestId("acl-tab");
+    await expect(reloadedAclTab.locator(".form-control", { hasText: "" }).last()).toBeVisible();
+    await expect(
+        reloadedAclTab
+            .locator(".border.rounded.p-2.mb-2")
+            .filter({ has: page.locator('input[value="gfarmadm"]') })
+    ).toHaveCount(1);
 });
 
 // ID: E2E-WEB-016

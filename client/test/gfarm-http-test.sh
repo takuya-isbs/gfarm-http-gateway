@@ -9,7 +9,7 @@ gfarm_http="${parent}/../gfarm-http"
 # Check if gfarm-http exists
 if [ ! -x "$gfarm_http" ]; then
     echo "Error: gfarm-http binary not found at $gfarm_http"
-    echo "Please build it first: cd client && go build -o cmd/gfarm-http/gfarm-http ./cmd/gfarm-http"
+    echo "Please build it first: make -C client"
     exit 1
 fi
 
@@ -127,12 +127,7 @@ PASS() {
     echo "PASS"
 }
 
-# URL encode path (simple version for basic paths)
-urlpathencode() {
-    echo "$1" | sed 's/ /%20/g'
-}
-
-gf_test_base_dir=$(urlpathencode "$1")
+gf_test_base_dir="$1"
 rand_suffix=$(date +%s%N | sha1sum | cut -c1-8)
 testdir="${gf_test_base_dir}/$(basename "$(mktemp -u gfarm-http-test-XXXXXX)")"
 testfile="${testdir}/testfile.txt"
