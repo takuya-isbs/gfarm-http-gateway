@@ -3873,3 +3873,45 @@ async def test_zip_export_stops_when_client_disconnects(
     assert response.status_code == 200
     mock_gfexport.assert_not_called()
 
+
+# ID: API-AUTH-036
+# New test: no existing test captures logger.error on Bearer parse error.
+@pytest.mark.asyncio
+async def test_set_env_invalid_bearer_does_not_log_token(monkeypatch: Any) -> None:
+    from fastapi import HTTPException
+
+    secret_token: str = "super-secret-bearer-token-value"
+    logged: list[str] = []
+
+    fake_request = MagicMock()
+    fake_request.session = {}
+    fake_request.client = MagicMock(host="127.0.0.1")
+
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "switch_auth_from_session",
+        AsyncMock(return_value=None),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "parse_authorization",
+        AsyncMock(
+            return_value=(gfarm_http_gateway.AUTHZ_TYPE_OAUTH, None, secret_token)
+        ),
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "get_user_from_access_token",
+        MagicMock(side_effect=ValueError(f"bad token {secret_token}")),
+    )
+    fake_logger = MagicMock()
+    fake_logger.error.side_effect = lambda msg: logged.append(str(msg))
+    monkeypatch.setattr(gfarm_http_gateway, "logger", fake_logger)
+
+    with pytest.raises(HTTPException) as exc_info:
+        await gfarm_http_gateway.set_env(fake_request, f"Bearer {secret_token}")
+
+    assert exc_info.value.status_code == 401
+    assert len(logged) == 1
+    assert secret_token not in logged[0]
+

@@ -1670,8 +1670,7 @@ async def set_env(request: Any, authorization: Any) -> Any:
             if user is None:
                 user = get_user_from_access_token(access_token, request)
         except Exception as e:
-            logger.error(f"{ipaddr} Invalid Bearer token:"
-                         f" access_token={access_token}, error={e}")
+            logger.error(f"{ipaddr} Invalid Bearer token: error={type(e).__name__}")
             raise INVALID_AUTHZ from e
         if user is not None:
             env.update({'GFARM_SASL_USER': user})
