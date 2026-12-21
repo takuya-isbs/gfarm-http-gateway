@@ -1,6 +1,7 @@
 """Gfarm CLI command wrappers, output parsers, and error classification."""
 
 import asyncio
+import contextlib
 import os
 import posixpath
 import re
@@ -484,9 +485,23 @@ class Gfls_Entry:
         if mtime_str is None:
             self.mtime = None
             return
-        mtime = time.mktime(
-            time.strptime(mtime_str, '%b %d %H:%M:%S %Y'))
-        self.mtime = mtime
+        for fmt in ("%b %d %H:%M:%S %Y", "%b %d %Y"):
+            try:
+                self.mtime = time.mktime(time.strptime(mtime_str, fmt))
+                return
+            except ValueError:
+                continue
+        now = datetime.now()
+        # gfls omits the year only for times within about half a year of now,
+        # in the past or the future, so the nearest candidate is the real one.
+        candidates: list[datetime] = []
+        for year in (now.year - 1, now.year, now.year + 1):
+            # Feb 29 exists only in leap years.
+            with contextlib.suppress(ValueError):
+                candidates.append(
+                    datetime.strptime(f"{year} {mtime_str}", "%Y %b %d %H:%M")
+                )
+        self.mtime = min(candidates, key=lambda c: abs(c - now)).timestamp()
 
     def set_linkname(self, name: Any, is_sym: Any) -> None:
         self.linkname = ''
@@ -538,7 +553,7 @@ class Gfls_Entry:
             split_count += 1
 
         parts = line.strip().split(None, split_count)
-        if len(parts) < 10:
+        if len(parts) < split_count + 1:
             return line
 
         perms = parts.pop(0) if effperm else None
@@ -579,8 +594,9 @@ async def gfls_generator(
         effperm: bool = False,
         ign_err: bool = False) -> AsyncGenerator[str | Gfls_Entry, None]:
     dirname = os.path.dirname(path) if is_file else path
-    p = await gfls(env, path,
-                   show_hidden, recursive, long_format, time_format, effperm)
+    p = await gfls(
+        env, path, show_hidden, recursive, long_format, time_format == "full", effperm
+    )
 
     elist: list[str] = []
     stderr_task = asyncio.create_task(log_stderr("gfls", p, elist))

@@ -6,6 +6,7 @@ import os
 import tempfile
 import time
 import zipfile
+from datetime import datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, Mock, patch
@@ -3838,6 +3839,162 @@ async def test_can_access_checks_target_without_recursion() -> None:
         assert await gfarm_commands.can_access({}, "/tmp/file.txt", "r") is True
     assert mock_gfls.call_count == 1
     assert mock_gfls.call_args.args[3] is False
+
+
+# ID: API-LIST-013
+# New test: verifies full/short time_format and effperm combinations on GET /dir.
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    (
+        "time_format",
+        "effperm",
+        "raw_line",
+        "expect_t_flag",
+        "expected_perms",
+        "now",
+        "expected_mtime",
+    ),
+    [
+        (
+            "full",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jun 01 09:00:00 2024 my file.txt\n",
+            True,
+            None,
+            "2026-06-10 00:00:00",
+            "2024-06-01 09:00:00",
+        ),
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jun 01 09:00 my file.txt\n",
+            False,
+            None,
+            "2026-06-10 00:00:00",
+            "2026-06-01 09:00:00",
+        ),
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jun 01 2024 my file.txt\n",
+            False,
+            None,
+            "2026-06-10 00:00:00",
+            "2024-06-01 00:00:00",
+        ),
+        (
+            "short",
+            1,
+            b"rw- -rw-r--r-- 1 user group 42 Jun 01 09:00 my file.txt\n",
+            False,
+            "rw-",
+            "2026-06-10 00:00:00",
+            "2026-06-01 09:00:00",
+        ),
+        # Past file just inside the 182.5-day window across the year boundary.
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jul 12 13:00 my file.txt\n",
+            False,
+            None,
+            "2027-01-10 12:00:00",
+            "2026-07-12 13:00:00",
+        ),
+        # Past file across the year boundary, one minute apart.
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Dec 31 23:59 my file.txt\n",
+            False,
+            None,
+            "2027-01-01 00:00:00",
+            "2026-12-31 23:59:00",
+        ),
+        # Future file across the year boundary.
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jan 01 00:00 my file.txt\n",
+            False,
+            None,
+            "2026-12-31 23:59:00",
+            "2027-01-01 00:00:00",
+        ),
+        # Future file just inside the 182.5-day window across the year boundary.
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Jun 20 11:00 my file.txt\n",
+            False,
+            None,
+            "2026-12-20 00:00:00",
+            "2027-06-20 11:00:00",
+        ),
+        # Leap day seen from the leap year and from the previous year.
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Feb 29 10:00 my file.txt\n",
+            False,
+            None,
+            "2028-03-01 00:00:00",
+            "2028-02-29 10:00:00",
+        ),
+        (
+            "short",
+            0,
+            b"-rw-r--r-- 1 user group 42 Feb 29 10:00 my file.txt\n",
+            False,
+            None,
+            "2027-12-31 00:00:00",
+            "2028-02-29 10:00:00",
+        ),
+    ],
+)
+async def test_dir_list_time_format_and_effperm_matrix(
+    mock_claims: Any,
+    mock_get_file_info_not_file: Any,
+    time_format: str,
+    effperm: int,
+    raw_line: bytes,
+    expect_t_flag: bool,
+    expected_perms: str | None,
+    now: str,
+    expected_mtime: str,
+) -> None:
+    class _FixedDatetime(datetime):
+        @classmethod
+        def now(cls, tz: Any = None) -> Any:
+            return cls.fromisoformat(now)
+
+    proc = _make_stream_proc(raw_line)
+    with (
+        patch.object(gfarm_commands, "datetime", _FixedDatetime),
+        patch(
+            "asyncio.create_subprocess_exec",
+            new=AsyncMock(return_value=proc),
+        ) as mock_exec,
+    ):
+        resp = client.get(
+            f"/dir/testdir?long_format=1&time_format={time_format}"
+            f"&effperm={effperm}&output_format=json",
+            headers=req_headers_oidc_auth,
+        )
+
+    assert resp.status_code == 200
+    args = mock_exec.call_args.args
+    assert ("-T" in args) is expect_t_flag
+    assert ("-e" in args) is bool(effperm)
+    lines = [json.loads(line) async for line in resp.aiter_lines() if line]
+    assert len(lines) == 1
+    assert lines[0]["name"] == "my file.txt"
+    assert lines[0]["size"] == 42
+    assert lines[0]["perms"] == expected_perms
+    assert isinstance(lines[0]["mtime"], float)
+    assert datetime.fromtimestamp(lines[0]["mtime"]) == datetime.fromisoformat(
+        expected_mtime
+    )
 
 
 # ID: API-FILE-019
