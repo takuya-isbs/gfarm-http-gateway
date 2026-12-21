@@ -6,6 +6,7 @@ import posixpath
 import re
 import subprocess
 import time
+from collections import deque
 from collections.abc import AsyncGenerator
 from datetime import datetime
 from typing import Any, Literal
@@ -583,14 +584,15 @@ async def gfls_generator(
 
     elist: list[str] = []
     stderr_task = asyncio.create_task(log_stderr("gfls", p, elist))
-    seen_lines = []
+    seen_lines: deque[str] = deque(maxlen=20)
     pending_entry: Gfls_Entry | None = None
 
     async for raw in p.stdout:  # Get each line separated by a newline (\n)
         line = raw.decode("utf-8", errors="replace").rstrip("\n")
         if not line:
             continue
-        seen_lines.append(line)
+        # Bound diagnostic memory to the last 20 lines and 256 UTF-8 bytes per line.
+        seen_lines.append(line.encode("utf-8")[:256].decode("utf-8", errors="ignore"))
 
         entry = None
         try:

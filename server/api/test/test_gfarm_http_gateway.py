@@ -4238,3 +4238,61 @@ async def test_set_env_invalid_bearer_does_not_log_token(monkeypatch: Any) -> No
     assert len(logged) == 1
     assert secret_token not in logged[0]
 
+
+# ID: API-LIST-014
+# New test: existing tests omit diagnostic truncation on empty stderr failure.
+@pytest.mark.asyncio
+async def test_gfls_generator_limits_diagnostic_seen_lines_bytes(
+    monkeypatch: Any,
+) -> None:
+    suffix = "あ" * 100
+    hdr = "-rw-r--r-- 1 user1 g1 10 Jun 01 09:00:00 2024"
+    lines_out: list[bytes] = [
+        f"{hdr} file_{i:02d}_{suffix}\n".encode()
+        for i in range(25)
+    ]
+
+    class _FakeStdout:
+        def __init__(self, items: list[bytes]) -> None:
+            self._items = iter(items)
+
+        def __aiter__(self) -> Any:
+            return self
+
+        async def __anext__(self) -> bytes:
+            try:
+                return next(self._items)
+            except StopIteration:
+                raise StopAsyncIteration from None
+
+    class _FakeStderr:
+        async def readline(self) -> bytes:
+            return b""
+
+    fake_proc = MagicMock()
+    fake_proc.stdout = _FakeStdout(lines_out)
+    fake_proc.stderr = _FakeStderr()
+    fake_proc.wait = AsyncMock(return_value=1)
+
+    monkeypatch.setattr(gfarm_commands, "gfls", AsyncMock(return_value=fake_proc))
+
+    entries: list[Any] = []
+    with pytest.raises(RuntimeError) as exc_info:
+        async for entry in gfarm_commands.gfls_generator(
+            {}, "/dir", is_file=False, long_format=True, time_format="full"
+        ):
+            entries.append(entry)
+
+    # Normal parsing yields all 25 Gfls_Entry objects with full names.
+    assert len(entries) == 25
+    for i, entry in enumerate(entries):
+        assert isinstance(entry, gfarm_commands.Gfls_Entry)
+        assert entry.name == f"file_{i:02d}_{suffix}"
+    msg = str(exc_info.value)
+    diag_lines = msg.splitlines()
+    assert len(diag_lines) == 20
+    assert "file_04_" not in msg
+    assert "file_05_" in diag_lines[0]
+    assert "file_24_" in diag_lines[-1]
+    assert all(len(line.encode("utf-8")) <= 256 for line in diag_lines)
+
