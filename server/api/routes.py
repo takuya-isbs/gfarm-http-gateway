@@ -603,8 +603,8 @@ async def symlink_create(
     gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfln"
     apiname = "/symlink"
-    gfarm_path = symlink_data.source
-    symlink_path = symlink_data.destination
+    gfarm_path = validate_gfarm_path(symlink_data.source)
+    symlink_path = validate_gfarm_path(symlink_data.destination)
     env = await gw.set_env(request, authorization)
     gf.log_operation(env, request.method, apiname, opname, gfarm_path)
     proc = await gf.gfln(env, gfarm_path, symlink_path, symlink)
@@ -849,6 +849,7 @@ async def zip_export(request: Request,
     gw.check_csrf(request, x_csrf_token=x_csrf_token or csrf_token)
     opname = "gfexport"
     apiname = "/zip"
+    paths = [validate_gfarm_path(p) for p in paths]
     env = await gw.set_env(request, authorization)
     user = gf.get_user_from_env(env)
     ipaddr = gf.get_client_ip_from_env(env)
@@ -1186,8 +1187,8 @@ async def file_copy(copy_data: FileOperation,
     gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfexport"
     apiname = "/copy"
-    gfarm_path = copy_data.source
-    dest_path = copy_data.destination
+    gfarm_path = validate_gfarm_path(copy_data.source)
+    dest_path = validate_gfarm_path(copy_data.destination)
     dest_dir = os.path.dirname(dest_path)
     dest_filename = os.path.basename(dest_path)
 
@@ -1672,12 +1673,17 @@ async def archive_files(
     gw.check_csrf(request, x_csrf_token=x_csrf_token)
     opname = "gfptar"
     apiname = "/gfptar"
+    tar_dict = tar_data.model_dump()
+    if tar_dict.get("basedir") is not None:
+        validate_gfarm_path(tar_dict["basedir"])
+    if tar_dict.get("outdir") is not None:
+        validate_gfarm_path(tar_dict["outdir"])
+    for item in tar_dict.get("source") or []:
+        validate_gfarm_path(item)
     env = await gw.set_env(request, authorization)
     user = gf.get_user_from_env(env)
     ipaddr = gf.get_client_ip_from_env(env)
     gf.log_operation(env, request.method, apiname, opname, tar_data)
-
-    tar_dict = tar_data.model_dump()
     cmd = tar_dict.get("command", None)
     if cmd == "create" or cmd == "update":
         cmd = cmd[0]

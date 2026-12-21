@@ -3209,19 +3209,72 @@ async def test_attr_with_japanese_and_space_path(
 
 # ID: API-FILE-015
 @pytest.mark.asyncio
-async def test_move_rejects_control_characters_in_path(
+@pytest.mark.parametrize(
+    ("method", "endpoint", "kwargs"),
+    [
+        (
+            "POST",
+            "/move",
+            {
+                "json": {
+                    "source": "/tmp/日本語 フォルダ/元\nファイル.txt",
+                    "destination": "/tmp/日本語 フォルダ/先ファイル.txt",
+                }
+            },
+        ),
+        (
+            "POST",
+            "/symlink",
+            {"json": {"source": "/tmp/a\rb", "destination": "/tmp/dst"}},
+        ),
+        (
+            "POST",
+            "/zip",
+            {"data": {"paths": ["/tmp/ok", "/tmp/a\x00b"]}},
+        ),
+        (
+            "PUT",
+            "/copy",
+            {"json": {"source": "/tmp/src", "destination": "/tmp/a\nb"}},
+        ),
+        (
+            "POST",
+            "/gfptar",
+            {
+                "json": {
+                    "command": "create",
+                    "basedir": "/tmp/base",
+                    "source": ["ok.txt", "a\nb.txt"],
+                    "outdir": "/tmp/out",
+                    "options": [],
+                }
+            },
+        ),
+    ],
+)
+async def test_routes_reject_control_characters_in_path(
     mock_claims: Any,
+    monkeypatch: Any,
+    method: str,
+    endpoint: str,
+    kwargs: dict[str, Any],
 ) -> None:
-    """Verify POST /move rejects paths containing newline or control characters."""
-    src_path = "/tmp/日本語 フォルダ/元\nファイル.txt"
-    dst_path = "/tmp/日本語 フォルダ/先ファイル.txt"
-    resp = client.post(
-        "/move",
-        json={"source": src_path, "destination": dst_path},
+    """Verify API endpoints reject NUL/CR/LF paths before running commands."""
+    mock_cmd = AsyncMock()
+    monkeypatch.setattr(gfarm_commands, "gfmv", mock_cmd)
+    monkeypatch.setattr(gfarm_commands, "gfln", mock_cmd)
+    monkeypatch.setattr(gfarm_commands, "gfls", mock_cmd)
+    monkeypatch.setattr(gfarm_commands, "get_file_info", mock_cmd)
+    monkeypatch.setattr(gfarm_commands, "gfptar", mock_cmd)
+    resp = client.request(
+        method,
+        endpoint,
         headers=req_headers_oidc_auth,
+        **kwargs,
     )
     assert resp.status_code == 400
     assert "Control characters" in resp.json()["detail"]
+    mock_cmd.assert_not_called()
 
 
 # ID: API-LIST-009
