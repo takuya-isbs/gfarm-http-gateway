@@ -2847,6 +2847,17 @@ async def test_gfptar_error(
             AsyncMock(return_value=(fake_proc, ["gfptar"])),
         )
 
+    captured_workdirs: list[str] = []
+    orig_gfptar = gfarm_commands.gfptar
+
+    async def _spy_gfptar(*a: Any, **kw: Any) -> Any:
+        captured_workdirs.append(kw.get("workdir", ""))
+        return await orig_gfptar(*a, **kw)
+
+    monkeypatch.setattr(gfarm_commands, "gfptar", _spy_gfptar)
+    monkeypatch.setattr(
+        gfarm_http_gateway, "TMPDIR_TARTMP", "/custom/tartmp"
+    )
     tar_data = {
         "command": command,
         "basedir": "/source/dir",
@@ -2865,6 +2876,7 @@ async def test_gfptar_error(
             assert any("error!" in line for line in lines)
             assert token_created == [tmp_token]
             assert token_removed == [tmp_token]
+            assert captured_workdirs == ["/custom/tartmp"]
         else:
             assert token_created == []
             assert token_removed == []
@@ -4175,7 +4187,7 @@ async def test_gfptar_builds_expected_arguments(
 
 # ID: API-FILE-021
 @pytest.mark.asyncio
-async def test_get_lsinfo_cases() -> None:
+async def test_get_lsinfo_cases(mock_claims: Any) -> None:
     """Verify get_lsinfo enforces symlink limit, follows links, and rejects broken."""
     with pytest.raises(RuntimeError, match="maximum symlink follow limit"):
         await gfarm_commands.get_lsinfo({}, "/a", depth=2, recursive_max_depth=1)
@@ -4226,6 +4238,71 @@ async def test_get_lsinfo_cases() -> None:
     ):
         with pytest.raises(FileNotFoundError, match="/dir/target"):
             await gfarm_commands.get_lsinfo({}, "/dir/broken", depth=0)
+
+    # Verify recursive_max_depth=1 is propagated across recursive hops and /symlink.
+    hop1 = b"lrwxrwxrwx 1 u g 6 Dec 6 07:13:00 2026 link1 -> link2\n"
+    hop2 = b"lrwxrwxrwx 1 u g 6 Dec 6 07:13:00 2026 link2 -> target\n"
+    with (
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=False, size=0, mtime=0
+                )
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfls",
+            new=AsyncMock(
+                side_effect=[
+                    _make_stream_proc(hop1),
+                    _make_stream_proc(hop2),
+                ]
+            ),
+        ),
+    ):
+        with pytest.raises(RuntimeError, match="maximum symlink follow limit"):
+            await gfarm_commands.get_lsinfo(
+                {}, "/dir/link1", depth=0, recursive_max_depth=1
+            )
+
+    with (
+        patch.object(
+            gfarm_http_gateway, "RECURSIVE_MAX_DEPTH", 1
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfstat",
+            new=AsyncMock(
+                return_value=_make_stream_proc(gfstat_dir_stdout.encode())
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "get_file_info",
+            new=AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=False, size=0, mtime=0
+                )
+            ),
+        ),
+        patch.object(
+            gfarm_commands,
+            "gfls",
+            new=AsyncMock(
+                side_effect=[
+                    _make_stream_proc(hop1),
+                    _make_stream_proc(hop2),
+                ]
+            ),
+        ),
+    ):
+        resp_limit = client.get(
+            "/symlink/dir/link1", headers=req_headers_oidc_auth
+        )
+    assert resp_limit.status_code == 500
 
 
 # ID: API-FILE-022

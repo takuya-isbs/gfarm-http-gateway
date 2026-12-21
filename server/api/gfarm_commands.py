@@ -1006,7 +1006,9 @@ async def get_lsinfo(
                     posixpath.join(os.path.dirname(path),
                                    entry.linkname))
             if info.exists:
-                return await get_lsinfo(env, nextpath, depth + 1)
+                return await get_lsinfo(
+                    env, nextpath, depth + 1, recursive_max_depth
+                )
             else:
                 raise FileNotFoundError(nextpath)
         return entry

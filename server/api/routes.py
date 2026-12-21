@@ -569,7 +569,9 @@ async def get_symlink(gfarm_path: str,
         opname = "gfls"
         gf.log_operation(env, request.method, apiname, opname, gfarm_path)
 
-        lastentry = await gf.get_lsinfo(env, gfarm_path, 0)
+        lastentry = await gf.get_lsinfo(
+            env, gfarm_path, 0, gw.RECURSIVE_MAX_DEPTH
+        )
         logger.debug(f"{ipaddr}:0 user={user}, cmd={opname}," +
                      f"stdout={lastentry.json_dump()}")
         return JSONResponse(content=lastentry.json_dump())
@@ -1391,7 +1393,9 @@ async def get_attr(gfarm_path: str,
                 logger.debug(
                     f"{ipaddr}:0 user={user}, cmd={opname}, path={gfarm_path}")
                 env = await gw.set_env(request, authorization)  # may refresh
-                lastentry = await gf.get_lsinfo(env, gfarm_path, 0)
+                lastentry = await gf.get_lsinfo(
+            env, gfarm_path, 0, gw.RECURSIVE_MAX_DEPTH
+        )
                 result_json["LinkPath"] = lastentry.path
             except FileNotFoundError as err:
                 result_json["LinkPath"] = str(err)
@@ -1729,7 +1733,15 @@ async def archive_files(
     stderr_task: asyncio.Task[Any] | None = None
     handed_off: bool = False
     try:
-        p, args = await gf.gfptar(env, cmd or "", outdir, basedir, src or [], options)
+        p, args = await gf.gfptar(
+            env,
+            cmd or "",
+            outdir,
+            basedir,
+            src or [],
+            options,
+            workdir=gw.TMPDIR_TARTMP,
+        )
         elist: list[str] = []
         stderr_task = asyncio.create_task(gf.log_stderr(opname, p, elist))
         first_byte = await p.stdout.read(1)
