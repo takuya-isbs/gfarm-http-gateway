@@ -101,6 +101,7 @@ async def debug_page(request: Request,
 @router.get("/user_info")
 async def user_info(request: Request,
                     authorization: str | None = Header(default=None)) -> Any:
+    access_token: str | None = None
     try:
         access_token = await gw.get_access_token(request)
     except Exception as e:

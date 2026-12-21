@@ -1144,6 +1144,23 @@ async def test_user_info_None(mock_claims: Any, mock_gfwhoami: Any) -> None:
     assert response.status_code == 401
 
 
+# ID: API-AUTH-035
+# New test: no existing /user_info test raises from get_access_token().
+@pytest.mark.asyncio
+async def test_user_info_handles_get_access_token_exception(monkeypatch: Any) -> None:
+    mock_get_token: AsyncMock = AsyncMock(
+        side_effect=RuntimeError("token fetch failed")
+    )
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "get_access_token",
+        mock_get_token,
+    )
+    response = client.get("/user_info")
+    assert response.status_code == 401
+    mock_get_token.assert_awaited_once()
+
+
 # ID: API-AUTH-011
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
