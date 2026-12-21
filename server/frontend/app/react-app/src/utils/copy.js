@@ -70,6 +70,7 @@ export default async function copyFile(srcpath, destpath, progressCallback) {
             .pipeThrough(lineSplitter)
             .getReader();
 
+        let completed = false;
         try {
             while (true) {
                 const { done, value } = await reader.read();
@@ -80,8 +81,7 @@ export default async function copyFile(srcpath, destpath, progressCallback) {
                 try {
                     obj = JSON.parse(value);
                 } catch (e) {
-                    console.warn("copy: failed to parse line:", value, e);
-                    continue;
+                    throw new Error(`Invalid copy progress line: ${value}`, { cause: e });
                 }
 
                 if (obj.warn) {
@@ -96,7 +96,8 @@ export default async function copyFile(srcpath, destpath, progressCallback) {
                     throw new Error(`500 ${msg}`);
                 }
 
-                if (obj.done) {
+                if (obj.done === true) {
+                    completed = true;
                     console.debug("Copy complete", obj);
                     if (!obj.warn) progressCallback?.({ message: "" });
                     await reader.cancel(); // short-circuit remaining stream if any
@@ -121,6 +122,10 @@ export default async function copyFile(srcpath, destpath, progressCallback) {
             } catch {
                 // no-op
             }
+        }
+
+        if (!completed) {
+            throw new Error("Copy stream ended without completion confirmation");
         }
 
         progressCallback?.({

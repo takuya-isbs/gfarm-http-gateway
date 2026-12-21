@@ -183,3 +183,41 @@ test("Displays warning message from copy stream before completion", async ({ pag
         "checksum unavailable"
     );
 });
+
+// ID: WEB-COPY-006
+// New test: verifies incomplete EOF and malformed NDJSON lines fail copy instead of completing.
+for (const tc of [
+    {
+        name: "missing done confirmation before EOF",
+        body: JSON.stringify({ copied: 50, total: 100, done: false }) + "\n",
+    },
+    {
+        name: "malformed JSON line in copy stream",
+        body: "{not-json}\n",
+    },
+    {
+        name: "malformed JSON line followed by done: true",
+        body: "{not-json}\n" + JSON.stringify({ done: true }) + "\n",
+    },
+    {
+        name: "non-boolean truthy done value before EOF",
+        body: JSON.stringify({ done: "false" }) + "\n",
+    },
+]) {
+    test(`Reports error on ${tc.name}`, async ({ page }) => {
+        const currentDirectory = "/documents";
+        const testFileName = "meeting_notes.txt";
+        const expectedTestFileName = "meeting_notes (1).txt";
+
+        await mockEndpoint(page, "PUT", "/copy", {
+            statusCode: 200,
+            contentType: "application/x-ndjson",
+            response: tc.body,
+        });
+
+        await page.goto(`${FRONTEND_URL}/#${ROUTE_STORAGE}${currentDirectory}`);
+        await clickMenuItemFromView(page, testFileName, "copy");
+
+        await waitForProgressView(page, expectedTestFileName, "error");
+    });
+}
