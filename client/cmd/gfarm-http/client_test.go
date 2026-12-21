@@ -368,3 +368,97 @@ func TestUnitParseACLText(t *testing.T) {
 		})
 	}
 }
+
+// ID: CLI-UNIT-011
+// New test: no existing test checks NDJSON stream error lines in handleResponse.
+func TestUnitHandleResponseNDJSONError(t *testing.T) {
+	cases := []struct {
+		name        string
+		contentType string
+		outputFile  string
+		body        string
+		wantErr     bool
+		wantSubstr  string
+	}{
+		{
+			name:        "succeeds on normal done line",
+			contentType: "application/x-ndjson; charset=utf-8",
+			outputFile:  "",
+			body:        "{\"copied\":10,\"total\":10}\n{\"done\":true}\n",
+			wantErr:     false,
+		},
+		{
+			name:        "succeeds when error field is empty",
+			contentType: "application/x-ndjson",
+			outputFile:  "",
+			body:        "{\"error\":\"\"}\n",
+			wantErr:     false,
+		},
+		{
+			name:        "fails on copy string error line",
+			contentType: "application/x-ndjson",
+			outputFile:  "",
+			body:        "{\"copied\":5,\"total\":10}\n{\"error\":\"permission denied\"}\n",
+			wantErr:     true,
+			wantSubstr:  "permission denied",
+		},
+		{
+			name:        "fails on copy string error with charset parameter",
+			contentType: "application/x-ndjson; charset=utf-8",
+			outputFile:  "",
+			body:        "{\"copied\":5,\"total\":10}\n{\"error\":\"permission denied\"}\n",
+			wantErr:     true,
+			wantSubstr:  "permission denied",
+		},
+		{
+			name:        "fails on gfptar empty error array",
+			contentType: "application/x-ndjson",
+			outputFile:  "",
+			body:        "{\"message\":\"\",\"error\":[]}\n",
+			wantErr:     true,
+			wantSubstr:  "command failed",
+		},
+		{
+			name:        "ignores normal JSON with error string",
+			contentType: "application/json",
+			outputFile:  "",
+			body:        "{\"error\":\"permission denied\"}\n",
+			wantErr:     false,
+		},
+		{
+			name:        "ignores similar media type application/x-ndjson-extra",
+			contentType: "application/x-ndjson-extra",
+			outputFile:  "",
+			body:        "{\"error\":\"permission denied\"}\n",
+			wantErr:     false,
+		},
+		{
+			name:        "streams stdout without NDJSON error inspection",
+			contentType: "application/x-ndjson",
+			outputFile:  "-",
+			body:        "{\"error\":\"permission denied\"}\n",
+			wantErr:     false,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			hdr := make(http.Header)
+			if tc.contentType != "" {
+				hdr.Set("Content-Type", tc.contentType)
+			}
+			resp := &http.Response{
+				StatusCode: http.StatusOK,
+				Body:       io.NopCloser(strings.NewReader(tc.body)),
+				Header:     hdr,
+			}
+			err := handleResponse(resp, tc.outputFile)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("handleResponse() err = %v, wantErr %v", err, tc.wantErr)
+			}
+			if tc.wantErr && tc.wantSubstr != "" && !strings.Contains(err.Error(), tc.wantSubstr) {
+				t.Fatalf("handleResponse() err = %q, want substring %q", err.Error(), tc.wantSubstr)
+			}
+		})
+	}
+}
