@@ -1526,20 +1526,29 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
 
 
 # ID: API-OIDC-015
+# Extra failure/storage modes are varied one at a time instead of full matrix combinations.
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("outcomes", "expected_attempts", "expected_ok", "expected_session_has_token"),
+    (
+        "outcomes",
+        "expected_attempts",
+        "expected_ok",
+        "expected_session_has_token",
+        "extra_mode",
+    ),
     [
         # Transient 503 followed by 200 saves the latest access/refresh tokens.
-        ([503, 200], 2, True, True),
+        ([503, 200], 2, True, True, ""),
         # Non-transient 400 (invalid_grant) is not retried and clears stale session.
-        ([400], 1, False, False),
+        ([400], 1, False, False, ""),
         # Exhausting max attempts (3) on 503 clears stale session token.
-        ([503, 503, 503], 3, False, False),
+        ([503, 503, 503], 3, False, False, ""),
         # Transient network error followed by 200 saves the latest tokens.
-        (["request_error", 200], 2, True, True),
+        (["request_error", 200], 2, True, True, ""),
         # Exhausting max attempts (3) on network errors clears stale session token.
-        (["request_error", "request_error", "request_error"], 3, False, False),
+        (["request_error", "request_error", "request_error"], 3, False, False, ""),
+        # Post-refresh validation error clears session token after saving refreshed token.
+        ([200], 1, False, False, "post_refresh_error"),
     ],
 )
 async def test_refresh_token_retry_and_stale_session_cleanup(
@@ -1548,11 +1557,13 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
     expected_attempts: int,
     expected_ok: bool,
     expected_session_has_token: bool,
+    extra_mode: str,
 ) -> None:
     import httpx
 
     calls = 0
     saved_tokens: list[dict[str, Any]] = []
+    use_raise_calls: list[bool | None] = []
     latest_token = {"access_token": "new-at", "refresh_token": "new-rt"}
 
     def _make_response(outcome: int | str) -> Any:
@@ -1592,6 +1603,9 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
         _req.session["token"] = "encrypted-new-token"
 
     async def _fake_is_expired(tok: dict[str, Any], **kwargs: Any) -> bool:
+        use_raise_calls.append(kwargs.get("use_raise"))
+        if extra_mode == "post_refresh_error" and tok.get("access_token") == "new-at":
+            raise ValueError("invalid signature")
         return tok.get("access_token") != "new-at"
 
     monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
@@ -1617,6 +1631,10 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
     assert ("token" in fake_request.session) is expected_session_has_token
     if expected_ok:
         assert saved_tokens == [latest_token]
+    elif extra_mode == "post_refresh_error":
+        assert result is None
+        assert saved_tokens == [latest_token]
+        assert True in use_raise_calls
     else:
         assert result is None
         assert saved_tokens == []

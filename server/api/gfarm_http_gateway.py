@@ -1372,13 +1372,13 @@ async def get_token(request: Request) -> Any:
         return token
     try:
         new_token = await use_refresh_token(request, token)
+        if new_token:
+            if not await is_expired_token(new_token, use_raise=True, request=request):
+                return new_token
     except Exception:
         logger.exception("failed to refresh token")
         delete_token(request)
         return None
-    if new_token:
-        if not await is_expired_token(new_token, use_raise=True, request=request):
-            return new_token
     delete_token(request)
     return None  # not login
 
