@@ -1549,6 +1549,8 @@ async def test_all_oidc_jwks_merges_multiple_provider_keys(monkeypatch: Any) -> 
         (["request_error", "request_error", "request_error"], 3, False, False, ""),
         # Post-refresh validation error clears session token after saving refreshed token.
         ([200], 1, False, False, "post_refresh_error"),
+        # Redis lock contention preserves existing session token and re-raises.
+        ([], 0, False, True, "lock_error"),
     ],
 )
 async def test_refresh_token_retry_and_stale_session_cleanup(
@@ -1608,10 +1610,23 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
             raise ValueError("invalid signature")
         return tok.get("access_token") != "new-at"
 
+    stale_payload: dict[str, Any] = {"access_token": "stale-at", "refresh_token": "old-rt"}
+    if extra_mode == "lock_error":
+        stale_payload["token_id"] = "tid-1"
+        monkeypatch.setattr(
+            gfarm_http_gateway,
+            "acquire_lock_db",
+            AsyncMock(side_effect=gfarm_http_gateway.RedisLockError("busy")),
+        )
+
     monkeypatch.setattr(httpx, "AsyncClient", _FakeAsyncClient)
     monkeypatch.setattr(gfarm_http_gateway, "HTTP_MAX_ATTEMPTS", 3)
     monkeypatch.setattr(gfarm_http_gateway, "HTTP_RETRY_INTERVAL", 0)
-    monkeypatch.setattr(gfarm_http_gateway, "TOKEN_STORE", "session")
+    monkeypatch.setattr(
+        gfarm_http_gateway,
+        "TOKEN_STORE",
+        "database" if extra_mode == "lock_error" else "session",
+    )
     monkeypatch.setattr(
         gfarm_http_gateway,
         "oidc_metadata",
@@ -1620,10 +1635,19 @@ async def test_refresh_token_retry_and_stale_session_cleanup(
     monkeypatch.setattr(
         gfarm_http_gateway,
         "decrypt_token",
-        AsyncMock(return_value={"access_token": "stale-at", "refresh_token": "old-rt"}),
+        AsyncMock(return_value=stale_payload),
     )
     monkeypatch.setattr(gfarm_http_gateway, "set_token", _fake_set_token)
     monkeypatch.setattr(gfarm_http_gateway, "is_expired_token", _fake_is_expired)
+
+    if extra_mode == "lock_error":
+        with pytest.raises(gfarm_http_gateway.RedisLockError):
+            await gfarm_http_gateway.get_token(fake_request)
+        assert calls == expected_attempts
+        assert ("token" in fake_request.session) is expected_session_has_token
+        assert fake_request.session.get("token") == "encrypted-stale-token"
+        assert saved_tokens == []
+        return
 
     result = await gfarm_http_gateway.get_token(fake_request)
     assert calls == expected_attempts

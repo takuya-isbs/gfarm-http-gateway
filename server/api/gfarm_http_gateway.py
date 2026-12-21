@@ -1042,6 +1042,10 @@ async def http_get(url: Any) -> Any:
     return await http_request("GET", url)
 
 
+class RedisLockError(RuntimeError):
+    """Raised when acquiring the Redis refresh lock times out."""
+
+
 async def acquire_lock_db(token_id: str) -> Any:
     if not token_id:
         raise RuntimeError("Redis lock failed: token_id is empty")
@@ -1052,8 +1056,8 @@ async def acquire_lock_db(token_id: str) -> Any:
                                         retry_interval=REDIS_LOCK_INTERVAL)
     if res:
         return val
-    raise RuntimeError("Redis lock acquisition failed after retries "
-                       f"(token_id={token_id})")
+    raise RedisLockError("Redis lock acquisition failed after retries "
+                         f"(token_id={token_id})")
 
 
 async def release_lock_db(token_id: str, val: str) -> None:
@@ -1375,6 +1379,9 @@ async def get_token(request: Request) -> Any:
         if new_token:
             if not await is_expired_token(new_token, use_raise=True, request=request):
                 return new_token
+    except RedisLockError:
+        logger.warning("refresh lock contention; keeping existing session token")
+        raise
     except Exception:
         logger.exception("failed to refresh token")
         delete_token(request)
