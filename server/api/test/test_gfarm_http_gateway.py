@@ -2594,27 +2594,138 @@ async def test_gfptar_append(
 @pytest.mark.parametrize("mock_gfptar", [(b"", b"error!", 1)],
                          indirect=True)
 @pytest.mark.parametrize("mock_exec", [expect_no_stdout], indirect=True)
+@pytest.mark.parametrize(
+    (
+        "command",
+        "outdir_exists",
+        "failure_mode",
+        "expected_status",
+        "expect_token_created",
+    ),
+    [
+        ("append", False, "none", 500, True),
+        ("create", True, "none", 403, False),
+        ("append", False, "launch_error", 500, True),
+        ("append", False, "read_cancel", 500, True),
+        ("append", False, "stderr_error", 500, True),
+    ],
+)
 async def test_gfptar_error(
     mock_claims: Any,
     mock_get_file_info: Any,
     mock_exec: Any,
-    mock_gfptar: Any
+    mock_gfptar: Any,
+    monkeypatch: Any,
+    command: str,
+    outdir_exists: bool,
+    failure_mode: str,
+    expected_status: int,
+    expect_token_created: bool,
 ) -> None:
+    import asyncio
+    import os
+
+    token_created: list[str] = []
+    token_removed: list[str] = []
+    proc_waited: list[bool] = []
+    proc_terminated: list[bool] = []
+    tmp_token: str = "/tmp/fake-gfptar-token"
+
+    async def _fake_update_token_file(
+        _req: Any, env: dict[str, str], *_args: Any
+    ) -> tuple[str, dict[str, str], int]:
+        token_created.append(tmp_token)
+        return tmp_token, env, 9999999999
+
+    monkeypatch.setattr(
+        gfarm_http_gateway, "update_token_file", _fake_update_token_file
+    )
+    monkeypatch.setattr(
+        os, "remove", lambda path: token_removed.append(str(path))
+    )
+    if outdir_exists:
+        monkeypatch.setattr(
+            gfarm_commands,
+            "get_file_info",
+            AsyncMock(
+                return_value=gfarm_commands.FileInfo(
+                    exists=True, is_file=False, size=0, mtime=0
+                )
+            ),
+        )
+    if failure_mode == "launch_error":
+        monkeypatch.setattr(
+            gfarm_commands,
+            "gfptar",
+            AsyncMock(side_effect=RuntimeError("launch boom")),
+        )
+    elif failure_mode in ("read_cancel", "stderr_error"):
+        fake_proc = MagicMock()
+        fake_proc.returncode = None
+        fake_proc.terminate = MagicMock(
+            side_effect=lambda: proc_terminated.append(True)
+        )
+
+        async def _wait() -> int:
+            proc_waited.append(True)
+            return 1
+
+        fake_proc.wait = _wait
+        if failure_mode == "read_cancel":
+            fake_proc.stdout = MagicMock()
+            fake_proc.stdout.read = AsyncMock(side_effect=asyncio.CancelledError())
+        else:
+            fake_proc.stdout = MagicMock()
+            fake_proc.stdout.read = AsyncMock(return_value=b"")
+            monkeypatch.setattr(
+                gfarm_commands,
+                "log_stderr",
+                AsyncMock(side_effect=RuntimeError("stderr boom")),
+            )
+
+        monkeypatch.setattr(
+            gfarm_commands,
+            "gfptar",
+            AsyncMock(return_value=(fake_proc, ["gfptar"])),
+        )
+
     tar_data = {
-        "command": "append",
+        "command": command,
         "basedir": "/source/dir",
         "source": ["file1.txt", "file2.txt"],
         "outdir": "/dest/dir",
         "options": []
     }
 
-    response = client.post("/gfptar",
-                           json=tar_data,
-                           headers=req_headers_oidc_auth)
-
-    assert response.status_code == 500
-    lines = [line async for line in response.aiter_lines()]
-    assert any("error!" in line for line in lines)
+    if failure_mode == "none":
+        response = client.post("/gfptar",
+                               json=tar_data,
+                               headers=req_headers_oidc_auth)
+        assert response.status_code == expected_status
+        if expect_token_created:
+            lines = [line async for line in response.aiter_lines()]
+            assert any("error!" in line for line in lines)
+            assert token_created == [tmp_token]
+            assert token_removed == [tmp_token]
+        else:
+            assert token_created == []
+            assert token_removed == []
+    else:
+        cancelled_or_failed = False
+        try:
+            client.post(
+                "/gfptar",
+                json=tar_data,
+                headers=req_headers_oidc_auth,
+            )
+        except BaseException:
+            cancelled_or_failed = True
+        assert cancelled_or_failed is True
+        assert token_created == [tmp_token]
+        assert token_removed == [tmp_token]
+        if failure_mode in ("read_cancel", "stderr_error"):
+            assert proc_terminated == [True]
+            assert proc_waited == [True]
 
 
 # ID: API-CSRF-001

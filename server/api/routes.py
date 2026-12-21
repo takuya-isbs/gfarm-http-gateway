@@ -1672,9 +1672,6 @@ async def archive_files(
     opname = "gfptar"
     apiname = "/gfptar"
     env = await gw.set_env(request, authorization)
-    # Set the token file path in env for long-term exec
-    # (updated in progress_generator())
-    tokenfilepath, env, expire = await gw.update_token_file(request, env)
     user = gf.get_user_from_env(env)
     ipaddr = gf.get_client_ip_from_env(env)
     gf.log_operation(env, request.method, apiname, opname, tar_data)
@@ -1708,17 +1705,11 @@ async def archive_files(
             stdout = ""
             raise gfarm_http_error(opname, code, message, stdout, [])
 
-    p, args = await gf.gfptar(env, cmd or "", outdir, basedir, src or [], options)
-    elist: list[str] = []
-    stderr_task = asyncio.create_task(gf.log_stderr(opname, p, elist))
+    # Set the token file path in env for long-term exec
+    # (updated in progress_generator())
+    tokenfilepath, env, expire = await gw.update_token_file(request, env)
 
-    first_byte = await p.stdout.read(1)
-    if not first_byte and cmd != "t":
-        await stderr_task
-        code = status.HTTP_500_INTERNAL_SERVER_ERROR
-        error = elist[-1] if len(elist) > 0 else ""
-        message = f"Failed to execute: gfptar {' '.join(args)} : {error}"
-        stdout = ""
+    def _cleanup_token_file() -> None:
         try:
             if tokenfilepath:
                 os.remove(tokenfilepath)
@@ -1726,7 +1717,35 @@ async def archive_files(
             logger.error(
                 f"{ipaddr}:0 user={user}, cmd={opname},"
                 f"os.remove({tokenfilepath}) error: {e}")
-        raise gfarm_http_error(opname, code, message, stdout, elist)
+
+    p: Any = None
+    stderr_task: asyncio.Task[Any] | None = None
+    handed_off: bool = False
+    try:
+        p, args = await gf.gfptar(env, cmd or "", outdir, basedir, src or [], options)
+        elist: list[str] = []
+        stderr_task = asyncio.create_task(gf.log_stderr(opname, p, elist))
+        first_byte = await p.stdout.read(1)
+        if not first_byte and cmd != "t":
+            await stderr_task
+            code = status.HTTP_500_INTERNAL_SERVER_ERROR
+            error = elist[-1] if len(elist) > 0 else ""
+            message = f"Failed to execute: gfptar {' '.join(args)} : {error}"
+            stdout = ""
+            raise gfarm_http_error(opname, code, message, stdout, elist)
+        handed_off = True
+    finally:
+        if not handed_off:
+            if p is not None and getattr(p, "returncode", None) is None:
+                with contextlib.suppress(ProcessLookupError):
+                    p.terminate()
+                with contextlib.suppress(BaseException):
+                    await p.wait()
+            if stderr_task is not None and not stderr_task.done():
+                stderr_task.cancel()
+                with contextlib.suppress(BaseException):
+                    await stderr_task
+            _cleanup_token_file()
 
     async def progress_generator() -> Any:
         try:
@@ -1767,13 +1786,7 @@ async def archive_files(
             logger.error(
                 f"{ipaddr}:0 user={user}, cmd={opname}, Client disconnected")
         finally:
-            try:
-                if tokenfilepath:
-                    os.remove(tokenfilepath)
-            except Exception as e:
-                logger.error(
-                    f"{ipaddr}:0 user={user}, cmd={opname},"
-                    f"os.remove({tokenfilepath}) error: {e}")
+            _cleanup_token_file()
 
     return StreamingResponse(content=progress_generator(),
                              media_type='application/x-ndjson')
