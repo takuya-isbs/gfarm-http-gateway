@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import contextlib
 import io
 import json
 import os
@@ -4384,14 +4385,67 @@ async def test_get_symlink_regular_file_and_missing(mock_claims: Any) -> None:
     assert resp.status_code == 404
 
 
+async def _put_and_disconnect(
+    path: str, body: dict[str, Any], disconnect: asyncio.Event
+) -> None:
+    """Run a PUT through ASGI and disconnect the client when the event is set."""
+    received = False
+
+    async def _receive() -> dict[str, Any]:
+        nonlocal received
+        if not received:
+            received = True
+            return {"type": "http.request", "body": json.dumps(body).encode()}
+        await disconnect.wait()
+        return {"type": "http.disconnect"}
+
+    async def _send(_message: Any) -> None:
+        return None
+
+    headers = {**req_headers_oidc_auth, "Content-Type": "application/json"}
+    scope: dict[str, Any] = {
+        "type": "http",
+        # uvicorn advertises this version; Starlette cancels on http.disconnect.
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "http_version": "1.1",
+        "method": "PUT",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+        "client": ("127.0.0.1", 12345),
+        "server": ("testserver", 80),
+    }
+    await gfarm_http_gateway.app(scope, _receive, _send)
+
+
 # ID: API-FILE-023
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("reg_rc", "mv_rc", "cksum_result", "expected_error"),
+    ("reg_rc", "mv_rc", "cksum_result", "io_fail_stage", "expected_error"),
     [
-        (0, 0, (False, "checksum mismatch"), "checksum mismatch"),
-        (1, 0, (True, None), "copy failed"),
-        (0, 1, (True, None), "gfmv failed: rc=1"),
+        (0, 0, (False, "checksum mismatch"), "", "checksum mismatch"),
+        (1, 0, (True, None), "", "copy failed"),
+        (0, 1, (True, None), "", "gfmv failed: rc=1"),
+        (0, 0, (True, None), "first_drain", "I/O error"),
+        (0, 0, (True, None), "mid_read", "I/O error"),
+        (0, 0, (True, None), "mid_read_wait_timeout", "I/O error"),
+        (0, 0, (True, None), "stderr_cancel", "I/O error"),
+        (0, 0, (True, None), "first_read_error", "I/O error"),
+        (0, 0, (True, None), "gfreg_launch_error", "I/O error"),
+        (0, 0, (True, None), "mv_cancel", "I/O error"),
+        (0, 0, (True, None), "mv_stderr_error", "bad utf8"),
+        (0, 0, (True, None), "mv_cancel_after_exit", "I/O error"),
+        (0, 0, (True, None), "kill_stuck", "I/O error"),
+        (0, 0, (True, None), "gfmv_kill_stuck", "mv stuck"),
+        (0, 0, (True, None), "post_mv_cksum_error", "cksum crash"),
+        # Client disconnects while the copy or its cleanup is in progress.
+        (0, 0, (True, None), "disconnect_transfer", ""),
+        (0, 0, (True, None), "disconnect_io_error_cleanup", ""),
+        (0, 1, (True, None), "disconnect_mv_error_cleanup", ""),
+        (0, 0, (False, "checksum mismatch"), "disconnect_cksum_cleanup", ""),
     ],
 )
 async def test_file_copy_cleans_up_temp_file_on_failure(
@@ -4399,18 +4453,147 @@ async def test_file_copy_cleans_up_temp_file_on_failure(
     reg_rc: int,
     mv_rc: int,
     cksum_result: tuple[bool | None, str | None],
+    io_fail_stage: str,
     expected_error: str,
 ) -> None:
     """Remove temporary copy file and emit NDJSON error on copy failure paths."""
+    def _attach_running_lifecycle(proc: Any, rc: int) -> None:
+        proc.returncode = None
+
+        def _stop(sig_rc: int) -> None:
+            proc.returncode = sig_rc
+
+        proc.terminate = Mock(side_effect=lambda: _stop(-15))
+        proc.kill = Mock(side_effect=lambda: _stop(-9))
+
+        async def _wait() -> int:
+            if proc.returncode is None:
+                proc.returncode = rc
+            return int(proc.returncode)
+
+        proc.wait = AsyncMock(side_effect=_wait)
+
     export_proc = _make_stream_proc(b"", returncode=0)
-    export_proc.stdout.read = AsyncMock(side_effect=[b"a", b""])
+    _attach_running_lifecycle(export_proc, 0)
+    if io_fail_stage == "first_read_error":
+        export_proc.stdout.read = AsyncMock(side_effect=OSError("first read failed"))
+    elif io_fail_stage in ("mid_read", "mid_read_wait_timeout", "stderr_cancel"):
+        export_proc.stdout.read = AsyncMock(
+            side_effect=[b"a", OSError("broken pipe")]
+        )
+    else:
+        export_proc.stdout.read = AsyncMock(side_effect=[b"a", b""])
+    if io_fail_stage == "mid_read_wait_timeout":
+        export_proc.terminate = Mock()
+        export_proc.wait = AsyncMock(side_effect=[TimeoutError("wait timed out"), -9])
     reg_proc = _make_stream_proc(b"", returncode=reg_rc)
+    _attach_running_lifecycle(reg_proc, reg_rc)
+    if io_fail_stage == "kill_stuck":
+        reg_proc.terminate = Mock()
+        reg_proc.kill = Mock()
+        reg_proc.wait = AsyncMock(side_effect=TimeoutError("stuck"))
     reg_proc.stdin = Mock()
     reg_proc.stdin.write = Mock()
-    reg_proc.stdin.drain = AsyncMock()
+    reg_proc.stdin.drain = AsyncMock(
+        side_effect=OSError("disk full") if io_fail_stage == "first_drain" else None
+    )
     reg_proc.stdin.close = Mock()
     mv_proc = _make_stream_proc(b"", returncode=mv_rc)
+    call_events: list[str] = []
+    if io_fail_stage == "gfmv_kill_stuck":
+        _attach_running_lifecycle(mv_proc, mv_rc)
+        mv_proc.terminate = Mock()
+        mv_proc.kill = Mock()
+        mv_proc.wait = AsyncMock(side_effect=TimeoutError("mv stuck"))
+    elif io_fail_stage in ("mv_cancel", "mv_stderr_error", "mv_cancel_after_exit"):
+        _attach_running_lifecycle(mv_proc, mv_rc)
+        mv_calls = 0
+
+        async def _mv_wait() -> int:
+            nonlocal mv_calls
+            mv_calls += 1
+            if io_fail_stage == "mv_cancel" and mv_calls == 1:
+                raise asyncio.CancelledError()
+            if io_fail_stage == "mv_cancel_after_exit":
+                mv_proc.returncode = 0
+                if mv_calls == 1:
+                    raise asyncio.CancelledError()
+                return 0
+            if io_fail_stage == "mv_stderr_error":
+                mv_proc.returncode = -15
+                call_events.append("mv_wait")
+                return -15
+            return -15
+
+        mv_proc.wait = AsyncMock(side_effect=_mv_wait)
     rm_proc = _make_stream_proc(b"", returncode=0)
+
+    disconnect = asyncio.Event()
+    if io_fail_stage.startswith("disconnect_"):
+        # Real awaits let repeated cancellation interrupt an unprotected cleanup.
+        def _attach_slow_wait(name: str, proc: Any, rc: int) -> None:
+            proc.returncode = None
+
+            async def _wait() -> int:
+                await asyncio.sleep(0.02)
+                proc.returncode = rc
+                call_events.append(f"{name}_exit")
+                if name == "gfmv" and io_fail_stage == "disconnect_mv_error_cleanup":
+                    disconnect.set()
+                return rc
+
+            proc.terminate = Mock()
+            proc.wait = AsyncMock(side_effect=_wait)
+
+        _attach_slow_wait("gfexport", export_proc, 0)
+        _attach_slow_wait("gfreg", reg_proc, reg_rc)
+        _attach_slow_wait("gfmv", mv_proc, mv_rc)
+        _attach_slow_wait("gfrm", rm_proc, 0)
+        if io_fail_stage == "disconnect_transfer":
+
+            async def _read_then_block(_size: int) -> bytes:
+                if export_proc.stdout.read.await_count == 1:
+                    return b"a"
+                disconnect.set()
+                await asyncio.sleep(60)
+                return b""
+
+            export_proc.stdout.read = AsyncMock(side_effect=_read_then_block)
+        elif io_fail_stage == "disconnect_io_error_cleanup":
+            reg_proc.stdin.drain = AsyncMock(side_effect=OSError("disk full"))
+            export_proc.terminate = Mock(side_effect=disconnect.set)
+
+    async def _log_stderr(cmd: str, proc: Any, elist: list[str]) -> None:
+        if io_fail_stage == "stderr_cancel" and cmd == "gfexport":
+            raise asyncio.CancelledError()
+        if io_fail_stage == "mv_stderr_error" and cmd == "gfmv":
+            raise RuntimeError("bad utf8")
+        return None
+
+    captured_tmppaths: list[str] = []
+
+    async def _fake_gfreg(_env: Any, path: str, _mtime: Any) -> Any:
+        if io_fail_stage == "gfreg_launch_error":
+            raise RuntimeError("gfreg failed")
+        captured_tmppaths.append(path)
+        return (reg_proc, [])
+
+    async def _fake_gfrm(_env: Any, path: str, force: bool = False) -> Any:
+        if io_fail_stage.startswith("disconnect_"):
+            if io_fail_stage == "disconnect_cksum_cleanup":
+                disconnect.set()
+            await asyncio.sleep(0.02)
+        call_events.append(f"gfrm:{path}")
+        return rm_proc
+
+    cksum_calls = 0
+
+    async def _fake_cksum(*_a: Any, **_kw: Any) -> tuple[bool | None, str | None]:
+        nonlocal cksum_calls
+        cksum_calls += 1
+        if io_fail_stage == "post_mv_cksum_error" and cksum_calls == 2:
+            raise RuntimeError("cksum crash")
+        return cksum_result
 
     with (
         patch.object(
@@ -4430,7 +4613,7 @@ async def test_file_copy_cleans_up_temp_file_on_failure(
         patch.object(
             gfarm_commands,
             "gfreg",
-            new=AsyncMock(return_value=(reg_proc, [])),
+            side_effect=_fake_gfreg,
         ),
         patch.object(
             gfarm_commands,
@@ -4440,14 +4623,107 @@ async def test_file_copy_cleans_up_temp_file_on_failure(
         patch.object(
             gfarm_commands,
             "gfrm",
-            new=AsyncMock(return_value=rm_proc),
+            side_effect=_fake_gfrm,
         ) as mock_gfrm,
         patch.object(
             gfarm_commands,
             "match_checksum",
-            new=AsyncMock(return_value=cksum_result),
+            side_effect=_fake_cksum,
+        ),
+        patch.object(
+            gfarm_commands,
+            "log_stderr",
+            side_effect=_log_stderr,
         ),
     ):
+        if io_fail_stage.startswith("disconnect_"):
+            with contextlib.suppress(OSError):
+                await asyncio.wait_for(
+                    _put_and_disconnect(
+                        "/copy",
+                        {"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+                        disconnect,
+                    ),
+                    timeout=10,
+                )
+            assert disconnect.is_set()
+            assert mock_gfrm.call_count == 1
+            assert call_events[-2:] == [f"gfrm:{captured_tmppaths[0]}", "gfrm_exit"]
+            assert "gfreg_exit" in call_events[:-2]
+            return
+        if io_fail_stage in ("first_read_error", "gfreg_launch_error"):
+            expected_exc = (
+                OSError if io_fail_stage == "first_read_error" else RuntimeError
+            )
+            with pytest.raises(expected_exc):
+                client.put(
+                    "/copy",
+                    json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+                    headers=req_headers_oidc_auth,
+                )
+            export_proc.terminate.assert_called_once()
+            export_proc.wait.assert_awaited()
+            mock_gfrm.assert_not_awaited()
+            return
+        if io_fail_stage == "mv_cancel_after_exit":
+            response = client.put(
+                "/copy",
+                json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+                headers=req_headers_oidc_auth,
+            )
+            async for _line in response.aiter_lines():
+                pass
+            mv_proc.terminate.assert_not_called()
+            assert mv_proc.wait.await_count == 2
+            mock_gfrm.assert_not_called()
+            return
+        if io_fail_stage == "mv_cancel":
+            response = client.put(
+                "/copy",
+                json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+                headers=req_headers_oidc_auth,
+            )
+            async for _line in response.aiter_lines():
+                pass
+            mv_proc.terminate.assert_called_once()
+            mock_gfrm.assert_called_once()
+            assert mock_gfrm.call_args.args[1] == captured_tmppaths[0]
+            rm_proc.wait.assert_awaited_once()
+            return
+        if io_fail_stage == "kill_stuck":
+            with pytest.raises(TimeoutError):
+                response = client.put(
+                    "/copy",
+                    json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+                    headers=req_headers_oidc_auth,
+                )
+                _ = [line async for line in response.aiter_lines()]
+            reg_proc.terminate.assert_called_once()
+            reg_proc.kill.assert_called_once()
+            mock_gfrm.assert_not_called()
+            return
+        if io_fail_stage in (
+            "first_drain",
+            "mid_read",
+            "mid_read_wait_timeout",
+            "stderr_cancel",
+        ):
+            with pytest.raises(OSError):
+                response = client.put(
+                    "/copy",
+                    json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
+                    headers=req_headers_oidc_auth,
+                )
+                _ = [line async for line in response.aiter_lines()]
+            export_proc.terminate.assert_called_once()
+            if io_fail_stage == "mid_read_wait_timeout":
+                export_proc.kill.assert_called_once()
+                assert export_proc.wait.await_count == 2
+            reg_proc.terminate.assert_called_once()
+            mock_gfrm.assert_called_once()
+            assert mock_gfrm.call_args.args[1] == captured_tmppaths[0]
+            rm_proc.wait.assert_awaited_once()
+            return
         response = client.put(
             "/copy",
             json={"source": "/dir/src.txt", "destination": "/dir/dst.txt"},
@@ -4460,7 +4736,18 @@ async def test_file_copy_cleans_up_temp_file_on_failure(
     ]
     assert events[-1]["done"] is True
     assert expected_error in events[-1]["error"]
-    mock_gfrm.assert_called_once()
+    if io_fail_stage == "post_mv_cksum_error":
+        mock_gfrm.assert_not_called()
+    elif io_fail_stage == "gfmv_kill_stuck":
+        mv_proc.terminate.assert_called_once()
+        mv_proc.kill.assert_called_once()
+        mock_gfrm.assert_not_called()
+    elif io_fail_stage == "mv_stderr_error":
+        mv_proc.terminate.assert_called_once()
+        assert call_events == ["mv_wait", f"gfrm:{captured_tmppaths[0]}"]
+    else:
+        mock_gfrm.assert_called_once()
+        assert mock_gfrm.call_args.args[1] == captured_tmppaths[0]
 
 
 # ID: API-ARCH-015

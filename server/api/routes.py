@@ -19,6 +19,7 @@ from datetime import datetime
 from pprint import pformat as pf
 from typing import Annotated, Any, Literal, NoReturn
 
+import anyio
 import gfarm_commands as gf
 import gfarm_http_gateway as gw
 from fastapi import APIRouter, Form, Header, HTTPException, Query, Request, status
@@ -1259,25 +1260,97 @@ async def file_copy(copy_data: FileOperation,
     tmpname = f"gfarm-http.copy.{filename_prefix}.{randstr}"
     tmppath = os.path.join(dest_dir, tmpname)
 
-    p_export, args = await gf.gfexport(env, gfarm_path)
-    stderr_export = asyncio.create_task(
-        gf.log_stderr("gfexport", p_export, elist))
-    first_byte = await p_export.stdout.read(1)
-    if not first_byte:
-        await stderr_export
-        rc_export = await p_export.wait()
-        if rc_export != 0 or info.size != 0:
-            if not await gf.can_access(env, gfarm_path, "r"):
-                code = status.HTTP_403_FORBIDDEN
-                message = f"Cannot read: {gfarm_path}"
-            else:
-                code = status.HTTP_500_INTERNAL_SERVER_ERROR
-                message = f"Failed to execute: gfexport {' '.join(args)}"
-            stdout = ""
-            raise gfarm_http_error(opname, code, message, stdout, elist)
+    # Starlette keeps cancelling the response after a client disconnect, so the
+    # cleanup helpers shield their (time-limited) awaits to run to the end.
+    async def _stop_proc(proc: Any, stderr_task: Any, cmd: str) -> bool:
+        with anyio.CancelScope(shield=True):
+            if proc is not None and getattr(proc, "returncode", None) is None:
+                with contextlib.suppress(ProcessLookupError):
+                    proc.terminate()
+            if stderr_task is not None:
+                try:
+                    await asyncio.wait_for(stderr_task, timeout=5.0)
+                except (Exception, asyncio.CancelledError) as exc:
+                    logger.warning(
+                        f"{ipaddr}:0 user={user}, cmd={cmd}-stderr, "
+                        f"abort wait error: {exc}"
+                    )
+            if proc is not None:
+                try:
+                    await asyncio.wait_for(proc.wait(), timeout=5.0)
+                except (Exception, asyncio.CancelledError) as exc:
+                    logger.warning(
+                        f"{ipaddr}:0 user={user}, cmd={cmd}, "
+                        f"abort wait error: {exc}"
+                    )
+                    if getattr(proc, "returncode", None) is None:
+                        with contextlib.suppress(ProcessLookupError):
+                            proc.kill()
+                        try:
+                            await asyncio.wait_for(proc.wait(), timeout=2.0)
+                        except (Exception, asyncio.CancelledError) as kill_exc:
+                            logger.error(
+                                f"{ipaddr}:0 user={user}, cmd={cmd}, "
+                                f"abort kill wait error: {kill_exc}"
+                            )
+                return getattr(proc, "returncode", None) is not None
+        return True
 
-    p_reg, _ = await gf.gfreg(env, tmppath, info.mtime)
-    stderr_reg = asyncio.create_task(gf.log_stderr("gfreg", p_reg, elist))
+    async def _cleanup_tmppath(target_env: Any) -> None:
+        with anyio.CancelScope(shield=True):
+            p_clean: Any = None
+            stderr_clean: Any = None
+            try:
+                p_clean = await gf.gfrm(target_env, tmppath, force=True)
+                stderr_clean = asyncio.create_task(
+                    gf.log_stderr("gfrm", p_clean, elist)
+                )
+                await asyncio.wait_for(stderr_clean, timeout=5.0)
+                rc_clean = await asyncio.wait_for(p_clean.wait(), timeout=5.0)
+                if rc_clean != 0:
+                    logger.error(
+                        f"{ipaddr}:0 user={user}, cmd=gfrm, "
+                        f"cleanup failed rc={rc_clean} path={tmppath}"
+                    )
+            except (Exception, asyncio.CancelledError) as exc:
+                logger.error(
+                    f"{ipaddr}:0 user={user}, cmd=gfrm, "
+                    f"cleanup error path={tmppath}: {exc}"
+                )
+                if p_clean is not None:
+                    await _stop_proc(p_clean, stderr_clean, "gfrm")
+
+    p_export: Any = None
+    stderr_export: Any = None
+    p_reg: Any = None
+    stderr_reg: Any = None
+    handed_off: bool = False
+    try:
+        p_export, args = await gf.gfexport(env, gfarm_path)
+        stderr_export = asyncio.create_task(
+            gf.log_stderr("gfexport", p_export, elist))
+        first_byte = await p_export.stdout.read(1)
+        if not first_byte:
+            await stderr_export
+            rc_export = await p_export.wait()
+            if rc_export != 0 or info.size != 0:
+                if not await gf.can_access(env, gfarm_path, "r"):
+                    code = status.HTTP_403_FORBIDDEN
+                    message = f"Cannot read: {gfarm_path}"
+                else:
+                    code = status.HTTP_500_INTERNAL_SERVER_ERROR
+                    message = f"Failed to execute: gfexport {' '.join(args)}"
+                stdout = ""
+                raise gfarm_http_error(opname, code, message, stdout, elist)
+
+        p_reg, _ = await gf.gfreg(env, tmppath, info.mtime)
+        stderr_reg = asyncio.create_task(gf.log_stderr("gfreg", p_reg, elist))
+        handed_off = True
+    finally:
+        if not handed_off:
+            await _stop_proc(p_reg, stderr_reg, "gfreg")
+            await _stop_proc(p_export, stderr_export, "gfexport")
+
     opname = "gfreg"
     gf.log_operation(env, request.method, apiname, opname, gfarm_path)
     current_status: dict[str, Any] = {"copied": 0,
@@ -1287,97 +1360,152 @@ async def file_copy(copy_data: FileOperation,
                       "done": False}
 
     async def progress_generator() -> Any:
-        copied = len(first_byte) if first_byte else 0
-        if first_byte:
-            p_reg.stdin.write(first_byte)
-            await p_reg.stdin.drain()
-            current_status["copied"] = copied
-            yield json.dumps(current_status) + "\n"
+        committed: bool = False
+        p_mv: Any = None
+        stderr_mv: Any = None
+
+        async def _abort_copy() -> None:
+            nonlocal committed
+            with anyio.CancelScope(shield=True):
+                with contextlib.suppress(Exception):
+                    p_reg.stdin.close()
+                await _stop_proc(p_export, stderr_export, "gfexport")
+                reg_stopped = await _stop_proc(p_reg, stderr_reg, "gfreg")
+                if p_mv is not None:
+                    mv_stopped = await _stop_proc(p_mv, stderr_mv, "gfmv")
+                    if not mv_stopped:
+                        logger.error(
+                            f"{ipaddr}:0 user={user}, cmd=gfmv, "
+                            f"process still running; skipping gfrm path={tmppath}"
+                        )
+                        return
+                    if getattr(p_mv, "returncode", None) == 0:
+                        committed = True
+                        return
+                if not reg_stopped:
+                    logger.error(
+                        f"{ipaddr}:0 user={user}, cmd=gfreg, "
+                        f"process still running; skipping gfrm path={tmppath}"
+                    )
+                    return
+                await _cleanup_tmppath(env)
+
+        copied = 0
         try:
-            while True:
-                chunk = await p_export.stdout.read(BUFSIZE)
-                if not chunk:
-                    break
-                p_reg.stdin.write(chunk)
-                await p_reg.stdin.drain()
-                copied += len(chunk)
-                # yield JSON line
-                current_status["copied"] = copied
-                yield json.dumps(current_status) + "\n"
-        except Exception:
-            yield json.dumps({"error": "I/O error", "done": True}) + "\n"
-            raise
-        finally:
+            try:
+                if first_byte:
+                    p_reg.stdin.write(first_byte)
+                    await p_reg.stdin.drain()
+                    copied = len(first_byte)
+                    current_status["copied"] = copied
+                    yield json.dumps(current_status) + "\n"
+                while True:
+                    chunk = await p_export.stdout.read(BUFSIZE)
+                    if not chunk:
+                        break
+                    p_reg.stdin.write(chunk)
+                    await p_reg.stdin.drain()
+                    copied += len(chunk)
+                    # yield JSON line
+                    current_status["copied"] = copied
+                    yield json.dumps(current_status) + "\n"
+            except Exception:
+                await _abort_copy()
+                committed = True
+                yield json.dumps({"error": "I/O error", "done": True}) + "\n"
+                raise
             p_reg.stdin.close()
 
-        await stderr_export
-        await stderr_reg
-        return_code_export = await p_export.wait()
-        return_code_reg = await p_reg.wait()
+            await stderr_export
+            await stderr_reg
+            return_code_export = await p_export.wait()
+            return_code_reg = await p_reg.wait()
 
-        if return_code_reg == 0:
-            ok, error_message = await gf.match_checksum(
-                env, request.method, apiname, gfarm_path, tmppath, elist)
-            if ok is None:
-                current_status["warn"] = error_message
-                yield json.dumps(current_status) + "\n"
-            elif not ok:
+            if return_code_reg == 0:
+                ok, error_message = await gf.match_checksum(
+                    env, request.method, apiname, gfarm_path, tmppath, elist)
+                if ok is None:
+                    current_status["warn"] = error_message
+                    yield json.dumps(current_status) + "\n"
+                elif not ok:
+                    # cleanup
+                    await _cleanup_tmppath(env)
+                    committed = True
+                    current_status["error"] = error_message
+                    current_status["done"] = True
+                    yield json.dumps(current_status) + "\n"
+                    return
+
+            if return_code_export != 0 or return_code_reg != 0:
+                logger.debug(f"{ipaddr}:0 user={user}, cmd=",
+                             "gfexport" if return_code_export != 0 else "gfreg"
+                             f", path={tmppath}, "
+                             f"return={return_code_export | return_code_reg}")
                 # cleanup
-                p_clean = await gf.gfrm(env, tmppath, force=True)
-                await asyncio.create_task(gf.log_stderr("gfrm", p_clean, elist))
-                await p_clean.wait()
-                current_status["error"] = error_message
+                await _cleanup_tmppath(env)
+                committed = True
+                current_status["error"] = "copy failed"
                 current_status["done"] = True
                 yield json.dumps(current_status) + "\n"
                 return
 
-        if return_code_export != 0 or return_code_reg != 0:
-            logger.debug(f"{ipaddr}:0 user={user}, cmd=",
-                         "gfexport" if return_code_export != 0 else "gfreg"
-                         f", path={tmppath}, "
-                         f"return={return_code_export | return_code_reg}")
-            # cleanup
-            p_clean = await gf.gfrm(env, tmppath, force=True)
-            await asyncio.create_task(gf.log_stderr("gfrm", p_clean, elist))
-            await p_clean.wait()
-            current_status["error"] = "copy failed"
-            current_status["done"] = True
-            yield json.dumps(current_status) + "\n"
-            return
-
-        # final move
-        try:
-            fresh_env = await gw.set_env(request, authorization)
-            p_mv = await gf.gfmv(fresh_env, tmppath, dest_path)
-            stderr_mv = asyncio.create_task(gf.log_stderr("gfmv", p_mv, elist))
-            opname = "gfmv"
-            gf.log_operation(fresh_env, request.method,
-                          apiname, opname, gfarm_path)
-            await stderr_mv
-            return_code_mv = await p_mv.wait()
-
-            if return_code_mv != 0:
-                raise RuntimeError(f"gfmv failed: rc={return_code_mv}")
-
-            ok, error_message = await gf.match_checksum(
-                fresh_env, request.method, apiname,
-                gfarm_path, dest_path, elist)
-            current_status["warn"] = error_message if ok is None else None
-            current_status["error"] = None if ok is None else error_message
-            current_status["done"] = True
-            yield json.dumps(current_status) + "\n"
-
-        except Exception as e:
+            # final move
             try:
                 fresh_env = await gw.set_env(request, authorization)
-                p_clean = await gf.gfrm(fresh_env, tmppath, force=True)
-                await asyncio.create_task(gf.log_stderr("gfrm", p_clean, elist))
-                await p_clean.wait()
-            except Exception:
-                pass
-            current_status["error"] = str(e)
-            current_status["done"] = True
-            yield json.dumps(current_status) + "\n"
+                p_mv = await gf.gfmv(fresh_env, tmppath, dest_path)
+                stderr_mv = asyncio.create_task(gf.log_stderr("gfmv", p_mv, elist))
+                mv_opname = "gfmv"
+                gf.log_operation(fresh_env, request.method,
+                              apiname, mv_opname, gfarm_path)
+                await stderr_mv
+                return_code_mv = await p_mv.wait()
+
+                if return_code_mv != 0:
+                    raise RuntimeError(f"gfmv failed: rc={return_code_mv}")
+                committed = True
+            except Exception as e:
+                with anyio.CancelScope(shield=True):
+                    mv_stopped = True
+                    if p_mv is not None:
+                        mv_stopped = await _stop_proc(p_mv, stderr_mv, "gfmv")
+                    if mv_stopped and getattr(p_mv, "returncode", None) == 0:
+                        committed = True
+                    elif mv_stopped:
+                        try:
+                            fresh_env = await gw.set_env(request, authorization)
+                            await _cleanup_tmppath(fresh_env)
+                        except Exception as exc:
+                            logger.error(
+                                f"{ipaddr}:0 user={user}, cmd=gfrm, "
+                                f"cleanup env error path={tmppath}: {exc}"
+                            )
+                        committed = True
+                    else:
+                        logger.error(
+                            f"{ipaddr}:0 user={user}, cmd=gfmv, "
+                            f"process still running; skipping gfrm path={tmppath}"
+                        )
+                        committed = True
+                current_status["error"] = str(e)
+                current_status["done"] = True
+                yield json.dumps(current_status) + "\n"
+                return
+
+            try:
+                ok, error_message = await gf.match_checksum(
+                    fresh_env, request.method, apiname,
+                    gfarm_path, dest_path, elist)
+                current_status["warn"] = error_message if ok is None else None
+                current_status["error"] = None if ok is None else error_message
+                current_status["done"] = True
+                yield json.dumps(current_status) + "\n"
+            except Exception as e:
+                current_status["error"] = str(e)
+                current_status["done"] = True
+                yield json.dumps(current_status) + "\n"
+        finally:
+            if not committed:
+                await _abort_copy()
 
     return StreamingResponse(progress_generator(),
                              media_type="application/x-ndjson")

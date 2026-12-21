@@ -354,15 +354,29 @@ test_copy() {
     set -eu
     testname
     testfile_copy="${testdir}/testfile_copy.txt"
-    
+    orig_local=$(mktemp)
+    copied_local=$(mktemp)
+    cleanup_copy_files() {
+        rm -f "$orig_local" "$copied_local"
+    }
+    trap cleanup_copy_files EXIT
+
     # Copy the file
     run_gfarm_http copy "$testfile" "$testfile_copy" > /dev/null
-    
-    # Verify the copy exists
+
+    # Verify the copy exists and matches original content
     run_gfarm_http stat "$testfile_copy" > /dev/null
-    
+    run_gfarm_http download "$testfile" "$orig_local" > /dev/null
+    run_gfarm_http download "$testfile_copy" "$copied_local" > /dev/null
+    if ! cmp -s "$orig_local" "$copied_local"; then
+        echo "copied content differs from original" >&2
+        return 1
+    fi
+
     # Clean up the copy
     run_gfarm_http rm "$testfile_copy" > /dev/null
+    cleanup_copy_files
+    trap - EXIT
     PASS
 }
 
