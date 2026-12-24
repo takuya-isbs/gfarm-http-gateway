@@ -387,6 +387,9 @@ test("GET and PUT /acl/{path}, GET /users, GET /groups: read and update an ACL",
     expect(aclResponse.ok()).toBeTruthy();
     expect(usersResponse.ok()).toBeTruthy();
     expect(groupsResponse.ok()).toBeTruthy();
+    const { list: users } = await usersResponse.json();
+    const aclUser = users.find((user) => user.id === "gfarmadm");
+    expect(aclUser).toBeDefined();
     const tab = page.getByTestId("acl-tab");
     await expect(tab.locator(".border.rounded.p-2.mb-2").first()).toBeVisible();
     await tab.getByTestId("add-acl-button").click();
@@ -404,14 +407,25 @@ test("GET and PUT /acl/{path}, GET /users, GET /groups: read and update an ACL",
     expect((await response).ok()).toBeTruthy();
 
     await page.reload();
+    const reloadedAclResponsePromise = page.waitForResponse((candidate) => {
+        return (
+            candidate.request().method() === "GET" &&
+            new URL(candidate.url()).pathname.includes("/acl/")
+        );
+    });
     await openItemAction(page, "acl-source.txt", "acl");
-    const reloadedAclTab = page.getByTestId("acl-tab");
-    await expect(reloadedAclTab.locator(".form-control", { hasText: "" }).last()).toBeVisible();
-    await expect(
-        reloadedAclTab
-            .locator(".border.rounded.p-2.mb-2")
-            .filter({ has: page.locator('input[value="gfarmadm"]') })
-    ).toHaveCount(1);
+    const { acl } = await (await reloadedAclResponsePromise).json();
+    expect(acl).toContainEqual(
+        expect.objectContaining({
+            acl_type: "user",
+            acl_name: "gfarmadm",
+            acl_perms: { r: true, w: false, x: false },
+        })
+    );
+    // The input switches from the user ID to the display name once GET /users completes.
+    const nameInput = page.getByTestId("acl-tab").locator('input[id$="-acl_name"]');
+    await expect(nameInput).toHaveCount(1);
+    await expect(nameInput).toHaveValue(decodeURIComponent(aclUser.name));
 });
 
 // ID: E2E-WEB-016
