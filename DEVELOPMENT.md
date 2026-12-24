@@ -73,18 +73,19 @@ Prerequisites:
 
 CI and local test runs:
 
-- GitHub Actions: runs `make ci` (lint, server/client unit tests, Chromium, Firefox, `mobile-chrome`) and `unit-test-webkit` (`make -C server test-unit-webui-webkit`, `test-unit-webui-mobile-safari` with `--workers=1 --retries=5`).
-- Local `make ci`: runs the same checks with one Playwright worker.
+- GitHub Actions:
+  - `unit-test`: runs `make ci` (lint, server/client unit tests, API coverage, and Web UI tests on Chromium).
+  - `unit-test-browsers`: runs the Web UI tests on WebKit, `mobile-safari`, Firefox, and `mobile-chrome` in separate jobs. WebKit and `mobile-safari` use `--workers=1 --retries=5`.
+- Local `make ci`: runs the same checks as `unit-test`, with one Playwright worker. It does not cover the other browsers.
   - Web UI tests require Ubuntu/Debian or the Playwright Docker image.
-- Local `make test-unit-all`: preserves the caller's `CI` setting and includes WebKit and `mobile-safari`.
+- Local `make test-unit-all`: preserves the caller's `CI` setting and runs the Web UI tests on all browsers.
 
-GitHub Actions also runs a real-Gfarm E2E job in parallel with `make ci`:
+GitHub Actions also runs real-Gfarm E2E jobs (minimum Python, maximum Python over HTTPS, and systemd) in parallel with `make ci`:
 
-- Checkout: Gfarm branch `feature/docker-dist-gfarm-http-gateway` under `gfarm/`; this repository under `gfarm/gfarm-http-gateway/`.
+- Checkout: the default branch of `oss-tsukuba/gfarm` under `gfarm/`; this repository under `gfarm/gfarm-http-gateway/`.
 - Services: Start the `docker/dist` Gfarm, Keycloak, JWT Server, and `gfarm-http-gateway`.
 - Test: Run the same `make -C docker/dist/http-gateway test-e2e` command used locally.
 - Failure logs: Upload service logs when the integration job fails.
-- After the Gfarm work branch is merged, switch the workflow checkout to the default branch.
 
 Run only the local lint checks with `make lint`: Go formatting and `go vet`, Python `ruff` and `mypy`, React source ESLint, and ESLint/Prettier for JavaScript test files and their Playwright configuration.
 
@@ -307,7 +308,7 @@ All automated tests use multi-level hierarchical IDs in `<LAYER>-<CATEGORY>-<NNN
 - `Run2`: `make -C client test-coverage` / `make -C client test-contract`
 - `Run3`: `make test-api-coverage`
 - `Run4`: `make -C server test-unit-webui-{chromium,coverage,firefox,webkit,mobile-chrome,mobile-safari,mobile,all}`
-- `Run5`: `make ci` (Chromium/Firefox/`mobile-chrome`) and `make test-unit-all` (all browsers)
+- `Run5`: `make ci` (Chromium) and `make test-unit-all` (all browsers)
 - `Run6`: `make -C client test`
 - `Run7`: `make -C ../docker/dist/http-gateway test-e2e` / `test-e2e-matrix`
 - `Run8`: `make -C ../docker/dist/http-gateway test-webui`
